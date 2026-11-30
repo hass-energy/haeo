@@ -241,13 +241,24 @@ def test_buffer_preview_is_for_admins(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.parametrize("path", ["/haeo-static/0123456789ab", None])
-def test_frontend_subscription_sends_the_path_bundles_are_served_from(hass: HomeAssistant, path: str | None) -> None:
-    """A page learns the path the bundles are served from now, or none when they are not served."""
+async def test_frontend_subscription_sends_the_path_bundles_are_served_from(
+    hass: HomeAssistant, path: str | None
+) -> None:
+    """A page learns the path the bundles are served from now, or none when they are not served, with HAEO's prompt."""
     if path is not None:
         hass.data[FRONTEND_PATH] = path
     connection = Mock(subscriptions={})
 
-    ws_subscribe_frontend(hass, connection, {"id": 1, "type": SUBSCRIBE_FRONTEND})
+    ws_subscribe_frontend(hass, connection, {"id": 1, "type": SUBSCRIBE_FRONTEND, "language": "en"})
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     connection.send_result.assert_called_once_with(1)
-    assert connection.send_message.call_args.args[0] == {"id": 1, "type": "event", "event": {"path": path}}
+    assert connection.send_message.call_args.args[0] == {
+        "id": 1,
+        "type": "event",
+        "event": {
+            "path": path,
+            "updated": "HAEO has been updated. Reload the page to use its new version.",
+            "reload": "Reload",
+        },
+    }

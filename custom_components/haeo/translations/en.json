@@ -837,6 +837,9 @@
         "target": "Target"
       }
     },
+    "frontend": {
+      "options": { "reload": "Reload", "updated": "HAEO has been updated. Reload the page to use its new version." }
+    },
     "horizon_preset": { "options": { "2_days": "2 days", "3_days": "3 days", "5_days": "5 days", "7_days": "7 days" } },
     "horizon_source": { "choices": { "entity": "Forecast sensor", "preset": "Preset" } },
     "input": {

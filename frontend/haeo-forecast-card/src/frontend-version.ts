@@ -3,8 +3,17 @@ export interface SubscribingConnection {
   subscribeMessage: <T>(callback: (message: T) => void, params: Record<string, unknown>) => Promise<() => void>;
 }
 
-interface FrontendPath {
+/** The part of Home Assistant's frontend state the version check reads. */
+export interface WatchingHass {
+  connection?: SubscribingConnection;
+  language?: string;
+}
+
+/** Where the integration serves its bundles now, and the words of the prompt to reload, in the page's language. */
+interface FrontendVersion {
   path: string | null;
+  updated: string;
+  reload: string;
 }
 
 /** Where the integration serves its bundles, under a folder named for their build. */
@@ -21,23 +30,21 @@ const WATCHING = Symbol.for("haeo.frontend-version-watch");
  *
  * A page left open across an upgrade keeps the bundles it loaded. Home Assistant
  * sends subscriptions again when it reconnects after the restart, so the page
- * learns the new path and shows the same reload prompt Home Assistant shows for
- * its own frontend updates. A copy loaded from anywhere else, such as a
- * dashboard resource, is not the integration's to update, so it never asks.
+ * learns the new path and shows HAEO's prompt to reload through Home Assistant's
+ * notifications. A copy loaded from anywhere else, such as a dashboard
+ * resource, is not the integration's to update, so it never asks.
  */
-export function watchFrontendVersion(
-  connection: SubscribingConnection | undefined,
-  bundlePath: string = BUNDLE_PATH
-): void {
+export function watchFrontendVersion(hass: WatchingHass | null | undefined, bundlePath: string = BUNDLE_PATH): void {
   const page = globalThis as Record<symbol, unknown>;
+  const connection = hass?.connection;
   if (connection === undefined || page[WATCHING] === true || !bundlePath.startsWith(STATIC_PATH)) {
     return;
   }
   page[WATCHING] = true;
   let offered = false;
   connection
-    .subscribeMessage<FrontendPath>(
-      ({ path }) => {
+    .subscribeMessage<FrontendVersion>(
+      ({ path, updated, reload }) => {
         if (offered || path === null || path === bundlePath) {
           return;
         }
@@ -48,15 +55,15 @@ export function watchFrontendVersion(
             bubbles: true,
             composed: true,
             detail: {
-              message: { translationKey: "ui.notification_toast.new_version_available" },
-              action: { text: { translationKey: "ui.notification_toast.reload" }, action: () => location.reload() },
+              message: updated,
+              action: { text: reload, action: () => location.reload() },
               duration: -1,
-              dismissable: false,
+              dismissable: true,
             },
           })
         );
       },
-      { type: "haeo/subscribe_frontend" }
+      { type: "haeo/subscribe_frontend", language: hass?.language ?? "en" }
     )
     .catch(() => {
       // Without the integration loaded there is nothing to compare against; the next hass update tries again

@@ -13,6 +13,7 @@ from homeassistant.components.websocket_api.messages import event_message
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 import numpy as np
@@ -46,18 +47,33 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_subscribe_frontend)
 
 
-@websocket_command({vol.Required("type"): SUBSCRIBE_FRONTEND})
-@callback
-def ws_subscribe_frontend(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
-    """Send the path HAEO's frontend bundles are served from now.
+# Where the reload prompt's words live in HAEO's translations
+FRONTEND_TRANSLATION_PREFIX = f"component.{DOMAIN}.selector.frontend.options."
+
+
+@websocket_command({vol.Required("type"): SUBSCRIBE_FRONTEND, vol.Optional("language", default="en"): str})
+@async_response
+async def ws_subscribe_frontend(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Send the path HAEO's frontend bundles are served from now, and the words of the prompt to reload.
 
     A page loaded before HAEO was upgraded runs bundles from an older path. The
     frontend sends its subscriptions again when it reconnects after a restart,
-    so such a page learns the new path and can offer to reload.
+    so such a page learns the new path and can offer to reload. The words come
+    in the page's language, as a dashboard has not loaded HAEO's translations.
     """
+    strings = await async_get_translations(hass, msg["language"], "selector", [DOMAIN])
     connection.subscriptions[msg["id"]] = lambda: None
     connection.send_result(msg["id"])
-    connection.send_message(event_message(msg["id"], {"path": hass.data.get(FRONTEND_PATH)}))
+    connection.send_message(
+        event_message(
+            msg["id"],
+            {
+                "path": hass.data.get(FRONTEND_PATH),
+                "updated": strings.get(f"{FRONTEND_TRANSLATION_PREFIX}updated", ""),
+                "reload": strings.get(f"{FRONTEND_TRANSLATION_PREFIX}reload", ""),
+            },
+        )
+    )
 
 
 # The name a buffer being configured takes in its preview, when it has none yet

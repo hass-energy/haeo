@@ -5,11 +5,13 @@ import type { SubscribingConnection } from "./frontend-version";
 
 const WATCHING = Symbol.for("haeo.frontend-version-watch");
 
+const WORDS = { updated: "HAEO has been updated.", reload: "Reload" };
+
 function connection(paths: (string | null)[]): SubscribingConnection & { subscribeMessage: ReturnType<typeof vi.fn> } {
   return {
-    subscribeMessage: vi.fn((callback: (message: { path: string | null }) => void) => {
+    subscribeMessage: vi.fn((callback: (message: { path: string | null; updated: string; reload: string }) => void) => {
       for (const path of paths) {
-        callback({ path });
+        callback({ path, ...WORDS });
       }
       return Promise.resolve(() => undefined);
     }),
@@ -34,7 +36,7 @@ afterEach(() => {
 describe("watchFrontendVersion", () => {
   it("leaves a copy loaded from outside the integration's static path alone", () => {
     const watched = connection(["/haeo-static/new"]);
-    watchFrontendVersion(watched, "/local/haeo");
+    watchFrontendVersion({ connection: watched, language: "de" }, "/local/haeo");
 
     expect(watched.subscribeMessage).not.toHaveBeenCalled();
     expect(prompts).toHaveLength(0);
@@ -44,27 +46,30 @@ describe("watchFrontendVersion", () => {
     const refused = { subscribeMessage: vi.fn().mockRejectedValue(new Error("unknown_command")) };
     const later = connection([]);
 
-    watchFrontendVersion(refused, "/haeo-static/old");
+    watchFrontendVersion({ connection: refused, language: "de" }, "/haeo-static/old");
     await Promise.resolve();
     await Promise.resolve();
-    watchFrontendVersion(later, "/haeo-static/old");
+    watchFrontendVersion({ connection: later, language: "de" }, "/haeo-static/old");
 
     expect(later.subscribeMessage).toHaveBeenCalled();
   });
 
-  it("offers Home Assistant's reload prompt once the bundles are served from another path", () => {
-    watchFrontendVersion(connection(["/haeo-static/old", "/haeo-static/new", "/haeo-static/new"]), "/haeo-static/old");
+  it("offers HAEO's own reload prompt, in the page's language, once the bundles are served from another path", () => {
+    watchFrontendVersion(
+      { connection: connection(["/haeo-static/old", "/haeo-static/new", "/haeo-static/new"]), language: "de" },
+      "/haeo-static/old"
+    );
 
     expect(prompts).toHaveLength(1);
     expect(prompts[0]?.detail).toMatchObject({
-      message: { translationKey: "ui.notification_toast.new_version_available" },
-      action: { text: { translationKey: "ui.notification_toast.reload" } },
-      dismissable: false,
+      message: WORDS.updated,
+      action: { text: WORDS.reload },
+      dismissable: true,
     });
   });
 
   it("stays quiet while the bundles are current or not served", () => {
-    watchFrontendVersion(connection(["/haeo-static/old", null]), "/haeo-static/old");
+    watchFrontendVersion({ connection: connection(["/haeo-static/old", null]), language: "de" }, "/haeo-static/old");
 
     expect(prompts).toHaveLength(0);
   });
@@ -73,10 +78,13 @@ describe("watchFrontendVersion", () => {
     const first = connection([]);
     const second = connection([]);
 
-    watchFrontendVersion(first, "/haeo-static/old");
-    watchFrontendVersion(second, "/haeo-static/old");
+    watchFrontendVersion({ connection: first, language: "de" }, "/haeo-static/old");
+    watchFrontendVersion({ connection: second, language: "de" }, "/haeo-static/old");
 
-    expect(first.subscribeMessage).toHaveBeenCalledWith(expect.any(Function), { type: "haeo/subscribe_frontend" });
+    expect(first.subscribeMessage).toHaveBeenCalledWith(expect.any(Function), {
+      type: "haeo/subscribe_frontend",
+      language: "de",
+    });
     expect(second.subscribeMessage).not.toHaveBeenCalled();
   });
 });

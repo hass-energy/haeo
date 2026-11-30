@@ -40,7 +40,7 @@ export abstract class HaeoSelectorElement<Config, Value> extends HTMLElement {
 
   set hass(hass: SelectorHass | null) {
     this._hass = hass;
-    watchFrontendVersion(hass?.connection);
+    watchFrontendVersion(hass);
     this.update();
   }
   set selector(selector: Record<string, Config> | null) {

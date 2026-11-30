@@ -56,7 +56,7 @@ export class HaeoForecastCard extends HTMLElement {
 
   set hass(hass: HassLike | null) {
     this._hass = hass;
-    watchFrontendVersion(hass?.connection);
+    watchFrontendVersion(hass);
     if (this.controller) {
       this.controller.setHass(hass);
     } else {
