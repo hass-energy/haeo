@@ -20,7 +20,7 @@ from custom_components.haeo.const import DOMAIN
 from custom_components.haeo.core.const import CONF_ADVANCED_MODE, CONF_ELEMENT_TYPE, CONF_NAME
 from custom_components.haeo.core.data.loader.extractors import EntityMetadata
 from custom_components.haeo.core.model.const import OutputType
-from custom_components.haeo.core.schema import as_connection_target
+from custom_components.haeo.core.schema import as_connection_target, as_entity_value
 from custom_components.haeo.core.schema.elements import ElementType
 from custom_components.haeo.core.schema.elements.connection import CONF_SOURCE, CONF_TARGET, SECTION_ENDPOINTS
 from custom_components.haeo.core.schema.elements.node import CONF_IS_SINK, CONF_IS_SOURCE, SECTION_ROLE
@@ -31,7 +31,7 @@ from custom_components.haeo.core.units import CURRENCY_SYMBOLS, UnitOfMeasuremen
 from custom_components.haeo.elements.input_fields import InputFieldInfo
 from custom_components.haeo.flows import HUB_SECTION_ADVANCED
 from custom_components.haeo.flows.conftest import create_flow
-from custom_components.haeo.flows.element_flow import build_inclusion_map
+from custom_components.haeo.flows.element_flow import build_inclusion_map, keep_stored_entities
 from custom_components.haeo.flows.entity_metadata import extract_entity_metadata
 
 
@@ -354,3 +354,17 @@ async def test_renaming_an_element_renames_it_in_every_element_that_names_it(
     assert subentries[policy.subentry_id].data[CONF_RULES] == [
         {CONF_NAME: "Bus out", CONF_SOURCE: ["Main Bus", "Other"], CONF_PRICE: 0.1}
     ]
+
+
+def test_keep_stored_entities_adds_what_stored_values_name_to_narrowed_fields() -> None:
+    """Each narrowed field also offers the entities its stored values name, once, after the ones it offers."""
+    inclusion = {"price": ["sensor.a"], "limit": ["sensor.b"]}
+    stored = [
+        {"price": as_entity_value(["sensor.gone", "sensor.a"])},
+        {"price": as_entity_value(["sensor.old"]), "other": as_entity_value(["sensor.x"])},
+    ]
+
+    assert keep_stored_entities(inclusion, stored) == {
+        "price": ["sensor.a", "sensor.gone", "sensor.old"],
+        "limit": ["sensor.b"],
+    }

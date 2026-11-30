@@ -21,7 +21,11 @@ from custom_components.haeo.core.schema.field_hints import SurfacedPriceHint
 from custom_components.haeo.core.schema.surfaced_policy import get_surfaced_price_hints
 from custom_components.haeo.elements import get_input_field_schema_info, get_surfaced_input_fields
 from custom_components.haeo.elements.input_fields import InputFieldGroups
-from custom_components.haeo.flows.element_flow import ElementSubentryFlow, build_sectioned_inclusion_map
+from custom_components.haeo.flows.element_flow import (
+    ElementSubentryFlow,
+    build_sectioned_inclusion_map,
+    keep_stored_entities,
+)
 from custom_components.haeo.flows.entity_metadata import extract_entity_metadata
 from custom_components.haeo.flows.field_schema import (
     SectionDefinition,
@@ -176,7 +180,10 @@ class SectionedElementSubentryFlow(ElementSubentryFlow):
             self.sections,
             input_fields,
             get_input_field_schema_info(self.element_type, input_fields),
-            build_sectioned_inclusion_map(input_fields, entity_metadata),
+            {
+                section: keep_stored_entities(fields, [as_mapping((subentry_data or {}).get(section))])
+                for section, fields in build_sectioned_inclusion_map(input_fields, entity_metadata).items()
+            },
             context=context,
             top_level_entries=self._top_level_entries(subentry_data, context),
             extra_field_entries=self._section_entries(subentry_data, context),

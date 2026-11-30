@@ -32,7 +32,7 @@ from custom_components.haeo.core.units import currency_symbol
 from custom_components.haeo.elements import get_list_input_fields
 from custom_components.haeo.elements.input_fields import AnyInputFieldInfo, localize_input_field
 from custom_components.haeo.flows.connection_selector import ConnectedElement
-from custom_components.haeo.flows.element_flow import ElementSubentryFlow, build_inclusion_map
+from custom_components.haeo.flows.element_flow import ElementSubentryFlow, build_inclusion_map, keep_stored_entities
 from custom_components.haeo.flows.entity_metadata import extract_entity_metadata
 from custom_components.haeo.flows.field_schema import build_input_selector, has_input_value, selector_context
 from custom_components.haeo.flows.policy_rules_selector import PolicyRulesSelector, PolicyRuleValue, SurfacedRule
@@ -107,24 +107,22 @@ class PolicySubentryFlowHandler(ElementSubentryFlow):
         """Build the form: every rule, through the rules element."""
         field_info = self._get_price_field_info()
         entity_metadata = extract_entity_metadata(self.hass, self._get_entry())
-        price = build_input_selector(
-            field_info,
-            kinds=("entity", "constant"),
-            entities=build_inclusion_map({CONF_PRICE: field_info}, entity_metadata).get(CONF_PRICE),
-            context=selector_context(self._get_entry().entry_id, entity_metadata),
-        )
         # What stored rules name stays offered, so a rule left naming a deleted element, or a
         # sensor no longer offered, can still be seen and changed without blocking the other rules
         stored = self._stored_rules()
-        price_config = price.config
-        if "entities" in price_config:
-            kept = [entity for rule in stored if is_entity_value(rule["price"]) for entity in rule["price"]["value"]]
-            price_config = {**price_config, "entities": list(dict.fromkeys([*price_config["entities"], *kept]))}
+        price = build_input_selector(
+            field_info,
+            kinds=("entity", "constant"),
+            entities=keep_stored_entities(build_inclusion_map({CONF_PRICE: field_info}, entity_metadata), stored).get(
+                CONF_PRICE
+            ),
+            context=selector_context(self._get_entry().entry_id, entity_metadata),
+        )
         selector = PolicyRulesSelector(
             {
                 "sources": self._with_stored(self._endpoint_options(can_source=True), stored, CONF_SOURCE),
                 "targets": self._with_stored(self._endpoint_options(can_sink=True), stored, CONF_TARGET),
-                "price": price_config,
+                "price": price.config,
                 "surfaced": self._surfaced_rules(),
             }
         )

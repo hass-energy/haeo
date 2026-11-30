@@ -107,6 +107,37 @@ async def test_reconfigure_form_opens_with_the_stored_values(
     assert section_suggested_values(result, SECTION_FORECAST)[CONF_FORECAST] == expected_forecast
 
 
+async def test_reconfigure_keeps_offering_a_stored_sensor_the_field_no_longer_offers(
+    hass: HomeAssistant, hub_entry: MockConfigEntry
+) -> None:
+    """A stored forecast sensor that has gone away stays selectable, so the load can still be saved."""
+    add_participant(hass, hub_entry, "TestNode", node.ELEMENT_TYPE)
+    existing_subentry = ConfigSubentry(
+        data=MappingProxyType(
+            {
+                CONF_ELEMENT_TYPE: ELEMENT_TYPE,
+                CONF_NAME: "Test Load",
+                CONF_CONNECTION: as_connection_target("TestNode"),
+                SECTION_FORECAST: {CONF_FORECAST: as_entity_value(["sensor.gone"])},
+                SECTION_CURTAILMENT: {},
+            }
+        ),
+        subentry_type=ELEMENT_TYPE,
+        title="Test Load",
+        unique_id=None,
+    )
+    hass.config_entries.async_add_subentry(hub_entry, existing_subentry)
+    flow = create_flow(hass, hub_entry, ELEMENT_TYPE)
+    flow.context = {"subentry_id": existing_subentry.subentry_id, "source": SOURCE_RECONFIGURE}
+    flow._get_reconfigure_subentry = Mock(return_value=existing_subentry)
+
+    result = await flow.async_step_reconfigure(user_input=None)
+
+    form_section = next(value for key, value in result["data_schema"].schema.items() if key == SECTION_FORECAST)
+    forecast = next(value for key, value in form_section.schema.schema.items() if key == CONF_FORECAST)
+    assert forecast(as_entity_value(["sensor.gone"])) == as_entity_value(["sensor.gone"])
+
+
 @pytest.mark.parametrize(
     "forecast",
     [

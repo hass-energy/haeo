@@ -101,6 +101,33 @@ def build_inclusion_map(
     return result
 
 
+def keep_stored_entities(
+    inclusion_map: Mapping[str, list[str]], stored: Sequence[Mapping[str, object]]
+) -> dict[str, list[str]]:
+    """Return each field's offered entities with those its stored values name.
+
+    A stored entity the field no longer offers, such as a sensor that is
+    unavailable or has changed unit, stays offered so the form can still be
+    saved, and the entity seen and removed.
+    """
+    return {
+        field_name: list(
+            dict.fromkeys(
+                [
+                    *entities,
+                    *(
+                        entity_id
+                        for values in stored
+                        if is_entity_value(value := values.get(field_name))
+                        for entity_id in value["value"]
+                    ),
+                ]
+            )
+        )
+        for field_name, entities in inclusion_map.items()
+    }
+
+
 def build_sectioned_inclusion_map(
     input_fields: InputFieldGroups,
     entity_metadata: list[EntityMetadata],
@@ -347,4 +374,5 @@ __all__ = [
     "build_inclusion_map",
     "build_participant_selector",
     "filter_compatible_entities",
+    "keep_stored_entities",
 ]

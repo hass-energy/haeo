@@ -166,6 +166,44 @@ describe("InputField", () => {
     expect(submitted).not.toHaveBeenCalled();
   });
 
+  it("lets Enter through untouched while the list is closed, rather than picking a choice no one can see", () => {
+    const onChange = show();
+    type("east");
+    clickOption("East solar");
+    onChange.mockClear();
+    const enter = press("Enter");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(enter.defaultPrevented).toBe(false);
+  });
+
+  it("keeps a number typed but not picked when the field loses focus", () => {
+    const onChange = show();
+    type("5");
+    act(() => field().dispatchEvent(new FocusEvent("blur")));
+    expect(onChange).toHaveBeenCalledWith({ type: "constant", value: 5 });
+  });
+
+  it("treats a number typed beside entities as a search, keeping the entities on blur", () => {
+    const onChange = show({ value: { type: "entity", value: ["sensor.load"] } });
+    type("2");
+    act(() => field().dispatchEvent(new FocusEvent("blur")));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("reaches the add-all row from the keyboard and names the active row for screen readers", () => {
+    const onChange = show();
+    type("solar");
+    press("ArrowDown");
+    const active = container.querySelector(`#${field().getAttribute("aria-activedescendant") ?? ""}`);
+    expect(active?.textContent).toContain("East solar");
+    press("ArrowUp");
+    expect(container.querySelector(`#${field().getAttribute("aria-activedescendant") ?? ""}`)?.textContent).toBe(
+      "Add all 2"
+    );
+    press("Enter");
+    expect(onChange).toHaveBeenCalledWith({ type: "entity", value: ["sensor.east", "sensor.west"] });
+  });
+
   it("offers a number outside the field's range without letting it be picked", () => {
     const onChange = show({ config: { ...numberConfig, min: 0, max: 10 } });
     type("12");

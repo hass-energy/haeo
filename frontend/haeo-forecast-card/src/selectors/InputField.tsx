@@ -26,9 +26,10 @@ export interface InputFieldProps {
   onChange: (value: InputValue) => void;
 }
 
-/** A row of the list: a fixed value, or an entity to add. */
+/** A row of the list: a fixed value, every entity listed, or one entity to add. */
 type Choice =
   | { kind: "constant"; value: number | boolean; allowed: boolean }
+  | { kind: "all" }
   | { kind: "entity"; option: EntityOption };
 
 let idCounter = 0;
@@ -103,13 +104,16 @@ export function InputField(props: InputFieldProps): JSX.Element {
     if (allowsConstant && config.value_type === "boolean" && query.trim() === "") {
       result.push({ kind: "constant", value: true, allowed: true }, { kind: "constant", value: false, allowed: true });
     }
+    if (allowsEntity && matches.length > 1) {
+      result.push({ kind: "all" });
+    }
     for (const option of matches.slice(0, MAX_OPTIONS)) {
       result.push({ kind: "entity", option });
     }
     return result;
-  }, [query, config, matches, allowsConstant]);
+  }, [query, config, matches, allowsConstant, allowsEntity]);
   const constantChoices = choices.some((choice) => choice.kind === "constant");
-  const entityChoices = choices.some((choice) => choice.kind === "entity");
+  const entityChoices = choices.some((choice) => choice.kind !== "constant");
 
   const constantText = (constant: number | boolean): string => {
     if (typeof constant === "boolean") {
@@ -159,9 +163,14 @@ export function InputField(props: InputFieldProps): JSX.Element {
   const finishPick = (): void => {
     setQuery("");
     setOpen(false);
+    setActive(0);
   };
 
   const choose = (choice: Choice): void => {
+    if (choice.kind === "all") {
+      addAll();
+      return;
+    }
     if (choice.kind === "constant") {
       if (!choice.allowed) {
         return;
@@ -202,7 +211,7 @@ export function InputField(props: InputFieldProps): JSX.Element {
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActive((index) => Math.max(index - 1, 0));
-    } else if (event.key === "Enter") {
+    } else if (event.key === "Enter" && open) {
       // Choosing must not also submit the form around the field
       event.preventDefault();
       event.stopPropagation();
@@ -288,9 +297,15 @@ export function InputField(props: InputFieldProps): JSX.Element {
           disabled={disabled}
           value={query}
           onFocus={() => setOpen(true)}
+          aria-activedescendant={open && choices[active] !== undefined ? `${ids.list}-${active}` : undefined}
           onBlur={() => {
-            setOpen(false);
-            setQuery("");
+            // A number typed into a field without entities is kept, so leaving it or submitting doesn't drop it;
+            // beside entities it may be a search, such as for "Solar 2"
+            const typed = readNumber(query, config);
+            if (typed?.allowed === true && selected.length === 0) {
+              onChange({ type: "constant", value: typed.value });
+            }
+            finishPick();
           }}
           onInput={(event) => {
             setQuery(event.currentTarget.value);
@@ -310,6 +325,7 @@ export function InputField(props: InputFieldProps): JSX.Element {
                 choice.kind !== "constant" ? null : (
                   <li
                     key={`constant-${String(choice.value)}`}
+                    id={`${ids.list}-${index}`}
                     role="option"
                     class={`option constant${index === active ? " active" : ""}`}
                     aria-selected={false}
@@ -329,24 +345,26 @@ export function InputField(props: InputFieldProps): JSX.Element {
           )}
           {entityChoices && (
             <ul class="option-group entities" role="group">
-              {allowsEntity && matches.length > 1 && (
-                <li
-                  role="option"
-                  class="option all"
-                  aria-selected={false}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={addAll}
-                >
-                  <span class="readout add" aria-hidden="true">
-                    <Icon path={mdiPlus} />
-                  </span>
-                  <span class="option-text">{t("input.options.add_all", { count: String(matches.length) })}</span>
-                </li>
-              )}
               {choices.map((choice, index) =>
-                choice.kind !== "entity" ? null : (
+                choice.kind === "all" ? (
+                  <li
+                    key="all"
+                    id={`${ids.list}-${index}`}
+                    role="option"
+                    class={`option all${index === active ? " active" : ""}`}
+                    aria-selected={false}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={addAll}
+                  >
+                    <span class="readout add" aria-hidden="true">
+                      <Icon path={mdiPlus} />
+                    </span>
+                    <span class="option-text">{t("input.options.add_all", { count: String(matches.length) })}</span>
+                  </li>
+                ) : choice.kind !== "entity" ? null : (
                   <li
                     key={choice.option.entityId}
+                    id={`${ids.list}-${index}`}
                     role="option"
                     class={`option${index === active ? " active" : ""}`}
                     aria-selected={false}

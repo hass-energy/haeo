@@ -1,6 +1,6 @@
 """Connection element configuration flows."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import ClassVar, Final
 
 import voluptuous as vol
@@ -19,7 +19,7 @@ from custom_components.haeo.core.schema.elements.connection import (
 from custom_components.haeo.elements import get_list_input_fields
 from custom_components.haeo.flows.connected_flow import connection_target_name
 from custom_components.haeo.flows.connection_path_selector import ConnectionPathSelector, SegmentTypeConfig
-from custom_components.haeo.flows.element_flow import build_inclusion_map
+from custom_components.haeo.flows.element_flow import build_inclusion_map, keep_stored_entities
 from custom_components.haeo.flows.field_schema import (
     SectionDefinition,
     SelectorContext,
@@ -56,8 +56,13 @@ class ConnectionSubentryFlowHandler(SectionedElementSubentryFlow):
             target if target is not None else (participants[min(1, len(participants) - 1)] if participants else ""),
         )
 
-    def _segment_types(self, context: SelectorContext) -> dict[str, SegmentTypeConfig]:
-        """Return how the path element edits each kind of segment: its field, through an input element."""
+    def _segment_types(
+        self, context: SelectorContext, stored: Sequence[Mapping[str, object]]
+    ) -> dict[str, SegmentTypeConfig]:
+        """Return how the path element edits each kind of segment: its field, through an input element.
+
+        The entities the stored segments name stay offered.
+        """
         sample = {
             CONF_ELEMENT_TYPE: self.element_type,
             CONF_SEGMENTS: [{CONF_SEGMENT_TYPE: kind, field: None} for kind, field in SEGMENT_FIELDS.items()],
@@ -67,7 +72,7 @@ class ConnectionSubentryFlowHandler(SectionedElementSubentryFlow):
             for section in get_list_input_fields(sample).values()
             for field_name, field_info in section.items()
         }
-        inclusion_map = build_inclusion_map(fields, context.entity_metadata)
+        inclusion_map = keep_stored_entities(build_inclusion_map(fields, context.entity_metadata), stored)
         return {
             kind: {
                 "field": field,
@@ -91,11 +96,17 @@ class ConnectionSubentryFlowHandler(SectionedElementSubentryFlow):
                 ConnectionPathSelector(
                     {
                         "participants": [{"name": name, "element_type": types.get(name, "")} for name in names],
-                        "segment_types": self._segment_types(context),
+                        "segment_types": self._segment_types(context, self._stored_segments(subentry_data)),
                     }
                 ),
             ),
         }
+
+    @staticmethod
+    def _stored_segments(subentry_data: Mapping[str, object] | None) -> list[Mapping[str, object]]:
+        """Return the segments a connection stores, or none for a new one."""
+        segments = (subentry_data or {}).get(CONF_SEGMENTS)
+        return [as_mapping(segment) for segment in segments] if isinstance(segments, list) else []
 
     def _participant_types(self) -> dict[str, str]:
         """Return each element's type by its name."""
