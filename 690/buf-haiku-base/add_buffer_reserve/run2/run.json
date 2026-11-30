@@ -1,0 +1,49 @@
+{
+  "task": "add_buffer_reserve",
+  "repeat": 2,
+  "success": true,
+  "cost_usd": 0.0114327,
+  "turns": 14,
+  "report": "I added an \"Outage reserve\" buffer to the Home hub. It is a Reserve with a 12 h window and covers Load, Solar (as generation) and Battery. It now appears in the hub's device list with 6 entities.\n\nI did not verify the buffer's live numbers beyond the preview shown before I submitted.\n\n**Points where I hesitated, was unsure, or may have made a mistake:**\n\n1. **Buffer type.** I chose the Buffer element with the \"Reserve: keep energy\" kind. The alternative, Headroom, is for empty space for incoming generation, so it did not fit.\n2. **Participants.** I added Load under Loads, Solar under Generation and Battery under Batteries. I assumed Solar should count toward the 12 h outage because you said it keeps producing. I could not check whether HAEO counts its output correctly.\n3. **Base level.** I left it empty. The only option offered was the battery state-of-charge sensor, and I was unsure what it means as a floor. The preview already showed the 12 h reserve working without it.\n4. **Shortfall cost.** I kept the default of 0.05 $/kWh/h. I did not know how strongly this penalises dipping below the reserve, and I did not change it.\n5. **Buffer name.** I renamed it from \"Buffer\" to \"Outage reserve\". This is only a label.\n6. **Preview looked off.** The preview said the reserve needs up to 24% of battery charge, and that with the buffer the battery goes as low as 5%, the same as the plan now. Your battery's state of charge is 12.8%, which is below the roughly 24% needed for 12 hours. The buffer therefore cannot be fully met right now. This is a real concern for you: the battery needs charging, or the reserve size or the load assumptions need checking. I did not change anything to deal with it.\n7. **Load size.** I did not check how much power the Load actually draws, so I cannot confirm that 24% is the right figure for a 12-hour outage.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "buffer",
+    "name": "Outage reserve",
+    "participants": {
+      "loads": [
+        "Load"
+      ],
+      "generation": [
+        "Solar"
+      ],
+      "storage": [
+        "Battery"
+      ]
+    },
+    "requirement": {
+      "window": {
+        "type": "constant",
+        "value": 12.0
+      },
+      "level": {
+        "type": "none"
+      }
+    },
+    "pricing": {
+      "shortfall_cost": {
+        "type": "constant",
+        "value": 0.05
+      }
+    },
+    "kind": "reserve"
+  },
+  "status": "unfinished",
+  "message": "",
+  "actions": 12,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 27.2
+}

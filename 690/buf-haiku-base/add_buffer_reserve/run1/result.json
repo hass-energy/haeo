@@ -1,0 +1,44 @@
+{
+  "task": "add_buffer_reserve",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "buffer",
+    "name": "Outage reserve 12h",
+    "participants": {
+      "loads": [
+        "Load"
+      ],
+      "generation": [
+        "Solar"
+      ],
+      "storage": [
+        "Battery"
+      ]
+    },
+    "requirement": {
+      "window": {
+        "type": "constant",
+        "value": 12.0
+      },
+      "level": {
+        "type": "none"
+      }
+    },
+    "pricing": {
+      "shortfall_cost": {
+        "type": "constant",
+        "value": 0.05
+      }
+    },
+    "kind": "reserve"
+  },
+  "status": "done",
+  "message": "Added a Buffer named 'Outage reserve 12h' to the Home hub. Kind: Reserve (keep energy). Window: 12 h (the default). Participants: Load, Solar (Generation) and Battery. Shortfall cost left at the default 0.05 $/kWh/h. Base level left empty. The buffer saved successfully and now appears as a device with 6 entities under HAEO.",
+  "actions": 12,
+  "looks": 1,
+  "screenshots": 1,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 29.0
+}

@@ -1,0 +1,16 @@
+{
+  "task": "add_buffer_reserve",
+  "success": false,
+  "problems": [
+    "Expected one new buffer subentry, found none"
+  ],
+  "result_data": null,
+  "status": "unfinished",
+  "message": "",
+  "actions": 0,
+  "looks": 0,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 6.6
+}

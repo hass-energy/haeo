@@ -1,0 +1,49 @@
+{
+  "task": "add_buffer_reserve",
+  "repeat": 4,
+  "success": true,
+  "cost_usd": 0.020725889999999997,
+  "turns": 25,
+  "report": "I added a reserve Buffer named \"Outage reserve\" to the Home hub, and HAEO confirmed it was created.\n\n- **Kind:** Reserve (keep energy), the default.\n- **Participants:** Load (the house), Solar as generation, and Battery. I included Solar because you said it keeps producing during a cut.\n- **Window:** 12 h, the default, which matches your longest outage.\n- **Base level:** left blank. The only option offered was the battery state-of-charge sensor, which is the current charge, not a reserve level.\n- **Shortfall cost:** changed from 0.05 to 1 $/kWh/h. With 0.05, the preview showed the battery still dropping to 5%, the same as the plan without the buffer. At 1, the preview showed the reserve being held.\n\nThe Home hub now lists the buffer with 6 entities. I did not check the reserve against your actual load, so the 12-hour figure depends on HAEO's own load estimate.\n\nPoints where I hesitated or may have made a mistake:\n- **Participant choice:** I was unsure whether Solar should be listed as generation. I included it because you said it helps during a cut, but HAEO may count it differently than you expect.\n- **Base level:** I was unsure what it means. I left it blank rather than pick the battery SoC sensor, which seemed wrong for a reserve floor.\n- **Shortfall cost of 1:** I chose this by trying values and reading the preview, not from knowing the scale. It may be too high or too low for your electricity prices, and I did not check it against your tariff.\n- **Preview interpretation:** I read the dashed buffer line as the reserve being held, based on the chart alone and not on the wording. It is a judgment, not a confirmed result.\n- **Name:** I renamed the buffer \"Outage reserve\" to make it easy to find. This was my choice, not something you asked for.\n- **Unexpanded section:** The \"What it would do\" section did not expand when I clicked it the first time. I saw the preview anyway after I changed the shortfall cost.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "buffer",
+    "name": "Outage reserve",
+    "participants": {
+      "loads": [
+        "Load"
+      ],
+      "generation": [
+        "Solar"
+      ],
+      "storage": [
+        "Battery"
+      ]
+    },
+    "requirement": {
+      "window": {
+        "type": "constant",
+        "value": 12.0
+      },
+      "level": {
+        "type": "none"
+      }
+    },
+    "pricing": {
+      "shortfall_cost": {
+        "type": "constant",
+        "value": 1.0
+      }
+    },
+    "kind": "reserve"
+  },
+  "status": "done",
+  "message": "Added a Buffer named 'Outage reserve' to the Home hub. Kind: Reserve (keep energy). Participants: Load, Solar (generation), Battery. Window: 12 h (the default, matching the outage length). Base level left blank. Shortfall cost: 1 $/kWh/h (changed from the 0.05 default). Confirmed 'Created configuration for Outage reserve'; the Home hub now lists the Outage reserve buffer with 6 entities.",
+  "actions": 16,
+  "looks": 2,
+  "screenshots": 3,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 45.4
+}

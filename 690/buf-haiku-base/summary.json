@@ -1,0 +1,19 @@
+{
+  "runs": 5,
+  "passed": 4,
+  "success_rate": 0.8,
+  "actions": 12,
+  "cost_usd": 0.06,
+  "tasks": {
+    "add_buffer_reserve": {
+      "runs": 5,
+      "passed": 4,
+      "actions": 12,
+      "actions_when_passed": 12.0,
+      "errors_shown": 0,
+      "seconds": 29.0,
+      "cost_usd": 0.06
+    }
+  },
+  "model": "haiku"
+}

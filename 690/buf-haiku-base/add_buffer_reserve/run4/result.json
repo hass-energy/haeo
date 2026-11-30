@@ -1,0 +1,44 @@
+{
+  "task": "add_buffer_reserve",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "buffer",
+    "name": "Outage reserve",
+    "participants": {
+      "loads": [
+        "Load"
+      ],
+      "generation": [
+        "Solar"
+      ],
+      "storage": [
+        "Battery"
+      ]
+    },
+    "requirement": {
+      "window": {
+        "type": "constant",
+        "value": 12.0
+      },
+      "level": {
+        "type": "none"
+      }
+    },
+    "pricing": {
+      "shortfall_cost": {
+        "type": "constant",
+        "value": 1.0
+      }
+    },
+    "kind": "reserve"
+  },
+  "status": "done",
+  "message": "Added a Buffer named 'Outage reserve' to the Home hub. Kind: Reserve (keep energy). Participants: Load, Solar (generation), Battery. Window: 12 h (the default, matching the outage length). Base level left blank. Shortfall cost: 1 $/kWh/h (changed from the 0.05 default). Confirmed 'Created configuration for Outage reserve'; the Home hub now lists the Outage reserve buffer with 6 entities.",
+  "actions": 16,
+  "looks": 2,
+  "screenshots": 3,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 45.4
+}
