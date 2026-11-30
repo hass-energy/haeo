@@ -9,10 +9,12 @@ from homeassistant.components import websocket_api
 from homeassistant.components.websocket_api.connection import ActiveConnection
 from homeassistant.components.websocket_api.const import ERR_INVALID_FORMAT, ERR_NOT_FOUND
 from homeassistant.components.websocket_api.decorators import async_response, require_admin, websocket_command
+from homeassistant.components.websocket_api.messages import event_message
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
 import numpy as np
 import voluptuous as vol
 
@@ -30,6 +32,10 @@ if TYPE_CHECKING:
 
 INPUT_PREVIEW = f"{DOMAIN}/input_preview"
 BUFFER_PREVIEW = f"{DOMAIN}/buffer_preview"
+SUBSCRIBE_FRONTEND = f"{DOMAIN}/subscribe_frontend"
+
+# The versioned path HAEO's frontend bundles are served from, which a page compares with the path it loaded them from
+FRONTEND_PATH: HassKey[str] = HassKey(f"{DOMAIN}_frontend_path")
 
 
 @callback
@@ -37,6 +43,21 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     """Register HAEO's websocket commands."""
     websocket_api.async_register_command(hass, ws_input_preview)
     websocket_api.async_register_command(hass, ws_buffer_preview)
+    websocket_api.async_register_command(hass, ws_subscribe_frontend)
+
+
+@websocket_command({vol.Required("type"): SUBSCRIBE_FRONTEND})
+@callback
+def ws_subscribe_frontend(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Send the path HAEO's frontend bundles are served from now.
+
+    A page loaded before HAEO was upgraded runs bundles from an older path. The
+    frontend sends its subscriptions again when it reconnects after a restart,
+    so such a page learns the new path and can offer to reload.
+    """
+    connection.subscriptions[msg["id"]] = lambda: None
+    connection.send_result(msg["id"])
+    connection.send_message(event_message(msg["id"], {"path": hass.data.get(FRONTEND_PATH)}))
 
 
 # The name a buffer being configured takes in its preview, when it has none yet

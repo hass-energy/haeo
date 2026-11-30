@@ -1,3 +1,4 @@
+import type { SubscribingConnection } from "../frontend-version";
 /** A configured input, as HAEO stores it and as the selector reports it. */
 export type InputValue =
   | { type: "entity"; value: string[]; on_states?: string[]; off_states?: string[] }
@@ -50,6 +51,7 @@ export interface SelectorHass {
   language?: string;
   /** Call a websocket command, as Home Assistant's frontend does. */
   callWS?: <T>(message: Record<string, unknown>) => Promise<T>;
+  connection?: SubscribingConnection;
   localize: (key: string, values?: Record<string, string>) => string;
 }
 

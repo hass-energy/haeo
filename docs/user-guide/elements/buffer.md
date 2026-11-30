@@ -28,7 +28,7 @@ You can add as many buffers as you like, for example a reserve for essential loa
 | **[Generation](#generation)**         | Elements                                 | No       | -       | Generation the buffer covers                                     |
 | **[Batteries](#batteries)**           | Elements                                 | Yes      | -       | Batteries that hold the buffer together                          |
 | **[Window](#window)**                 | [sensor](../forecasts-and-sensors.md)    | Yes      | 12      | How far ahead the buffer looks (hours)                           |
-| **[Level](#level)**                   | [sensor(s)](../forecasts-and-sensors.md) | No       | -       | Charge level the buffer is measured from (%)                     |
+| **[Base level](#base-level)**         | [sensor(s)](../forecasts-and-sensors.md) | No       | -       | Charge level the buffer is measured from (%)                     |
 | **[Shortfall cost](#shortfall-cost)** | Price rate                               | Yes      | 0.05    | Holding cost per stored kWh past the buffer, per hour (\$/kWh/h) |
 
 ## Name
@@ -81,20 +81,20 @@ The window can come from a sensor, read as its current value for the whole plan.
 Point it at a helper to lengthen the outage a reserve covers while a storm warning is active, for example.
 Sensors reporting seconds, minutes, or days are converted to hours.
 
-## Level
+## Base level
 
 The charge level the buffer is measured from, as a percentage of the batteries' combined capacity.
 A reserve keeps the batteries above it, plus whatever the loads need, and headroom keeps them below it, less whatever the generation needs.
 Leave it unset to measure from the batteries' [min or max charge](battery.md#min-and-max-charge-percentage).
 
-A level never reaches past a battery's own min or max charge: a reserve level below the min charge is measured from the min charge, and a headroom level above the max charge from the max charge.
+A base level never reaches past a battery's own min or max charge: a reserve's base level below the min charge is measured from the min charge, and a headroom's base level above the max charge from the max charge.
 
-With no loads or generation, a buffer holds the batteries on one side of its level:
+With no loads or generation, a buffer holds the batteries on one side of its base level:
 
-- **To keep a floor HAEO can dip below**, add a reserve with a level such as 15% and a moderate shortfall cost.
-- **To look after the battery**, add headroom with a level such as 90% and a low shortfall cost.
-- **For a grid support program**, add headroom with a level that leaves the committed capacity free and a high shortfall cost.
-    Drive the level from a sensor that is 100% outside the program's hours if the commitment does not cover the whole day.
+- **To keep a floor HAEO can dip below**, add a reserve with a base level such as 15% and a moderate shortfall cost.
+- **To look after the battery**, add headroom with a base level such as 90% and a low shortfall cost.
+- **For a grid support program**, add headroom with a base level that leaves the committed capacity free and a high shortfall cost.
+    Drive the base level from a sensor that is 100% outside the program's hours if the commitment does not cover the whole day.
 
 ## Shortfall cost
 
@@ -124,25 +124,25 @@ Each field you configure creates an input entity on the buffer's device.
 Input entities appear as Number entities with the `config` entity category.
 Their IDs combine the buffer's name with the entity's name, so a buffer named "Backup Reserve" has `number.backup_reserve_window`.
 
-| Input                          | Unit     | Description           |
-| ------------------------------ | -------- | --------------------- |
-| `number.{name}_window`         | h        | Window                |
-| `number.{name}_level`          | %        | Level (if configured) |
-| `number.{name}_shortfall_cost` | \$/kWh/h | Shortfall cost        |
+| Input                          | Unit     | Description                |
+| ------------------------------ | -------- | -------------------------- |
+| `number.{name}_window`         | h        | Window                     |
+| `number.{name}_base_level`     | %        | Base level (if configured) |
+| `number.{name}_shortfall_cost` | \$/kWh/h | Shortfall cost             |
 
 A field set to a fixed value can be adjusted from its input entity at runtime.
 
 ## Sensors created
 
-| Sensor                                 | Unit | Description                                                                |
-| -------------------------------------- | ---- | -------------------------------------------------------------------------- |
-| `sensor.{name}_required_energy`        | kWh  | Energy the batteries should hold or keep free past the level at each point |
-| `sensor.{name}_available_energy`       | kWh  | Energy the batteries hold or keep free past the level at each point        |
-| `sensor.{name}_energy_shortfall`       | kWh  | How far the batteries fall short of the required energy                    |
-| `sensor.{name}_buffer_state_of_charge` | %    | The combined state of charge the batteries should stay above or below      |
+| Sensor                                 | Unit | Description                                                                     |
+| -------------------------------------- | ---- | ------------------------------------------------------------------------------- |
+| `sensor.{name}_required_energy`        | kWh  | Energy the batteries should hold or keep free past the base level at each point |
+| `sensor.{name}_available_energy`       | kWh  | Energy the batteries hold or keep free past the base level at each point        |
+| `sensor.{name}_energy_shortfall`       | kWh  | How far the batteries fall short of the required energy                         |
+| `sensor.{name}_buffer_state_of_charge` | %    | The combined state of charge the batteries should stay above or below           |
 
 The energy sensors measure energy stored in the batteries, so they compare directly with the batteries' own stored energy.
-The buffer state of charge adds the required energy to the level for a reserve, or takes it away for headroom, as a share of the batteries' combined capacity.
+The buffer state of charge adds the required energy to the base level for a reserve, or takes it away for headroom, as a share of the batteries' combined capacity.
 The [forecast card](../lovelace-card.md) draws it as a dotted line alongside your batteries' state of charge.
 
 ## Next steps

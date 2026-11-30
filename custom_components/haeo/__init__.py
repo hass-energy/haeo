@@ -64,7 +64,7 @@ from custom_components.haeo.util import (
     network_subentry,
     remove_deleted_elements_rules,
 )
-from custom_components.haeo.websocket import async_register_websocket_commands
+from custom_components.haeo.websocket import FRONTEND_PATH, async_register_websocket_commands
 
 from . import migrations as _migrations
 
@@ -147,6 +147,7 @@ async def _async_register_static_frontend_resources(hass: HomeAssistant) -> None
         return
 
     static_url = await hass.async_add_executor_job(card_static_url, CARD_STATIC_DIR)
+    hass.data[FRONTEND_PATH] = static_url
     await http.async_register_static_paths([StaticPathConfig(static_url, str(CARD_STATIC_DIR), cache_headers=True)])
 
     async def _register_card_urls(hass: HomeAssistant, _component: str) -> None:

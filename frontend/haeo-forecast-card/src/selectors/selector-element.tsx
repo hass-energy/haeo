@@ -1,6 +1,7 @@
 import { render } from "preact";
 import type { JSX } from "preact";
 
+import { watchFrontendVersion } from "../frontend-version";
 import { SELECTOR_STYLES } from "./styles";
 import type { SelectorHass, Translate } from "./types";
 
@@ -39,6 +40,7 @@ export abstract class HaeoSelectorElement<Config, Value> extends HTMLElement {
 
   set hass(hass: SelectorHass | null) {
     this._hass = hass;
+    watchFrontendVersion(hass?.connection);
     this.update();
   }
   set selector(selector: Record<string, Config> | null) {

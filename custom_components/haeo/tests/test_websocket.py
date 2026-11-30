@@ -19,7 +19,15 @@ from custom_components.haeo.core.schema import as_connection_target, as_constant
 from custom_components.haeo.core.schema.elements import ElementConfigData, ElementType
 from custom_components.haeo.core.schema.elements.battery import BatteryConfigData
 from custom_components.haeo.core.schema.elements.grid import GridConfigData
-from custom_components.haeo.websocket import BUFFER_PREVIEW, INPUT_PREVIEW, ws_buffer_preview, ws_input_preview
+from custom_components.haeo.websocket import (
+    BUFFER_PREVIEW,
+    FRONTEND_PATH,
+    INPUT_PREVIEW,
+    SUBSCRIBE_FRONTEND,
+    ws_buffer_preview,
+    ws_input_preview,
+    ws_subscribe_frontend,
+)
 
 TIMES = (1_000_000.0, 1_001_800.0, 1_003_600.0)
 DAY = 86_400
@@ -230,3 +238,16 @@ def test_buffer_preview_is_for_admins(hass: HomeAssistant) -> None:
 
     with pytest.raises(Unauthorized):
         ws_buffer_preview(hass, connection, {"id": 1, "type": BUFFER_PREVIEW})
+
+
+@pytest.mark.parametrize("path", ["/haeo-static/0123456789ab", None])
+def test_frontend_subscription_sends_the_path_bundles_are_served_from(hass: HomeAssistant, path: str | None) -> None:
+    """A page learns the path the bundles are served from now, or none when they are not served."""
+    if path is not None:
+        hass.data[FRONTEND_PATH] = path
+    connection = Mock(subscriptions={})
+
+    ws_subscribe_frontend(hass, connection, {"id": 1, "type": SUBSCRIBE_FRONTEND})
+
+    connection.send_result.assert_called_once_with(1)
+    assert connection.send_message.call_args.args[0] == {"id": 1, "type": "event", "event": {"path": path}}

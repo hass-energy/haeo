@@ -211,7 +211,7 @@
               "name": "Pricing"
             },
             "requirement": {
-              "data": { "level": "Level", "window": "Window" },
+              "data": { "level": "Base level", "window": "Window" },
               "data_description": {
                 "level": "Leave empty to measure a reserve from the batteries' min charge, or headroom from their max charge. Set a charge level to keep a reserve above it, or headroom below it.",
                 "window": "How far ahead to look: the outage to cover for a reserve, or the generation to make room for with headroom."
@@ -571,7 +571,7 @@
       "battery_salvage_value": { "name": "Salvage value" },
       "battery_section_capacity": { "name": "Capacity" },
       "battery_section_initial_charge": { "name": "Initial charge" },
-      "buffer_level": { "name": "Level" },
+      "buffer_level": { "name": "Base level" },
       "buffer_shortfall_cost": { "name": "Shortfall cost" },
       "buffer_window": { "name": "Window" },
       "connection_efficiency": { "name": "Segment {position} efficiency" },
