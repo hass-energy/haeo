@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectionField } from "./ConnectionField";
 import { HaeoConnectionSelector } from "./connection-selector";
 import type { FieldContext } from "./selector-element";
-import type { ConnectionSelectorConfig } from "./types";
+import type { ConnectionSelectorConfig, ConnectionTargetValue } from "./types";
 
 function act(callback: () => void): void {
   void actAsync(callback);
@@ -47,13 +47,20 @@ afterEach(() => {
   container.remove();
 });
 
-function show(overrides: Partial<FieldContext<ConnectionSelectorConfig, string>> = {}): ReturnType<typeof vi.fn> {
+/** A connection target, as the field reports it and HAEO stores it. */
+function target(name: string): ConnectionTargetValue {
+  return { type: "connection_target", value: name };
+}
+
+function show(
+  overrides: Partial<FieldContext<ConnectionSelectorConfig, ConnectionTargetValue>> = {}
+): ReturnType<typeof vi.fn> {
   const onChange = vi.fn();
   act(() => {
     render(
       <ConnectionField
         config={config}
-        value="Inverter"
+        value={target("Inverter")}
         hass={null}
         label="Connection"
         helper={undefined}
@@ -105,15 +112,15 @@ describe("ConnectionField", () => {
   it("chooses a bus by clicking it", () => {
     const onChange = show();
     act(() => bus("Switchboard").click());
-    expect(onChange).toHaveBeenCalledWith("Switchboard");
+    expect(onChange).toHaveBeenCalledWith(target("Switchboard"));
   });
 
   it("moves between buses with the arrow keys, wrapping at the ends", () => {
-    const onChange = show({ value: "DC bus" });
+    const onChange = show({ value: target("DC bus") });
     act(() => {
       bus("DC bus").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     });
-    expect(onChange).toHaveBeenCalledWith("Switchboard");
+    expect(onChange).toHaveBeenCalledWith(target("Switchboard"));
   });
 });
 
@@ -123,7 +130,7 @@ describe("HaeoConnectionSelector", () => {
     const element = document.createElement("test-haeo-connection") as HaeoConnectionSelector;
     element.hass = { states: {}, localize: () => "" };
     element.selector = { haeo_connection: config };
-    element.value = "Inverter";
+    element.value = target("Inverter");
     element.label = "Connection";
     const changed = vi.fn();
     document.body.addEventListener("value-changed", changed);
@@ -134,8 +141,8 @@ describe("HaeoConnectionSelector", () => {
     const switchboard = element.shadowRoot?.querySelector<HTMLElement>("[role=radio]");
     act(() => switchboard?.click());
 
-    const event = changed.mock.calls[0]?.[0] as CustomEvent<{ value: string }>;
-    expect(event.detail.value).toBe("Switchboard");
+    const event = changed.mock.calls[0]?.[0] as CustomEvent<{ value: ConnectionTargetValue }>;
+    expect(event.detail.value).toEqual(target("Switchboard"));
     document.body.removeEventListener("value-changed", changed);
     element.remove();
   });

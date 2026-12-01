@@ -184,6 +184,14 @@ def build_list_input_fields(
     return result
 
 
+def build_list_item_fields(element_type: str, list_hints: ListFieldHints) -> dict[str, AnyInputFieldInfo]:
+    """Return the input field of every field a list's items can have, whatever their kind."""
+    return {
+        field_name: _build_field_info(field_name, hint, f"{element_type}_{field_name}")
+        for field_name, hint in list_hints.fields.items()
+    }
+
+
 def _build_field_info(
     field_name: str,
     hint: FieldHint,

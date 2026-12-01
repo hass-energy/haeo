@@ -53,7 +53,7 @@ def _grid_input(
     """Build the grid form's submitted values."""
     return {
         CONF_NAME: name,
-        CONF_CONNECTION: "TestNode",
+        CONF_CONNECTION: as_connection_target("TestNode"),
         SECTION_PRICING: {CONF_IMPORT_PRICE: import_price, CONF_EXPORT_PRICE: export_price},
         SECTION_POWER_LIMITS: limits or {},
     }
@@ -138,7 +138,7 @@ async def test_untouched_new_grid_form_explains_why_it_is_reshown(
         form["flow_id"],
         {
             CONF_NAME: "Test Grid",
-            CONF_CONNECTION: "TestNode",
+            CONF_CONNECTION: as_connection_target("TestNode"),
             SECTION_PRICING: section_suggested_values(form, SECTION_PRICING),
             SECTION_POWER_LIMITS: section_suggested_values(form, SECTION_POWER_LIMITS),
         },
@@ -184,7 +184,7 @@ async def test_submitted_values_are_validated_into_stored_values(
         form["flow_id"],
         {
             CONF_NAME: "Test Grid",
-            CONF_CONNECTION: "TestNode",
+            CONF_CONNECTION: as_connection_target("TestNode"),
             SECTION_PRICING: {
                 CONF_IMPORT_PRICE: {"type": "constant", "value": "0.3"},
                 CONF_EXPORT_PRICE: {"type": "entity", "value": "sensor.export_price"},
@@ -226,7 +226,7 @@ async def test_submitted_entities_the_field_does_not_offer_are_rejected(
             form["flow_id"],
             {
                 CONF_NAME: "Test Grid",
-                CONF_CONNECTION: "TestNode",
+                CONF_CONNECTION: as_connection_target("TestNode"),
                 SECTION_PRICING: {
                     CONF_IMPORT_PRICE: {"type": "entity", "value": ["sensor.outdoor_temperature"]},
                     CONF_EXPORT_PRICE: {"type": "constant", "value": 0.05},

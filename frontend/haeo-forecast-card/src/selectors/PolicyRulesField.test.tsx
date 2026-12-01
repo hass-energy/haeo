@@ -39,17 +39,18 @@ const config: PolicyRulesConfig = {
   surfaced: [{ owner: "Battery", owner_type: "battery", source: ["Battery"], target: null }],
 };
 
+// Saved before rules stored whether they are on as a constant, and with an end naming no elements left out
 const WEAR: PolicyRule = {
   id: "wear",
   name: "Battery wear",
   enabled: true,
   source: ["Battery"],
-  target: [],
   price: { type: "constant", value: 0.01 },
 };
 const EXPORT: PolicyRule = {
+  id: "export",
   name: "Solar export",
-  enabled: false,
+  enabled: { type: "constant", value: false },
   source: ["Solar"],
   target: ["Grid"],
   price: { type: "constant", value: 0.02 },
@@ -110,7 +111,7 @@ describe("PolicyRulesField", () => {
   it("turns a rule on or off with its switch", () => {
     const onChange = show();
     act(() => labelled<HTMLButtonElement>("Solar export on").click());
-    expect(onChange).toHaveBeenCalledWith([WEAR, { ...EXPORT, enabled: true }]);
+    expect(onChange).toHaveBeenCalledWith([WEAR, { ...EXPORT, enabled: { type: "constant", value: true } }]);
   });
 
   it("adds an element to an end, offering only those not on it already", () => {
@@ -126,19 +127,23 @@ describe("PolicyRulesField", () => {
     expect(onChange).toHaveBeenCalledWith([{ ...WEAR, target: ["Load"] }, EXPORT]);
   });
 
-  it("removes an element from an end with its chip", () => {
+  it("removes an element from an end with its chip, leaving the end out once it names none", () => {
     const onChange = show();
     act(() => labelled<HTMLButtonElement>("Remove Grid").click());
-    expect(onChange).toHaveBeenCalledWith([WEAR, { ...EXPORT, target: [] }]);
+    const { target: _removed, ...anyTarget } = EXPORT;
+    expect(_removed).toEqual(["Grid"]);
+    expect(onChange).toHaveBeenCalledWith([WEAR, anyTarget]);
   });
 
   it("adds a rule named apart from the others, and removes one", () => {
     const onChange = show([WEAR, { ...EXPORT, name: "Rule 3" }]);
     act(() => container.querySelector<HTMLButtonElement>(".rule-add")?.click());
+    const added = (onChange.mock.lastCall?.[0] as PolicyRule[])[2];
+    expect(added?.id).toMatch(/^[0-9a-f]{8}$/);
     expect(onChange).toHaveBeenLastCalledWith([
       WEAR,
       { ...EXPORT, name: "Rule 3" },
-      { name: "Rule 4", enabled: true, source: [], target: [], price: { type: "none" } },
+      { id: added?.id, name: "Rule 4", enabled: { type: "constant", value: true }, price: { type: "none" } },
     ]);
     act(() => labelled<HTMLButtonElement>("Remove Battery wear").click());
     expect(onChange).toHaveBeenLastCalledWith([{ ...EXPORT, name: "Rule 3" }]);

@@ -56,7 +56,13 @@ const LOSS = {
   segment_type: "efficiency",
   efficiency: { type: "constant", value: 95 },
 };
-const PATH: ConnectionPath = { source: "Inverter", target: "Switchboard", segments: [LIMIT, LOSS] };
+const PATH: ConnectionPath = {
+  endpoints: {
+    source: { type: "connection_target", value: "Inverter" },
+    target: { type: "connection_target", value: "Switchboard" },
+  },
+  segments: [LIMIT, LOSS],
+};
 
 let container: HTMLElement;
 
@@ -113,9 +119,12 @@ describe("ConnectionPathField", () => {
     const onChange = show(priced);
     act(() => button("Add a segment here", 1).click());
     act(() => button("Price").click());
-    expect(onChange).toHaveBeenCalledWith({
+    const changed = onChange.mock.lastCall?.[0] as ConnectionPath;
+    const added = changed.segments[1];
+    expect(added?.id).toMatch(/^[0-9a-f]{8}$/);
+    expect(changed).toEqual({
       ...priced,
-      segments: [{ ...LIMIT, name: "Price" }, { segment_type: "pricing", name: "Price 2", price: undefined }, LOSS],
+      segments: [{ ...LIMIT, name: "Price" }, { id: added?.id, segment_type: "pricing", name: "Price 2" }, LOSS],
     });
   });
 
@@ -155,7 +164,10 @@ describe("ConnectionPathField", () => {
         source.dispatchEvent(new Event("change", { bubbles: true }));
       }
     });
-    expect(onChange).toHaveBeenCalledWith({ ...PATH, source: "Switchboard" });
+    expect(onChange).toHaveBeenCalledWith({
+      ...PATH,
+      endpoints: { ...PATH.endpoints, source: { type: "connection_target", value: "Switchboard" } },
+    });
   });
 
   it("edits a segment's input with its own input field", () => {

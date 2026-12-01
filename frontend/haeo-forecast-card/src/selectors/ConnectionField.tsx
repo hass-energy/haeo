@@ -3,7 +3,7 @@ import { useState } from "preact/hooks";
 import type { JSX } from "preact";
 
 import type { FieldContext } from "./selector-element";
-import type { ConnectionSelectorConfig } from "./types";
+import type { ConnectionSelectorConfig, ConnectionTargetValue } from "./types";
 import { elementIcon } from "./icons";
 
 let idCounter = 0;
@@ -20,14 +20,15 @@ const BUS_LABELS = {
  * one. A bus is marked AC or DC when HAEO knows its kind, and otherwise shows
  * its element's icon. Seeing where similar equipment sits shows where this one goes.
  */
-export function ConnectionField(props: FieldContext<ConnectionSelectorConfig, string>): JSX.Element {
+export function ConnectionField(props: FieldContext<ConnectionSelectorConfig, ConnectionTargetValue>): JSX.Element {
   const { config, value, label, helper, required, disabled, t, onChange } = props;
   const [labelId] = useState(() => {
     idCounter += 1;
     return `haeo-connection-label-${idCounter}`;
   });
   const targets = config.targets;
-  const selectedIndex = targets.findIndex((target) => target.name === value);
+  const selectedIndex = targets.findIndex((target) => target.name === value?.value);
+  const choose = (name: string): void => onChange({ type: "connection_target", value: name });
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -37,7 +38,7 @@ export function ConnectionField(props: FieldContext<ConnectionSelectorConfig, st
     event.preventDefault();
     const next = targets[(Math.max(selectedIndex, 0) + step + targets.length) % targets.length];
     if (next !== undefined) {
-      onChange(next.name);
+      choose(next.name);
       const root = (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role=radio]");
       root[targets.indexOf(next)]?.focus();
     }
@@ -62,7 +63,7 @@ export function ConnectionField(props: FieldContext<ConnectionSelectorConfig, st
               aria-label={t(BUS_LABELS[target.bus ?? "unknown"], { name: target.name })}
               tabIndex={checked || (selectedIndex === -1 && index === 0) ? 0 : -1}
               disabled={disabled}
-              onClick={() => onChange(target.name)}
+              onClick={() => choose(target.name)}
             >
               <span class="bus-head">
                 {target.bus === null ? (

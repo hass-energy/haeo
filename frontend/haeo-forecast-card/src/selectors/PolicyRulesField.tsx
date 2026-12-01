@@ -1,21 +1,35 @@
 import { mdiArrowRight, mdiClose, mdiPlus } from "@mdi/js";
-import { useRef } from "preact/hooks";
 import type { JSX } from "preact";
 
 import { InputField } from "./InputField";
 import type { FieldContext } from "./selector-element";
 import type { ConnectedElement, PolicyRule, PolicyRulesConfig, SurfacedRule } from "./types";
 import { Icon, elementIcon } from "./icons";
+import { newItemId, removed, replaced } from "./items";
 
-function sameNames(names: string[] | null, other: string[]): boolean {
+function sameNames(names: string[] | null | undefined, other: string[] | undefined): boolean {
   const left = [...(names ?? [])].sort();
-  const right = [...other].sort();
+  const right = [...(other ?? [])].sort();
   return left.length === right.length && left.every((name, index) => name === right[index]);
 }
 
 /** The element whose own price field a rule stands for, if it is one. */
 function surfacedOwner(rule: PolicyRule, surfaced: SurfacedRule[]): SurfacedRule | undefined {
   return surfaced.find((pattern) => sameNames(pattern.source, rule.source) && sameNames(pattern.target, rule.target));
+}
+
+/** Whether a rule is on, from the constant it stores or a bare bool it was saved with before. */
+function isOn(rule: PolicyRule): boolean {
+  return typeof rule.enabled === "boolean" ? rule.enabled : rule.enabled.value;
+}
+
+/** Return a rule's end as stored: left out when it names no elements, which means any element. */
+function withEnd(rule: PolicyRule, end: "source" | "target", names: string[]): PolicyRule {
+  const next = { ...rule, [end]: names };
+  if (names.length === 0) {
+    delete next[end];
+  }
+  return next;
 }
 
 /** A blank rule named apart from the others. */
@@ -25,7 +39,12 @@ function newRule(rules: PolicyRule[]): PolicyRule {
   while (names.has(`Rule ${number}`)) {
     number += 1;
   }
-  return { name: `Rule ${number}`, enabled: true, source: [], target: [], price: { type: "none" } };
+  return {
+    id: newItemId(),
+    name: `Rule ${number}`,
+    enabled: { type: "constant", value: true },
+    price: { type: "none" },
+  };
 }
 
 interface EndProps {
@@ -96,18 +115,7 @@ export function PolicyRulesField(props: FieldContext<PolicyRulesConfig, PolicyRu
   const { config, value, hass, label, helper, required, disabled, t, onChange } = props;
   const rules = value ?? [];
 
-  // Each rule's card keeps its own key, so a card's open search stays with its rule when another is removed
-  const nextKey = useRef(0);
-  const newKey = (): number => (nextKey.current += 1);
-  const keys = useRef<number[]>([]);
-  if (keys.current.length !== rules.length) {
-    keys.current = rules.map(() => newKey());
-  }
-  const cardKeys = keys.current;
-
-  const update = (index: number, change: Partial<PolicyRule>): void => {
-    onChange(rules.map((rule, at) => (at === index ? { ...rule, ...change } : rule)));
-  };
+  const update = (rule: PolicyRule): void => onChange(replaced(rules, rule.id, rule));
 
   return (
     <div class={`field${disabled ? " disabled" : ""}`}>
@@ -115,19 +123,19 @@ export function PolicyRulesField(props: FieldContext<PolicyRulesConfig, PolicyRu
         {label}
         {required ? " *" : ""}
       </div>
-      {rules.map((rule, index) => {
+      {rules.map((rule) => {
         const owner = surfacedOwner(rule, config.surfaced);
         return (
-          <div key={cardKeys[index]} class="rule">
+          <div key={rule.id} class="rule">
             <div class="rule-head">
               <button
                 type="button"
                 role="switch"
-                class={`rule-switch${rule.enabled ? " on" : ""}`}
-                aria-checked={rule.enabled}
+                class={`rule-switch${isOn(rule) ? " on" : ""}`}
+                aria-checked={isOn(rule)}
                 aria-label={t("policy_rules.options.enabled", { rule: rule.name })}
                 disabled={disabled}
-                onClick={() => update(index, { enabled: !rule.enabled })}
+                onClick={() => update({ ...rule, enabled: { type: "constant", value: !isOn(rule) } })}
               />
               <input
                 type="text"
@@ -135,7 +143,7 @@ export function PolicyRulesField(props: FieldContext<PolicyRulesConfig, PolicyRu
                 aria-label={t("policy_rules.options.rule_name")}
                 disabled={disabled}
                 value={rule.name}
-                onInput={(event) => update(index, { name: event.currentTarget.value })}
+                onInput={(event) => update({ ...rule, name: event.currentTarget.value })}
               />
               {owner !== undefined && (
                 <span class="bus-element rule-owner">
@@ -148,10 +156,7 @@ export function PolicyRulesField(props: FieldContext<PolicyRulesConfig, PolicyRu
                 class="path-control"
                 disabled={disabled}
                 aria-label={t("policy_rules.options.remove_rule", { rule: rule.name })}
-                onClick={() => {
-                  keys.current = cardKeys.filter((_, at) => at !== index);
-                  onChange(rules.filter((_, at) => at !== index));
-                }}
+                onClick={() => onChange(removed(rules, rule.id))}
               >
                 <Icon path={mdiClose} />
               </button>
@@ -159,22 +164,22 @@ export function PolicyRulesField(props: FieldContext<PolicyRulesConfig, PolicyRu
             <div class="rule-ends">
               <RuleEnd
                 label={t("policy_rules.options.from")}
-                names={rule.source}
+                names={rule.source ?? []}
                 options={config.sources}
                 disabled={disabled}
                 t={t}
-                onChange={(source) => update(index, { source })}
+                onChange={(names) => update(withEnd(rule, "source", names))}
               />
               <span class="rule-arrow" aria-hidden="true">
                 <Icon path={mdiArrowRight} />
               </span>
               <RuleEnd
                 label={t("policy_rules.options.to")}
-                names={rule.target}
+                names={rule.target ?? []}
                 options={config.targets}
                 disabled={disabled}
                 t={t}
-                onChange={(target) => update(index, { target })}
+                onChange={(names) => update(withEnd(rule, "target", names))}
               />
             </div>
             <InputField
@@ -186,7 +191,7 @@ export function PolicyRulesField(props: FieldContext<PolicyRulesConfig, PolicyRu
               required={true}
               disabled={disabled}
               t={t}
-              onChange={(price) => update(index, { price })}
+              onChange={(price) => update({ ...rule, price })}
             />
           </div>
         );
@@ -195,10 +200,7 @@ export function PolicyRulesField(props: FieldContext<PolicyRulesConfig, PolicyRu
         type="button"
         class="path-kind rule-add"
         disabled={disabled}
-        onClick={() => {
-          keys.current = [...cardKeys, newKey()];
-          onChange([...rules, newRule(rules)]);
-        }}
+        onClick={() => onChange([...rules, newRule(rules)])}
       >
         <Icon path={mdiPlus} />
         {t("policy_rules.options.add_rule")}

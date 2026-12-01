@@ -7,11 +7,7 @@ import voluptuous as vol
 from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.registry import ELEMENT_TYPES, is_element_type
 from custom_components.haeo.core.const import CONF_ELEMENT_TYPE
-from custom_components.haeo.core.schema import (
-    get_connection_target_name,
-    is_connection_target,
-    normalize_connection_target,
-)
+from custom_components.haeo.core.schema import as_connection_target, get_connection_target_name, is_connection_target
 from custom_components.haeo.core.schema.sections import CONF_CONNECTION
 from custom_components.haeo.flows.connection_selector import ConnectedElement, ConnectionSelector, ConnectionTarget
 from custom_components.haeo.flows.field_schema import SelectorContext, as_str
@@ -101,19 +97,19 @@ class ConnectedElementSubentryFlow(SectionedElementSubentryFlow):
         }
 
     def _top_level_defaults(self, subentry_data: Mapping[str, object] | None) -> dict[str, object]:
-        """Return the connection's default."""
-        return {CONF_CONNECTION: self._current_connection(subentry_data)}
+        """Return the connection's default, a connection target as the selector reports it."""
+        return {CONF_CONNECTION: as_connection_target(self._current_connection(subentry_data))}
 
     def _validate_fields(self, user_input: Mapping[str, object], errors: dict[str, str]) -> None:
         """Add an error when the connection names an element that is never a connection endpoint."""
-        self._validate_endpoint(as_str(user_input.get(CONF_CONNECTION)), CONF_CONNECTION, errors)
+        self._validate_endpoint(connection_target_name(user_input.get(CONF_CONNECTION)), CONF_CONNECTION, errors)
 
     def _config_fields(
         self, user_input: Mapping[str, object], sections: Mapping[str, Mapping[str, object]]
     ) -> dict[str, object]:
-        """Return the connection as a connection target."""
+        """Return the connection, which the selector reports as HAEO stores it."""
         _ = sections
-        return {CONF_CONNECTION: normalize_connection_target(user_input[CONF_CONNECTION])}
+        return {CONF_CONNECTION: user_input[CONF_CONNECTION]}
 
 
 __all__ = ["ConnectedElementSubentryFlow", "connection_target_name"]

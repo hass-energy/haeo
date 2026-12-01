@@ -33,12 +33,13 @@ CONFIG: ConnectionSelectorConfig = {
 
 
 def test_selector_accepts_only_a_target_it_offers() -> None:
-    """The chosen name must be one of the targets."""
+    """The choice is a connection target, as HAEO stores it, naming one of the targets."""
     selector = ConnectionSelector(CONFIG)
 
-    assert selector("Inverter") == "Inverter"
-    with pytest.raises(vol.Invalid):
-        selector("Battery")
+    assert selector(as_connection_target("Inverter")) == as_connection_target("Inverter")
+    for rejected in (as_connection_target("Battery"), "Inverter"):
+        with pytest.raises(vol.Invalid):
+            selector(rejected)
 
 
 def test_selector_config_needs_each_target_s_bus_and_elements() -> None:

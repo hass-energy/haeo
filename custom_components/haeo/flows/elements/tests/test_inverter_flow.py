@@ -40,7 +40,7 @@ def _inverter_input(dc_to_ac: SchemaValue, ac_to_dc: SchemaValue) -> dict[str, o
     """Build the inverter form's submitted values."""
     return {
         CONF_NAME: "Test Inverter",
-        CONF_CONNECTION: "TestNode",
+        CONF_CONNECTION: as_connection_target("TestNode"),
         SECTION_POWER_LIMITS: {CONF_MAX_POWER_DC_TO_AC: dc_to_ac, CONF_MAX_POWER_AC_TO_DC: ac_to_dc},
         SECTION_EFFICIENCY: {},
     }

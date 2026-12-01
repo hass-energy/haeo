@@ -52,7 +52,7 @@ def _user_input(trip: dict[str, object] | None = None) -> dict[str, object]:
     """Build sectioned EV user input with sensible defaults."""
     return {
         CONF_NAME: "Test EV",
-        CONF_CONNECTION: "TestNode",
+        CONF_CONNECTION: as_connection_target("TestNode"),
         SECTION_VEHICLE: {
             CONF_CAPACITY: as_constant_value(60.0),
             CONF_ENERGY_PER_DISTANCE: as_constant_value(0.15),

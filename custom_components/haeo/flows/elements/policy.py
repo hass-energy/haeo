@@ -17,7 +17,6 @@ from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_NAME
 from custom_components.haeo.core.schema.constant_value import as_constant_value, is_constant_value
 from custom_components.haeo.core.schema.elements.element_type import ElementType
 from custom_components.haeo.core.schema.elements.policy import (
-    CONF_ENABLED,
     CONF_PRICE,
     CONF_RULES,
     CONF_SOURCE,
@@ -26,11 +25,11 @@ from custom_components.haeo.core.schema.elements.policy import (
     PolicyRuleConfig,
 )
 from custom_components.haeo.core.schema.entity_value import is_entity_value
-from custom_components.haeo.core.schema.item_id import new_item_id
+from custom_components.haeo.core.schema.item_id import item_name_problem, new_item_id
 from custom_components.haeo.core.schema.none_value import as_none_value
 from custom_components.haeo.core.schema.surfaced_policy import get_surfaced_price_hints, resolve_surfaced_endpoints
 from custom_components.haeo.core.units import currency_symbol
-from custom_components.haeo.elements import get_list_input_fields
+from custom_components.haeo.elements import get_list_item_fields
 from custom_components.haeo.elements.input_fields import AnyInputFieldInfo, localize_input_field
 from custom_components.haeo.flows.connection_selector import ConnectedElement
 from custom_components.haeo.flows.element_flow import ElementSubentryFlow, build_inclusion_map, keep_stored_entities
@@ -38,12 +37,6 @@ from custom_components.haeo.flows.entity_metadata import extract_entity_metadata
 from custom_components.haeo.flows.field_schema import build_input_selector, has_input_value, selector_context
 from custom_components.haeo.flows.policy_rules_selector import PolicyRulesSelector, PolicyRuleValue, SurfacedRule
 from custom_components.haeo.flows.surfaced_policy import POLICIES_TITLE, find_policy_subentry
-
-
-def _rule_enabled(rule: PolicyRuleConfig) -> bool:
-    """Return whether a stored rule is enabled, from its constant or a bare bool."""
-    enabled = rule[CONF_ENABLED]
-    return enabled["value"] is True if is_constant_value(enabled) else enabled is True
 
 
 def _element_roles(element_type: ElementType, config: Mapping[str, object]) -> tuple[bool, bool]:
@@ -96,13 +89,9 @@ class PolicySubentryFlowHandler(ElementSubentryFlow):
         return find_policy_subentry(self._get_entry())
 
     def _get_price_field_info(self) -> AnyInputFieldInfo:
-        """Get the InputFieldInfo for the price field from list field hints."""
-        sample: dict[str, object] = {
-            CONF_ELEMENT_TYPE: ELEMENT_TYPE,
-            CONF_RULES: [{"name": "_", CONF_PRICE: {"type": "constant", "value": 0}}],
-        }
-        section = next(iter(get_list_input_fields(sample).values()))
-        return localize_input_field(section[CONF_PRICE], currency_symbol(self.hass.config.currency))
+        """Return the rules' price field, in the hub's currency."""
+        field_info = get_list_item_fields(ELEMENT_TYPE, CONF_RULES)[CONF_PRICE]
+        return localize_input_field(field_info, currency_symbol(self.hass.config.currency))
 
     def _schema(self) -> vol.Schema:
         """Build the form: every rule, through the rules element."""
@@ -130,79 +119,59 @@ class PolicySubentryFlowHandler(ElementSubentryFlow):
         return vol.Schema({vol.Required(CONF_RULES): selector})
 
     def _with_stored(
-        self, options: list[ConnectedElement], stored: Sequence[PolicyRuleValue], end: str
+        self, options: list[ConnectedElement], stored: Sequence[PolicyRuleConfig], end: str
     ) -> list[ConnectedElement]:
         """Return an end's options with every element a stored rule names on that end."""
         offered = {option["name"] for option in options}
         types = {subentry.title: subentry.subentry_type for subentry in self._get_entry().subentries.values()}
-        names = dict.fromkeys(
-            name for rule in stored for name in (rule["source"] if end == CONF_SOURCE else rule["target"])
-        )
+        names = dict.fromkeys(name for rule in stored for name in rule.get(end, []))
         return [
             *options,
             *({"name": name, "element_type": types.get(name, "")} for name in names if name not in offered),
         ]
 
-    def _stored_rules(self) -> list[PolicyRuleValue]:
-        """Return the stored rules as the rules element shows them."""
+    def _stored_rules(self) -> list[PolicyRuleConfig]:
+        """Return the stored rules, which the rules element shows as they are."""
         subentry = self._target_subentry()
-        rules: Sequence[PolicyRuleConfig] = subentry.data.get(CONF_RULES, []) if subentry else []
-        return [
-            {
-                "id": rule["id"],
-                "name": rule["name"],
-                "enabled": _rule_enabled(rule),
-                "source": list(rule.get(CONF_SOURCE) or []),
-                "target": list(rule.get(CONF_TARGET) or []),
-                "price": rule[CONF_PRICE],
-            }
-            for rule in rules
-        ]
+        return list(subentry.data.get(CONF_RULES, [])) if subentry else []
 
     @staticmethod
-    def _new_rule(rules: Sequence[PolicyRuleValue]) -> PolicyRuleValue:
+    def _new_rule(rules: Sequence[PolicyRuleConfig]) -> PolicyRuleValue:
         """Return a blank rule named apart from the others."""
         names = {rule["name"] for rule in rules}
         number = next(n for n in count(len(rules) + 1) if f"Rule {n}" not in names)
-        return {"name": f"Rule {number}", "enabled": True, "source": [], "target": [], "price": as_none_value()}
+        return {
+            "id": new_item_id(),
+            "name": f"Rule {number}",
+            "enabled": as_constant_value(value=True),
+            "price": as_none_value(),
+        }
 
     @staticmethod
     def _validate(rules: Sequence[PolicyRuleValue], errors: dict[str, str]) -> None:
         """Add an error for the first problem with the rules."""
-        names = [rule["name"] for rule in rules]
-        patterns = [(sorted(rule["source"]), sorted(rule["target"])) for rule in rules]
-        for index, rule in enumerate(rules):
-            if not rule["name"]:
-                errors[CONF_RULES] = "missing_name"
-            elif names.count(rule["name"]) > 1:
-                errors[CONF_RULES] = "name_exists"
-            elif rule["source"] and sorted(rule["source"]) == sorted(rule["target"]):
+        if (problem := item_name_problem(rules)) is not None:
+            errors[CONF_RULES] = "missing_name" if problem == "required" else "name_exists"
+            return
+        patterns = [(sorted(rule.get("source", [])), sorted(rule.get("target", []))) for rule in rules]
+        for index, (sources, targets) in enumerate(patterns):
+            if sources and sources == targets:
                 errors[CONF_RULES] = "source_target_same"
             elif patterns.index(patterns[index]) != index:
                 errors[CONF_RULES] = "duplicate_rule"
-            elif not has_input_value(rule["price"]):
+            elif not has_input_value(rules[index]["price"]):
                 errors[CONF_RULES] = "required"
             if errors:
                 return
 
     @staticmethod
     def _stored_rule(rule: PolicyRuleValue) -> PolicyRuleConfig:
-        """Return a validated rule as the policy stores it; an end naming no element is left out."""
+        """Return a validated rule, whose price is set, as the policy stores it."""
         price = rule["price"]
         if not (is_entity_value(price) or is_constant_value(price)):
             msg = "A validated rule has a price"
             raise TypeError(msg)
-        stored: PolicyRuleConfig = {
-            "id": rule.get("id") or new_item_id(),
-            "name": rule["name"],
-            "enabled": as_constant_value(rule["enabled"]),
-            "price": price,
-        }
-        if rule["source"]:
-            stored["source"] = rule["source"]
-        if rule["target"]:
-            stored["target"] = rule["target"]
-        return stored
+        return {**rule, "price": price}
 
     async def _async_save_rules(
         self, user_input: dict[str, Any] | None, errors: dict[str, str]
@@ -229,11 +198,10 @@ class PolicySubentryFlowHandler(ElementSubentryFlow):
     def _rules_form(self, user_input: dict[str, Any] | None, *, add_rule: bool) -> vol.Schema:
         """Return the form opening on the submitted rules, or the stored ones with a new rule at the end when adding."""
         if user_input is not None:
-            shown: list[PolicyRuleValue] = user_input[CONF_RULES]
+            shown: Sequence[PolicyRuleConfig | PolicyRuleValue] = user_input[CONF_RULES]
         else:
-            shown = self._stored_rules()
-            if add_rule:
-                shown = [*shown, self._new_rule(shown)]
+            stored = self._stored_rules()
+            shown = [*stored, self._new_rule(stored)] if add_rule else stored
         return self.add_suggested_values_to_schema(self._schema(), {CONF_RULES: shown})
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:

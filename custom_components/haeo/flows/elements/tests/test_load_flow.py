@@ -34,7 +34,7 @@ def _load_input(forecast: SchemaValue) -> dict[str, object]:
     """Build the load form's submitted values."""
     return {
         CONF_NAME: "Test Load",
-        CONF_CONNECTION: "TestNode",
+        CONF_CONNECTION: as_connection_target("TestNode"),
         SECTION_FORECAST: {CONF_FORECAST: forecast},
         SECTION_CURTAILMENT: {CONF_CURTAILMENT: as_constant_value(value=False)},
     }

@@ -7,13 +7,14 @@ import {
   mdiPlus,
   mdiSpeedometer,
 } from "@mdi/js";
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type { JSX } from "preact";
 
 import { InputField } from "./InputField";
 import type { FieldContext } from "./selector-element";
-import type { ConnectionPath, ConnectionPathConfig, InputValue, PathSegment } from "./types";
+import type { ConnectionPath, ConnectionPathConfig, InputValue, PathSegment, ConnectionTargetValue } from "./types";
 import { Icon, elementIcon } from "./icons";
+import { inserted, moved, newItemId, removed, replaced, unusedName } from "./items";
 
 /** Each kind of segment's icon; the kind's name comes from the integration's translations. */
 const SEGMENT_ICONS: Record<string, string> = {
@@ -21,27 +22,6 @@ const SEGMENT_ICONS: Record<string, string> = {
   pricing: mdiCurrencyUsd,
   efficiency: mdiPercentOutline,
 };
-
-/** Return `base`, numbered from 2 when another segment already has it. */
-function unusedName(base: string, names: string[]): string {
-  let number = 1;
-  let name = base;
-  while (names.includes(name)) {
-    number += 1;
-    name = `${base} ${number}`;
-  }
-  return name;
-}
-
-/** Move the item at `from` to `to` in a copy of the list. */
-function moved<T>(items: T[], from: number, to: number): T[] {
-  const next = [...items];
-  const [item] = next.splice(from, 1);
-  if (item !== undefined) {
-    next.splice(to, 0, item);
-  }
-  return next;
-}
 
 /**
  * A connection as a chain, read top to bottom in the direction power flows: the
@@ -52,62 +32,33 @@ function moved<T>(items: T[], from: number, to: number): T[] {
 export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, ConnectionPath>): JSX.Element {
   const { config, value, hass, label, helper, required, disabled, t, onChange } = props;
   const [adding, setAdding] = useState<number | null>(null);
-  const path: ConnectionPath = value ?? {
-    source: config.participants[0]?.name ?? "",
-    target: config.participants[1]?.name ?? "",
-    segments: [],
-  };
+  const first = (index: number): ConnectionTargetValue => ({
+    type: "connection_target",
+    value: config.participants[index]?.name ?? "",
+  });
+  const path: ConnectionPath = value ?? { endpoints: { source: first(0), target: first(1) }, segments: [] };
   const segments = path.segments;
   const kinds = Object.keys(config.segment_types);
   const kindName = (kind: string): string => t(`connection_path.options.${kind}`);
 
-  // Each segment's card keeps its own key as segments move, so a card's open search moves with it
-  const nextKey = useRef(0);
-  const newKey = (): number => (nextKey.current += 1);
-  const keys = useRef<number[]>([]);
-  if (keys.current.length !== segments.length) {
-    keys.current = segments.map(() => newKey());
-  }
-  const cardKeys = keys.current;
-
-  const setSegments = (next: PathSegment[], nextKeys: number[]): void => {
-    keys.current = nextKeys;
+  const setSegments = (next: PathSegment[]): void => {
     setAdding(null);
     onChange({ ...path, segments: next });
   };
 
   const insert = (index: number, kind: string): void => {
     const field = config.segment_types[kind]?.field ?? "";
-    setSegments(
-      [
-        ...segments.slice(0, index),
-        {
-          segment_type: kind,
-          name: unusedName(
-            kindName(kind),
-            segments.map((segment) => segment.name ?? "")
-          ),
-          [field]: undefined,
-        },
-        ...segments.slice(index),
-      ],
-      [...cardKeys.slice(0, index), newKey(), ...cardKeys.slice(index)]
-    );
-  };
-
-  const move = (from: number, to: number): void => {
-    setSegments(moved(segments, from, to), moved(cardKeys, from, to));
-  };
-
-  const remove = (index: number): void => {
-    setSegments(
-      segments.filter((_, other) => other !== index),
-      cardKeys.filter((_, other) => other !== index)
-    );
+    const segment: PathSegment = {
+      id: newItemId(),
+      name: unusedName(kindName(kind), segments),
+      segment_type: kind,
+      [field]: undefined,
+    };
+    setSegments(inserted(segments, index, segment));
   };
 
   const endpoint = (role: "source" | "target"): JSX.Element => {
-    const selected = path[role];
+    const selected = path.endpoints[role].value;
     const participant = config.participants.find((item) => item.name === selected);
     return (
       <label class="path-endpoint">
@@ -118,7 +69,12 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
           aria-label={t(`connection_path.options.${role}`)}
           disabled={disabled}
           value={selected}
-          onChange={(event) => onChange({ ...path, [role]: event.currentTarget.value })}
+          onChange={(event) =>
+            onChange({
+              ...path,
+              endpoints: { ...path.endpoints, [role]: { type: "connection_target", value: event.currentTarget.value } },
+            })
+          }
         >
           {config.participants.map((item) => (
             <option key={item.name} value={item.name}>
@@ -176,13 +132,12 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
         {link(0)}
         {segments.map((segment, index) => {
           const kind = config.segment_types[segment.segment_type];
-          const name =
-            segment.name !== undefined && segment.name !== "" ? segment.name : kindName(segment.segment_type);
+          const name = segment.name !== "" ? segment.name : kindName(segment.segment_type);
           if (kind === undefined) {
             return null;
           }
           return (
-            <div key={cardKeys[index]} class="path-step">
+            <div key={segment.id} class="path-step">
               <div class="path-segment">
                 <div class="path-segment-head">
                   <Icon path={SEGMENT_ICONS[segment.segment_type] ?? mdiPlus} />
@@ -191,14 +146,10 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
                     class="path-segment-name"
                     aria-label={t("connection_path.options.segment_name", { segment: kindName(segment.segment_type) })}
                     disabled={disabled}
-                    value={segment.name ?? ""}
-                    onInput={(event) => {
-                      const typed = event.currentTarget.value;
-                      onChange({
-                        ...path,
-                        segments: segments.map((other, at) => (at === index ? { ...other, name: typed } : other)),
-                      });
-                    }}
+                    value={segment.name}
+                    onInput={(event) =>
+                      setSegments(replaced(segments, segment.id, { ...segment, name: event.currentTarget.value }))
+                    }
                   />
                   <div class="path-controls">
                     <button
@@ -206,7 +157,7 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
                       class="path-control"
                       disabled={disabled || index === 0}
                       aria-label={t("connection_path.options.move_earlier", { segment: name })}
-                      onClick={() => move(index, index - 1)}
+                      onClick={() => setSegments(moved(segments, segment.id, -1))}
                     >
                       <Icon path={mdiArrowUp} />
                     </button>
@@ -215,7 +166,7 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
                       class="path-control"
                       disabled={disabled || index === segments.length - 1}
                       aria-label={t("connection_path.options.move_later", { segment: name })}
-                      onClick={() => move(index, index + 1)}
+                      onClick={() => setSegments(moved(segments, segment.id, 1))}
                     >
                       <Icon path={mdiArrowDown} />
                     </button>
@@ -224,7 +175,7 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
                       class="path-control"
                       disabled={disabled}
                       aria-label={t("connection_path.options.remove_segment", { segment: name })}
-                      onClick={() => remove(index)}
+                      onClick={() => setSegments(removed(segments, segment.id))}
                     >
                       <Icon path={mdiClose} />
                     </button>
@@ -239,12 +190,7 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
                   required={true}
                   disabled={disabled}
                   t={t}
-                  onChange={(input) =>
-                    onChange({
-                      ...path,
-                      segments: segments.map((other, at) => (at === index ? { ...other, [kind.field]: input } : other)),
-                    })
-                  }
+                  onChange={(input) => setSegments(replaced(segments, segment.id, { ...segment, [kind.field]: input }))}
                 />
               </div>
               {link(index + 1)}

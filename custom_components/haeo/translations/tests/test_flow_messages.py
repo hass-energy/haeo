@@ -57,3 +57,18 @@ def test_errors_aborts_and_steps_follow_calls_into_shared_and_home_assistant_cod
         aborts={"reconfigure_successful"},
         steps={STEP_DETAILS, "user", *STATES_STEP.steps},
     )
+
+
+class ConditionalErrorFlow(NameOnlyFlow):
+    """A flow choosing between two errors with a conditional expression."""
+
+    async def async_step_user(self, user_input: dict[str, object] | None = None) -> SubentryFlowResult:
+        """Show either error."""
+        errors: dict[str, str] = {}
+        errors["base"] = "first_problem" if user_input else "second_problem"
+        return self.async_show_form(step_id=STEP_DETAILS, errors=errors)
+
+
+def test_either_branch_of_a_conditional_error_counts() -> None:
+    """Both errors a conditional expression can choose are errors the flow shows."""
+    assert {"first_problem", "second_problem"} <= flow_messages(ConditionalErrorFlow).errors

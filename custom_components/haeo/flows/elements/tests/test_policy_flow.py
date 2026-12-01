@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.haeo.const import CONF_INTEGRATION_TYPE, DOMAIN, INTEGRATION_TYPE_HUB
 from custom_components.haeo.core.adapters.elements.policy import extract_policy_rules
 from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_NAME
+from custom_components.haeo.core.schema import SchemaValue
 from custom_components.haeo.core.schema.constant_value import as_constant_value
 from custom_components.haeo.core.schema.elements import ElementType
 from custom_components.haeo.core.schema.elements.battery import ELEMENT_TYPE as BATTERY_ELEMENT_TYPE
@@ -96,20 +97,21 @@ def _rule(
     *,
     source: list[str] | None = None,
     target: list[str] | None = None,
-    price: object = None,
+    price: SchemaValue | None = None,
     enabled: bool = True,
     item_id: str | None = None,
 ) -> PolicyRuleValue:
-    """Return a rule as the rules element submits it, with its identifier once it has been saved."""
+    """Return a rule as the rules element submits it and the policy stores it, identified by its name by default."""
     rule: PolicyRuleValue = {
+        "id": item_id or name.lower().replace(" ", "-"),
         "name": name,
-        "enabled": enabled,
-        "source": source or [],
-        "target": target or [],
-        "price": as_constant_value(0.02) if price is None else price,  # type: ignore[typeddict-item]
+        "enabled": as_constant_value(value=enabled),
+        "price": as_constant_value(0.02) if price is None else price,
     }
-    if item_id is not None:
-        rule["id"] = item_id
+    if source:
+        rule["source"] = source
+    if target:
+        rule["target"] = target
     return rule
 
 
@@ -157,7 +159,7 @@ async def test_adding_the_first_rule_opens_a_new_rule_and_creates_the_policies(
 
     assert shown.get("step_id") == "user"
     assert _shown_rules(shown) == [
-        {"name": "Rule 1", "enabled": True, "source": [], "target": [], "price": as_none_value()}
+        {"id": ANY, "name": "Rule 1", "enabled": as_constant_value(value=True), "price": as_none_value()}
     ]
 
     result = await flow.async_step_user(

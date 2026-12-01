@@ -4,7 +4,7 @@ from types import MappingProxyType
 from typing import (
     Any,  # noqa: TID251  # element flows are created from the registry, which a static flow type cannot express
 )
-from unittest.mock import ANY, Mock
+from unittest.mock import Mock
 
 from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigSubentry, SubentryFlowResult
 from homeassistant.core import HomeAssistant
@@ -33,16 +33,19 @@ from custom_components.haeo.flows.connection_path_selector import ConnectionPath
 from custom_components.haeo.flows.elements.connection import CONF_PATH
 
 LIMIT: dict[str, object] = {
+    "id": "fuse",
     CONF_NAME: "Fuse",
     CONF_SEGMENT_TYPE: "power_limit",
     CONF_MAX_POWER: as_constant_value(10.0),
 }
 PRICE: dict[str, object] = {
+    "id": "tariff",
     CONF_NAME: "Tariff",
     CONF_SEGMENT_TYPE: "pricing",
     CONF_PRICE: as_entity_value(["sensor.price"]),
 }
 LOSSES: dict[str, object] = {
+    "id": "losses",
     CONF_NAME: "Transformer",
     CONF_SEGMENT_TYPE: "efficiency",
     CONF_EFFICIENCY: as_constant_value(95.0),
@@ -52,10 +55,15 @@ LOSSES: dict[str, object] = {
 def _connection_input(
     source: str, target: str, *, name: str = "Test Connection", segments: list[dict[str, object]] | None = None
 ) -> dict[str, object]:
-    """Build the connection form's submitted values."""
+    """Build the connection form's submitted values, which hold the path as the connection stores it."""
+    return {CONF_NAME: name, CONF_PATH: _path(source, target, segments or [])}
+
+
+def _path(source: str, target: str, segments: list[dict[str, object]]) -> dict[str, object]:
+    """Return a connection's endpoints and segments as the path selector reports them and HAEO stores them."""
     return {
-        CONF_NAME: name,
-        CONF_PATH: {CONF_SOURCE: source, CONF_TARGET: target, CONF_SEGMENTS: segments or []},
+        SECTION_ENDPOINTS: {CONF_SOURCE: as_connection_target(source), CONF_TARGET: as_connection_target(target)},
+        CONF_SEGMENTS: segments,
     }
 
 
@@ -153,17 +161,14 @@ async def test_reconfigure_form_opens_with_the_stored_path(
 
     assert result.get("type") == FlowResultType.FORM
     value, selector = _path_field(result)
-    assert value == {CONF_SOURCE: source, CONF_TARGET: "Grid1", CONF_SEGMENTS: [PRICE, LIMIT]}
+    assert value == _path(source, "Grid1", [PRICE, LIMIT])
     assert source in [participant["name"] for participant in selector.config["participants"]]
 
 
 async def test_user_step_stores_the_endpoints_and_the_segments_in_order(
     hass: HomeAssistant, hub_entry: MockConfigEntry
 ) -> None:
-    """A connection stores its endpoints as connection targets and its segments in order, each keeping its identifier.
-
-    A segment added in the form is given a new identifier.
-    """
+    """A connection stores its endpoints and its segments in order, as the path selector reports them."""
     add_participant(hass, hub_entry, "Node1", node.ELEMENT_TYPE)
     add_participant(hass, hub_entry, "Node2", node.ELEMENT_TYPE)
     hass.states.async_set("sensor.price", "0.3", {"unit_of_measurement": "$/kWh"})
@@ -173,19 +178,13 @@ async def test_user_step_stores_the_endpoints_and_the_segments_in_order(
         return_value={"type": FlowResultType.CREATE_ENTRY, "title": "Test Connection", "data": {}}
     )
 
-    stored_losses = {**LOSSES, "id": "losses"}
-    result = await flow.async_step_user(
-        user_input=_connection_input("Node1", "Node2", segments=[stored_losses, LIMIT, PRICE])
-    )
+    result = await flow.async_step_user(user_input=_connection_input("Node1", "Node2", segments=[LOSSES, LIMIT, PRICE]))
 
     assert result.get("type") == FlowResultType.CREATE_ENTRY
     data = flow.async_create_entry.call_args.kwargs["data"]
-    assert data[SECTION_ENDPOINTS] == {
-        CONF_SOURCE: as_connection_target("Node1"),
-        CONF_TARGET: as_connection_target("Node2"),
-    }
-    assert data[CONF_SEGMENTS] == [stored_losses, {**LIMIT, "id": ANY}, {**PRICE, "id": ANY}]
-    assert len({segment["id"] for segment in data[CONF_SEGMENTS]}) == 3
+    assert {key: data[key] for key in (SECTION_ENDPOINTS, CONF_SEGMENTS)} == _path(
+        "Node1", "Node2", [LOSSES, LIMIT, PRICE]
+    )
     assert CONF_PATH not in data
 
 
@@ -239,7 +238,7 @@ async def test_new_connection_opens_on_the_first_elements_with_no_segments(
     result = await create_flow(hass, hub_entry, ELEMENT_TYPE).async_step_user(user_input=None)
 
     value, selector = _path_field(result)
-    assert value == {CONF_SOURCE: "Node1", CONF_TARGET: "Node2", CONF_SEGMENTS: []}
+    assert value == _path("Node1", "Node2", [])
     assert {kind: config["field"] for kind, config in selector.config["segment_types"].items()} == {
         "power_limit": CONF_MAX_POWER,
         "pricing": CONF_PRICE,

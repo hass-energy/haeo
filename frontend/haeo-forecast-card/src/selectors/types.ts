@@ -94,14 +94,18 @@ export interface ConnectionPathConfig {
   segment_types: Record<string, SegmentTypeConfig>;
 }
 
-/** One segment: its kind, and its one input under that kind's field. */
-/** A segment as the integration stores it; one added in the form has no identifier until it is saved. */
-export type PathSegment = { segment_type: string; name?: string; id?: string } & Record<string, unknown>;
+/** An element a connection joins, as HAEO stores it. */
+export interface ConnectionTargetValue {
+  type: "connection_target";
+  value: string;
+}
 
-/** A connection's source, target, and segments in the order power passes through them. */
+/** One segment as HAEO stores it: its identifier, name, kind, and its one input under that kind's field. */
+export type PathSegment = { id: string; name: string; segment_type: string } & Record<string, unknown>;
+
+/** A connection's endpoints, and its segments in the order power passes through them, as HAEO stores them. */
 export interface ConnectionPath {
-  source: string;
-  target: string;
+  endpoints: { source: ConnectionTargetValue; target: ConnectionTargetValue };
   segments: PathSegment[];
 }
 
@@ -121,13 +125,15 @@ export interface PolicyRulesConfig {
   surfaced: SurfacedRule[];
 }
 
-/** One policy rule; an end naming no elements means any element. */
+/**
+ * One policy rule as HAEO stores it. An end naming no elements is left out and means any element.
+ * Whether it is on is a constant, or a bare bool a rule was saved with before.
+ */
 export interface PolicyRule {
-  /** Stays with the rule through edits and moves; a rule added in the form has none until it is saved. */
-  id?: string;
+  id: string;
   name: string;
-  enabled: boolean;
-  source: string[];
-  target: string[];
+  enabled: { type: "constant"; value: boolean } | boolean;
+  source?: string[];
+  target?: string[];
   price: InputValue;
 }

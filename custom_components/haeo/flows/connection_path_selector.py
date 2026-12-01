@@ -14,12 +14,15 @@ from homeassistant.helpers.selector import Selector
 import voluptuous as vol
 
 from custom_components.haeo.core.const import CONF_NAME
+from custom_components.haeo.core.schema import ConnectionTargetValue, is_connection_target
 from custom_components.haeo.core.schema.elements.connection import (
     CONF_SEGMENT_TYPE,
     CONF_SEGMENTS,
     CONF_SOURCE,
     CONF_TARGET,
+    SECTION_ENDPOINTS,
     SEGMENT_FIELDS,
+    EndpointsConfig,
 )
 from custom_components.haeo.core.schema.item_id import CONF_ITEM_ID
 from custom_components.haeo.flows.connection_selector import ConnectedElement
@@ -61,10 +64,9 @@ class ConnectionPathSelectorConfig(TypedDict):
 
 
 class ConnectionPath(TypedDict):
-    """A connection's source, target, and segments, as the element reports them."""
+    """A connection's endpoints and segments, as the element reports them and HAEO stores them."""
 
-    source: str
-    target: str
+    endpoints: EndpointsConfig
     segments: list[dict[str, object]]
 
 
@@ -83,38 +85,45 @@ class ConnectionPathSelector(Selector[ConnectionPathSelectorConfig]):
     )
 
     def __call__(self, data: object) -> ConnectionPath:
-        """Validate the endpoints and each segment's input."""
+        """Validate the endpoints and each segment; whether the names can be saved is the flow's to check."""
         if not isinstance(data, Mapping):
             msg = "Expected a connection path"
             raise vol.Invalid(msg)
-        names = vol.In([participant["name"] for participant in self.config["participants"]])
-        segments = data.get(CONF_SEGMENTS, [])
-        if not isinstance(segments, list):
-            msg = "Expected a list of segments"
+        endpoints = data.get(SECTION_ENDPOINTS)
+        segments = data.get(CONF_SEGMENTS)
+        if not isinstance(endpoints, Mapping) or not isinstance(segments, list):
+            msg = "Expected the connection's endpoints and segments"
             raise vol.Invalid(msg)
         return {
-            "source": names(data.get(CONF_SOURCE)),
-            "target": names(data.get(CONF_TARGET)),
-            "segments": [self._segment(segment) for segment in segments],
+            SECTION_ENDPOINTS: {
+                CONF_SOURCE: self._endpoint(endpoints.get(CONF_SOURCE)),
+                CONF_TARGET: self._endpoint(endpoints.get(CONF_TARGET)),
+            },
+            CONF_SEGMENTS: [self._segment(segment) for segment in segments],
         }
 
+    def _endpoint(self, value: object) -> ConnectionTargetValue:
+        """Validate an endpoint, a connection target naming an element the connection can join."""
+        if not is_connection_target(value):
+            msg = "Expected a connection target"
+            raise vol.Invalid(msg)
+        vol.In([participant["name"] for participant in self.config["participants"]])(value["value"])
+        return value
+
     def _segment(self, segment: object) -> dict[str, object]:
-        """Validate one segment's type and its input."""
+        """Validate one segment's identifier, name, type, and input."""
         if not isinstance(segment, Mapping):
             msg = "Expected a segment"
             raise vol.Invalid(msg)
         segment_type = vol.In(list(self.config["segment_types"]))(segment.get(CONF_SEGMENT_TYPE))
         kind = self.config["segment_types"][segment_type]
         field = kind["field"]
-        validated: dict[str, object] = {
+        return {
+            CONF_ITEM_ID: vol.All(str, vol.Length(min=1))(segment.get(CONF_ITEM_ID)),
             CONF_NAME: str(segment.get(CONF_NAME, "")).strip(),
             CONF_SEGMENT_TYPE: segment_type,
             field: InputSelector(kind["input"])(segment.get(field, {"type": "none"})),
         }
-        # A segment keeps its identifier through edits; a new one is given one when saved
-        if isinstance(item_id := segment.get(CONF_ITEM_ID), str):
-            validated[CONF_ITEM_ID] = item_id
-        return validated
 
     @staticmethod
     def translation_strings() -> Iterator[tuple[tuple[str, ...], tuple[str, ...]]]:

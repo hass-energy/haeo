@@ -9,7 +9,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from conftest import add_participant
 from custom_components.haeo.core.const import CONF_NAME
-from custom_components.haeo.core.schema import as_constant_value, as_entity_value, as_none_value
+from custom_components.haeo.core.schema import as_connection_target, as_constant_value, as_entity_value, as_none_value
 from custom_components.haeo.core.schema.elements import node
 from custom_components.haeo.core.schema.elements.deferrable_load import (
     CONF_DEFICIT_PRICE,
@@ -31,7 +31,7 @@ def _user_input(**overrides: object) -> dict[str, object]:
     """Build sectioned deferrable load user input."""
     data: dict[str, object] = {
         CONF_NAME: "Pool Pump",
-        CONF_CONNECTION: "TestNode",
+        CONF_CONNECTION: as_connection_target("TestNode"),
         SECTION_SCHEDULE: {CONF_WINDOW_CALENDAR: as_entity_value(["calendar.pool_pump"])},
         SECTION_PRICING: {CONF_DEFICIT_PRICE: as_constant_value(10.0), CONF_OVERAGE_PRICE: as_constant_value(0.0)},
         SECTION_POWER: {CONF_MAX_POWER: as_constant_value(1.5)},

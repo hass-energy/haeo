@@ -37,8 +37,11 @@ from custom_components.haeo.core.schema.sections import CONF_CONNECTION
 from custom_components.haeo.flows.conftest import create_flow, section_suggested_values
 
 
-def _battery_data(values: Mapping[str, object], *, connection: object = "main_bus") -> dict[str, object]:
-    """Nest battery values into their form sections, with the salvage value and charge limit cost defaulted."""
+def _battery_data(values: Mapping[str, object], *, connection: str = "main_bus") -> dict[str, object]:
+    """Nest battery values into their form sections, with the salvage value and charge limit cost defaulted.
+
+    The form submits the values as the battery stores them.
+    """
     sections = {
         SECTION_STORAGE: (CONF_CAPACITY, CONF_INITIAL_CHARGE_PERCENTAGE),
         SECTION_LIMITS: (CONF_MIN_CHARGE_PERCENTAGE, CONF_MAX_CHARGE_PERCENTAGE),
@@ -51,7 +54,7 @@ def _battery_data(values: Mapping[str, object], *, connection: object = "main_bu
     merged = {**defaults, **values}
     return {
         CONF_NAME: merged.get(CONF_NAME, "Test Battery"),
-        CONF_CONNECTION: connection,
+        CONF_CONNECTION: as_connection_target(connection),
         **{section: {key: merged[key] for key in keys if key in merged} for section, keys in sections.items()},
     }
 
@@ -102,8 +105,7 @@ async def test_user_step_stores_submitted_values(
     assert result.get("type") == FlowResultType.CREATE_ENTRY
 
     created_data = flow.async_create_entry.call_args.kwargs["data"]
-    expected = _battery_data(values, connection=as_connection_target("main_bus"))
-    assert created_data == {CONF_ELEMENT_TYPE: ELEMENT_TYPE, **expected}
+    assert created_data == {CONF_ELEMENT_TYPE: ELEMENT_TYPE, **_battery_data(values)}
 
 
 @pytest.mark.parametrize(
@@ -145,7 +147,7 @@ async def test_reconfigure_form_opens_with_the_stored_values(
     if add_connection:
         add_participant(hass, hub_entry, connection, node.ELEMENT_TYPE)
 
-    stored = _battery_data(values, connection=as_connection_target(connection))
+    stored = _battery_data(values, connection=connection)
     existing_subentry = ConfigSubentry(
         data=MappingProxyType({CONF_ELEMENT_TYPE: ELEMENT_TYPE, **stored}),
         subentry_type=ELEMENT_TYPE,
@@ -208,7 +210,6 @@ async def test_reconfigure_updates_existing_battery(hass: HomeAssistant, hub_ent
             CONF_MAX_POWER_TARGET_SOURCE: as_constant_value(5.0),
             CONF_MAX_POWER_SOURCE_TARGET: as_constant_value(5.0),
         },
-        connection=as_connection_target("main_bus"),
     )
     existing_subentry = ConfigSubentry(
         data=MappingProxyType({CONF_ELEMENT_TYPE: ELEMENT_TYPE, **stored}),

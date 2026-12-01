@@ -9,12 +9,12 @@ is marked with that element.
 """
 
 from collections.abc import Iterator, Mapping
-from typing import NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from homeassistant.helpers.selector import Selector
 import voluptuous as vol
 
-from custom_components.haeo.core.schema import SchemaValue
+from custom_components.haeo.core.schema import ConstantValue, SchemaValue, as_constant_value, is_constant_value
 from custom_components.haeo.core.schema.elements.policy import (
     CONF_ENABLED,
     CONF_PRICE,
@@ -64,13 +64,13 @@ class PolicyRulesSelectorConfig(TypedDict):
 
 
 class PolicyRuleValue(TypedDict):
-    """A rule as the element reports it; a rule added in the form has no identifier until it is saved."""
+    """A rule as the element reports it and HAEO stores it; its price may be unset until the flow checks it."""
 
-    id: NotRequired[str]
+    id: str
     name: str
-    enabled: bool
-    source: list[str]
-    target: list[str]
+    enabled: ConstantValue
+    source: NotRequired[list[str]]
+    target: NotRequired[list[str]]
     price: SchemaValue
 
 
@@ -111,18 +111,25 @@ class PolicyRulesSelector(Selector[PolicyRulesSelectorConfig]):
         if not isinstance(rule, Mapping):
             msg = "Expected a rule"
             raise vol.Invalid(msg)
-        sources = vol.In([element["name"] for element in self.config["sources"]])
-        targets = vol.In([element["name"] for element in self.config["targets"]])
+        # A rule stores whether it is on as a constant, or as a bare bool it was saved with before
+        enabled = rule.get(CONF_ENABLED)
+        on = enabled["value"] if is_constant_value(enabled) else enabled
         value: PolicyRuleValue = {
+            "id": vol.All(str, vol.Length(min=1))(rule.get(CONF_ITEM_ID)),
             "name": str(rule.get(CONF_RULE_NAME, "")).strip(),
-            "enabled": bool(rule.get(CONF_ENABLED, True)),
-            "source": [sources(name) for name in _names(rule.get(CONF_SOURCE))],
-            "target": [targets(name) for name in _names(rule.get(CONF_TARGET))],
+            "enabled": as_constant_value(value=on is not False),
             "price": InputSelector(self.config["price"])(rule.get(CONF_PRICE, {"type": "none"})),
         }
-        if isinstance(item_id := rule.get(CONF_ITEM_ID), str):
-            value["id"] = item_id
+        # An end naming no elements means any element, and is left out as HAEO stores it
+        if sources := [self._end_name(name, "sources") for name in _names(rule.get(CONF_SOURCE))]:
+            value["source"] = sources
+        if targets := [self._end_name(name, "targets") for name in _names(rule.get(CONF_TARGET))]:
+            value["target"] = targets
         return value
+
+    def _end_name(self, name: object, end: Literal["sources", "targets"]) -> str:
+        """Validate an element an end names, which must be one that end offers."""
+        return vol.In([element["name"] for element in self.config[end]])(name)
 
     @staticmethod
     def translation_strings() -> Iterator[tuple[tuple[str, ...], tuple[str, ...]]]:
