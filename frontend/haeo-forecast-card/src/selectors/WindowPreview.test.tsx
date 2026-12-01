@@ -113,6 +113,24 @@ describe("WindowPreview", () => {
     expect(container.querySelectorAll(".window-day")).toHaveLength(2);
   });
 
+  it("counts the meters toward the earliest of the windows open now, and keeps open windows wide enough to read", async () => {
+    const second = {
+      start: START - HOUR,
+      end: START + 2 * HOUR,
+      summary: "Top up 2 kWh",
+      value: 2,
+      text: "Top up 2 kWh",
+    };
+    const callWS = vi.fn().mockResolvedValue({ ...RESULT, events: [RESULT.events[0], second] });
+    await show(callWS as SelectorHass["callWS"]);
+    expect(labels()).toEqual([
+      "input.options.window_done(done=1.5 kWh;value=6 kWh;start=Thu 10:00 AM;end=10:00 PM)",
+      "input.options.window(value=2 kWh;start=Thu 11:00 AM;end=2:00 PM)",
+    ]);
+    expect(container.querySelectorAll(".window-done")).toHaveLength(1);
+    expect(container.querySelectorAll(".window.open")).toHaveLength(2);
+  });
+
   it("labels a window outside the open one by its value alone", async () => {
     const callWS = vi.fn().mockResolvedValue({ ...RESULT, done: null, events: RESULT.events.slice(0, 1) });
     await show(callWS as SelectorHass["callWS"]);

@@ -1,8 +1,9 @@
 """Tests for HAEO's websocket commands."""
 
 import asyncio
+from contextlib import AbstractContextManager
 from datetime import UTC, datetime
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, PropertyMock, patch
 from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntryState
@@ -408,21 +409,60 @@ async def test_window_preview_counts_nothing_without_meters_it_can_read(
     assert len(result["events"]) == 2
 
 
+async def _never(*_args: object) -> None:
+    """Wait forever, as a backend that never answers does."""
+    await asyncio.Event().wait()
+
+
 @pytest.mark.usefixtures("hub")
 async def test_window_preview_reports_calendars_that_do_not_answer(hass: HomeAssistant) -> None:
     """A calendar that does not answer in time is an error rather than an empty calendar."""
-
-    async def never(*_args: object) -> None:
-        await asyncio.Event().wait()
-
     with (
-        patch("custom_components.haeo.websocket.async_fetch_calendar_events", never),
+        patch("custom_components.haeo.websocket.async_fetch_calendar_events", _never),
         patch("custom_components.haeo.websocket.WINDOW_PREVIEW_TIMEOUT", 0.01),
     ):
         connection = await _window_preview(hass, [])
 
     connection.send_result.assert_not_called()
     assert connection.send_error.call_args.args[:2] == (1, "not_found")
+
+
+@pytest.mark.usefixtures("hub")
+async def test_window_preview_reports_calendars_whose_events_cannot_be_read(hass: HomeAssistant) -> None:
+    """A calendar with no events to read, as when its integration is not loaded, is an error, as its inputs see it."""
+    hass.states.async_set("calendar.pool_pump", "off")
+
+    connection = await _window_preview(hass, [])
+
+    connection.send_result.assert_not_called()
+    assert connection.send_error.call_args.args[:2] == (1, "not_found")
+
+
+@pytest.mark.parametrize(
+    "unread",
+    [
+        pytest.param(patch("custom_components.haeo.websocket.MeterHistory.async_load", _never), id="too_slow"),
+        pytest.param(
+            patch(
+                "custom_components.haeo.websocket.MeterHistory.recorded", new_callable=PropertyMock, return_value=False
+            ),
+            id="read_failed",
+        ),
+    ],
+)
+@pytest.mark.usefixtures("hub")
+async def test_window_preview_keeps_the_windows_when_the_meters_recorded_totals_are_not_read(
+    hass: HomeAssistant, unread: AbstractContextManager[object]
+) -> None:
+    """Meters whose recorded totals are not read count nothing, and the windows still come."""
+    _set_pump(hass)
+
+    with unread, patch("custom_components.haeo.websocket.WINDOW_PREVIEW_TIMEOUT", 0.01):
+        connection = await _window_preview(hass, ["sensor.pump_energy"])
+
+    result = connection.send_result.call_args.args[1]
+    assert result["done"] is None
+    assert len(result["events"]) == 2
 
 
 async def test_window_preview_needs_a_loaded_hub(hass: HomeAssistant) -> None:

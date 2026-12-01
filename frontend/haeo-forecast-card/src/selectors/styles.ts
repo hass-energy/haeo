@@ -53,6 +53,8 @@ export const SELECTOR_STYLES = `
   display: flex; align-items: center; justify-content: center;
   background: color-mix(in srgb, var(--primary-color) 22%, transparent);
 }
+/* A window open now keeps only what is left of it, so it is kept wide enough to read */
+.window.open { min-width: 44px; }
 .window.problem {
   border: 1px dashed var(--warning-color, #ff9800);
   background: color-mix(in srgb, var(--warning-color, #ff9800) 18%, transparent);

@@ -109,13 +109,14 @@ def world_environment(task: Task) -> dict[str, JsonValueType]:
 
 
 def world_states(task: Task) -> list[dict[str, JsonValueType]]:
-    """Return the entity states of the task's scenario, with the task's own added."""
+    """Return the entity states of the task's scenario, with the task's own added or replacing the scenario's."""
     path = _scenario(task) / "inputs.json"
     loaded = _read_json(path)
     if not isinstance(loaded, list):
         msg = f"{path} must hold a list of states"
         raise TypeError(msg)
-    return [_object(raw, f"a state in {path}") for raw in loaded] + task.get("states", [])
+    states = [*(_object(raw, f"a state in {path}") for raw in loaded), *task.get("states", [])]
+    return list({str(state["entity_id"]): state for state in states}.values())
 
 
 def hub_config(task: Task) -> dict[str, JsonValueType]:

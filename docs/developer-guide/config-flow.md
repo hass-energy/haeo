@@ -194,6 +194,12 @@ A field feeding one time series input carries a `preview` config: the field's ou
 With those and the chosen entities, the element calls the `haeo/input_preview` websocket command in `websocket.py`, which runs `load_fused_sensors()`, the loader's own step for time series inputs, on the hub's horizon.
 The element draws the result under the chips: the value for now in a readout, then the combined forecast against time, with its range in the accessible label.
 
+A field feeding calendar inputs carries a `windows` config instead: the field's output type, its unit, and the field in its section whose meters count from the calendar's open window, found through that field's `MeterFieldHint.since`.
+The element calls the `haeo/window_preview` command with the chosen calendars and the meter field's entities, which it reads from its section's form as the buffer preview reads its form.
+The command reads the calendars and meters as their inputs do, and the element draws a bar per event on the horizon, labelled with the value read from it.
+Events without a value the input can use are marked, and the earliest window open now fills with what the meters counted since it began.
+A calendar whose events cannot be read is an error rather than an empty calendar, as its inputs read it as unavailable.
+
 Every input opens with a value, as Home Assistant's form cannot start a required field of a selector it does not know without one.
 An existing element's field opens with what it stores, and `{"type": "none"}` when it stores nothing, so saving its form unchanged changes nothing; a new element's field opens with its default.
 

@@ -65,9 +65,17 @@ function css(percent: number): string {
   return `${percent.toFixed(2)}%`;
 }
 
-/** Whether the window is open at the horizon's start, so the meters count toward it. */
+/** Whether the window is open at the horizon's start. */
 function isOpen(event: EventPreview, result: WindowPreviewResult): boolean {
   return event.start <= result.start && result.start < event.end;
+}
+
+/**
+ * The window the meters count toward: the earliest open at the horizon's start.
+ * Events open together chain into one window, which the meters count from its start.
+ */
+function countedWindow(result: WindowPreviewResult): EventPreview | undefined {
+  return result.done === null ? undefined : result.events.find((event) => isOpen(event, result));
 }
 
 /** Return how to say when a window starts and ends, in Home Assistant's time zone, naming the end's day only when it differs. */
@@ -101,7 +109,7 @@ export function eventLabel(
       ? t("input.options.window_no_value", { summary: event.summary ?? "", ...span })
       : t("input.options.window_unreadable", { text: event.text, ...span });
   }
-  if (result.done !== null && isOpen(event, result)) {
+  if (result.done !== null && event === countedWindow(result)) {
     return t("input.options.window_done", { done: number(result.done), value: number(event.value), ...span });
   }
   return t("input.options.window", { value: number(event.value), ...span });
@@ -126,10 +134,12 @@ export function WindowPreview({
   read.current = readMeters;
   const [meters, setMeters] = useState<string[]>(() => readMeters());
   const callWS = hass?.callWS;
-  // A calendar's update can change its events, so the windows are fetched again
-  const key = [...entityIds, ...meters]
-    .map((entityId) => `${entityId}@${hass?.states[entityId]?.last_updated ?? ""}`)
-    .join(",");
+  // A calendar's update can change its events, so the windows are fetched again; a meter's
+  // update is not waited on, as reading its recorded totals again for every reading is costly
+  const key = [
+    ...entityIds.map((entityId) => `${entityId}@${hass?.states[entityId]?.last_updated ?? ""}`),
+    ...meters,
+  ].join(",");
 
   useEffect(() => {
     // The meter field is a sibling, which reports its changes with a composed value-changed event
@@ -182,6 +192,7 @@ export function WindowPreview({
   const number = (value: number): string => `${shortNumber(value, hass?.language)} ${config.unit}`.trim();
   const when = timeSpan(hass);
   const hours = String(Math.round(span / SECONDS_PER_HOUR));
+  const counted = countedWindow(result);
   const label =
     result.events.length === 0 ? t("input.options.no_windows", { hours }) : t("input.options.windows", { hours });
 
@@ -193,14 +204,14 @@ export function WindowPreview({
       {result.events.map((event) => {
         const left = percent(event.start);
         const done =
-          event.value !== null && event.value > 0 && result.done !== null && isOpen(event, result)
+          event.value !== null && event.value > 0 && result.done !== null && event === counted
             ? Math.min(result.done / event.value, 1)
             : 0;
         return (
           <span
             key={`${event.start}-${event.end}-${event.summary ?? ""}`}
             role="listitem"
-            class={`window${event.value === null ? " problem" : ""}`}
+            class={`window${event.value === null ? " problem" : ""}${isOpen(event, result) ? " open" : ""}`}
             style={{ left: css(left), width: css(percent(event.end) - left) }}
             aria-label={eventLabel(event, result, number, when, t)}
           >

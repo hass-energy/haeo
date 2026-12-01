@@ -33,6 +33,7 @@ from custom_components.haeo.core.data.loader.config_loader import load_element_c
 from custom_components.haeo.core.data.loader.meter import resolve_meter
 from custom_components.haeo.core.data.util.input_values import InputError, enforce_non_negative
 from custom_components.haeo.core.model.const import OutputType
+from custom_components.haeo.core.state import StateMachine
 from custom_components.haeo.flows.entity_metadata import extract_entity_metadata
 from custom_components.haeo.inputs.calendar_loader import async_fetch_calendar_events
 from custom_components.haeo.inputs.ha_state_machine import HomeAssistantStateMachine
@@ -229,9 +230,10 @@ async def ws_window_preview(hass: HomeAssistant, connection: ActiveConnection, m
 
     Calendars are read as their inputs read them: their events are fetched,
     and a calendar state that already carries events, as a replayed one does,
-    keeps them. ``done`` is how much the meters rose since the window open at
-    the horizon start began, as the meter input reads it, or None without
-    meters or when they cannot be read.
+    keeps them. A calendar whose events cannot be read is an error, as its
+    inputs read it as unavailable. ``done`` is how much the meters rose since
+    the window open at the horizon start began, or None without meters or
+    when they cannot be read.
     """
     entry: HaeoConfigEntry | None = hass.config_entries.async_get_entry(msg["entry_id"])
     if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED or not entry.runtime_data:
@@ -247,27 +249,19 @@ async def ws_window_preview(hass: HomeAssistant, connection: ActiveConnection, m
             fetched = await asyncio.gather(
                 *(async_fetch_calendar_events(hass, entity_id, start, end) for entity_id in calendar_ids)
             )
-            calendars = CalendarStateMachine(
-                HomeAssistantStateMachine(hass), dict(zip(calendar_ids, fetched, strict=True))
-            )
-            events: list[CalendarEventData] = [
-                event
-                for entity_id in calendar_ids
-                for event in load_calendar_events(calendars.get(entity_id), calendars.time_zone) or []
-            ]
-            meters = MeterHistory(hass, meter_ids)
-            await meters.async_load()
     except TimeoutError:
-        connection.send_error(msg["id"], ERR_NOT_FOUND, "The calendars or meters did not answer in time")
+        connection.send_error(msg["id"], ERR_NOT_FOUND, "The calendars did not answer in time")
         return
-    done: float | None = None
-    if meter_ids:
-        opened = open_window_start(events, start)
-        read = AnnotatedStateMachine(calendars, meters.attributes(dict.fromkeys(meter_ids, opened)))
-        try:
-            done = resolve_meter([*meter_ids, *calendar_ids], output_type, read, times)
-        except InputError:
-            done = None
+    calendars = CalendarStateMachine(HomeAssistantStateMachine(hass), dict(zip(calendar_ids, fetched, strict=True)))
+    found = [load_calendar_events(calendars.get(entity_id), calendars.time_zone) for entity_id in calendar_ids]
+    events = [event for calendar_events in found if calendar_events is not None for event in calendar_events]
+    if any(calendar_events is None for calendar_events in found):
+        # Its inputs read such a calendar as unavailable, so an empty preview would mislead
+        connection.send_error(msg["id"], ERR_NOT_FOUND, "A calendar's events could not be read")
+        return
+    done = (
+        await _meters_done(hass, meter_ids, calendar_ids, calendars, events, output_type, times) if meter_ids else None
+    )
     connection.send_result(
         msg["id"],
         {
@@ -278,6 +272,37 @@ async def ws_window_preview(hass: HomeAssistant, connection: ActiveConnection, m
             "days": _midnights(times),
         },
     )
+
+
+async def _meters_done(
+    hass: HomeAssistant,
+    meter_ids: list[str],
+    calendar_ids: list[str],
+    calendars: StateMachine,
+    events: list[CalendarEventData],
+    output_type: OutputType,
+    times: Sequence[float],
+) -> float | None:
+    """Return how much the meters rose since the window open at the horizon start began, as the meter input reads it.
+
+    Returns None when the meters' recorded totals are not read in time, as the
+    live state alone would count only what they rose since now, or when a
+    meter's unit cannot convert to the field's.
+    """
+    meters = MeterHistory(hass, meter_ids)
+    try:
+        async with asyncio.timeout(WINDOW_PREVIEW_TIMEOUT):
+            await meters.async_load()
+    except TimeoutError:
+        return None
+    if not meters.recorded:
+        return None
+    opened = open_window_start(events, datetime.fromtimestamp(times[0], tz=UTC))
+    read = AnnotatedStateMachine(calendars, meters.attributes(dict.fromkeys(meter_ids, opened)))
+    try:
+        return resolve_meter([*meter_ids, *calendar_ids], output_type, read, times)
+    except InputError:
+        return None
 
 
 def _midnights(times: Sequence[float]) -> list[float]:
