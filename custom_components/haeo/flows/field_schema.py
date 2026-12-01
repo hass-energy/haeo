@@ -104,20 +104,14 @@ class SelectorContext:
     """What the input selectors of one form share."""
 
     entry_id: str
-    """The hub the form configures, whose horizon previews are drawn on."""
+    """The hub the form configures, whose entities' previews and horizon the fields show."""
     entity_metadata: Sequence[EntityMetadata]
     """The entities a field can offer."""
-    forecasts: Mapping[str, Sequence[float]]
-    """The entities that carry a forecast, with each one's preview."""
 
 
 def selector_context(entry_id: str, entity_metadata: Sequence[EntityMetadata]) -> SelectorContext:
     """Return the context for a form's input selectors."""
-    return SelectorContext(
-        entry_id=entry_id,
-        entity_metadata=entity_metadata,
-        forecasts={metadata.entity_id: metadata.preview for metadata in entity_metadata if metadata.forecast},
-    )
+    return SelectorContext(entry_id=entry_id, entity_metadata=entity_metadata)
 
 
 def reads_forecasts(field_info: AnyInputFieldInfo) -> bool:
@@ -145,32 +139,23 @@ def build_input_selector(
     """Build the input selector for a field.
 
     The field offers the entities in its domains, narrowed to ``entities`` when
-    given. When the field reads forecasts, the config lists the offered entities
-    that carry one, with their previews, and a field feeding one input says how
+    given. A field reading forecasts shows each forecast entity's preview, which
+    the element fetches once for the hub, and a field feeding one input says how
     to preview what its entities combine to on the hub's horizon. A number
     field's constant takes the limits, step and unit of the field's number
     entity, so the form and the entity accept the same values.
     """
-    forecasts = context.forecasts
-    domains = entity_domains(field_info)
-    offered_forecasts: set[str] = set()
-    if reads_forecasts(field_info):
-        offered_forecasts = (
-            set(forecasts).intersection(entities)
-            if entities is not None
-            else {entity_id for entity_id in forecasts if entity_id.split(".", 1)[0] in domains}
-        )
     config: InputSelectorConfig = {
+        "entry_id": context.entry_id,
         "kinds": list(kinds),
         "value_type": "number" if is_number_field_info(field_info) else "boolean",
-        "domains": domains,
-        "forecasts": {entity_id: list(forecasts[entity_id]) for entity_id in sorted(offered_forecasts)},
+        "domains": entity_domains(field_info),
+        "reads_forecasts": reads_forecasts(field_info),
     }
     if entities is not None:
         config["entities"] = list(entities)
     if reads_forecasts(field_info) and not field_info.outputs:
         config["preview"] = {
-            "entry_id": context.entry_id,
             "output_type": field_info.output_type.value,
             "boundaries": field_info.boundaries,
             "non_negative": _non_negative(field_info),

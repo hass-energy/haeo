@@ -54,6 +54,7 @@ export function previewGeometry(
 
 export interface FieldPreviewProps {
   hass: SelectorHass | null;
+  entryId: string;
   preview: InputPreviewConfig;
   entityIds: string[];
   unit: string;
@@ -64,7 +65,7 @@ export interface FieldPreviewProps {
  * What a field's entities combine to on the hub's horizon, as the optimizer will
  * read them: the first interval's value in a readout, then the combined forecast.
  */
-export function FieldPreview({ hass, preview, entityIds, unit, t }: FieldPreviewProps): JSX.Element | null {
+export function FieldPreview({ hass, entryId, preview, entityIds, unit, t }: FieldPreviewProps): JSX.Element | null {
   const [result, setResult] = useState<PreviewResult | null>(null);
   const callWS = hass?.callWS;
   // A chosen entity's update changes what the field combines to, so it fetches the preview again
@@ -77,7 +78,7 @@ export function FieldPreview({ hass, preview, entityIds, unit, t }: FieldPreview
     }
     let current = true;
     const timer = setTimeout(() => {
-      callWS<PreviewResult>({ type: "haeo/input_preview", ...preview, entity_ids: entityIds }).then(
+      callWS<PreviewResult>({ type: "haeo/input_preview", entry_id: entryId, ...preview, entity_ids: entityIds }).then(
         (answer) => {
           if (current) {
             setResult(answer);
@@ -94,7 +95,7 @@ export function FieldPreview({ hass, preview, entityIds, unit, t }: FieldPreview
       current = false;
       clearTimeout(timer);
     };
-  }, [key, callWS, preview.entry_id, preview.output_type, preview.boundaries, preview.non_negative]);
+  }, [key, callWS, entryId, preview.output_type, preview.boundaries, preview.non_negative]);
 
   if (result === null || result.values.length < 2) {
     return null;

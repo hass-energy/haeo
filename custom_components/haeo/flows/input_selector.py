@@ -49,7 +49,6 @@ type InputKind = Literal["entity", "constant", "none"]
 class InputPreviewConfig(TypedDict):
     """How the element previews what a field's entities combine to: the ``haeo/input_preview`` command's arguments."""
 
-    entry_id: str
     output_type: str
     boundaries: bool
     non_negative: bool
@@ -59,17 +58,19 @@ class InputSelectorConfig(TypedDict):
     """What the input element offers.
 
     A field offers the entities in its domains, or only those in ``entities``
-    when it filters them further, such as by unit. ``forecasts`` maps the
-    offered entities the field reads as forecasts to a preview of their values
-    from now, which is empty when there is none to show; the field reads the
-    rest as their current value. ``preview`` is set for a field feeding a
-    time series input.
+    when it filters them further, such as by unit. A field that
+    ``reads_forecasts`` shows each entity carrying a forecast by a preview of
+    its values from now, which the element fetches once for the hub
+    ``entry_id`` with ``haeo/entity_previews``; it reads the rest, and a field
+    that does not read forecasts reads every entity, as their current value.
+    ``preview`` is set for a field feeding a time series input.
     """
 
+    entry_id: str
     kinds: list[InputKind]
     value_type: Literal["number", "boolean"]
     domains: list[str]
-    forecasts: dict[str, list[float]]
+    reads_forecasts: bool
     entities: NotRequired[list[str]]
     preview: NotRequired[InputPreviewConfig]
     min: NotRequired[float]
@@ -85,13 +86,13 @@ class InputSelector(Selector[InputSelectorConfig]):
 
     CONFIG_SCHEMA = vol.Schema(
         {
+            vol.Required("entry_id"): str,
             vol.Required("kinds"): [vol.In([VALUE_TYPE_ENTITY, VALUE_TYPE_CONSTANT, VALUE_TYPE_NONE])],
             vol.Required("value_type"): vol.In(["number", "boolean"]),
             vol.Required("domains"): [str],
-            vol.Required("forecasts"): {str: [vol.Coerce(float)]},
+            vol.Required("reads_forecasts"): bool,
             vol.Optional("entities"): [str],
             vol.Optional("preview"): {
-                vol.Required("entry_id"): str,
                 vol.Required("output_type"): str,
                 vol.Required("boundaries"): bool,
                 vol.Required("non_negative"): bool,

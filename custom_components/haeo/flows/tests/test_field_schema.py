@@ -7,7 +7,6 @@ from homeassistant.components.switch import SwitchEntityDescription
 import pytest
 import voluptuous as vol
 
-from custom_components.haeo.core.data.loader.extractors import EntityMetadata
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema import (
     ConstantValue,
@@ -41,7 +40,6 @@ from custom_components.haeo.flows.field_schema import (
     get_input_default,
     has_input_value,
     input_kinds,
-    selector_context,
     validate_input_fields,
     validate_sectioned_input_fields,
 )
@@ -49,7 +47,7 @@ from custom_components.haeo.flows.input_selector import InputKind, InputSelector
 
 BASE_DOMAINS = ["haeo", "sensor", "input_number", "number", "switch"]
 
-NO_FORECASTS = SelectorContext(entry_id="hub", entity_metadata=[], forecasts={})
+NO_FORECASTS = SelectorContext(entry_id="hub", entity_metadata=[])
 
 REQUIRED = FieldSchemaInfo(value_type=EntityValue | ConstantValue, is_optional=False)
 OPTIONAL = FieldSchemaInfo(value_type=EntityValue | ConstantValue | NoneValue, is_optional=True)
@@ -163,10 +161,11 @@ def test_build_input_selector_takes_number_limits_from_the_entity_description() 
     )
 
     assert selector.config == {
+        "entry_id": "hub",
         "kinds": ["entity", "constant"],
         "value_type": "number",
         "domains": BASE_DOMAINS,
-        "forecasts": {},
+        "reads_forecasts": False,
         "entities": ["sensor.power"],
         "min": 0.0,
         "max": 100.0,
@@ -184,59 +183,27 @@ def test_build_input_selector_without_limits(field: AnyInputFieldInfo, value_typ
     selector = build_input_selector(field, kinds=["constant"], entities=None, context=NO_FORECASTS)
 
     assert selector.config == {
+        "entry_id": "hub",
         "kinds": ["constant"],
         "value_type": value_type,
         "domains": entity_domains(field),
-        "forecasts": {},
+        "reads_forecasts": False,
     }
 
 
-FORECASTS = {
-    "sensor.power_forecast": (1.0, 2.0),
-    "sensor.other_forecast": (3.0, 4.0),
-    "calendar.trips": (),
-    "weather.home": (5.0, 6.0),
-}
-
-
 @pytest.mark.parametrize(
-    ("field", "entities", "expected"),
+    ("field", "reads"),
     [
-        pytest.param(
-            replace(POWER, time_series=True),
-            ["sensor.power", "sensor.power_forecast"],
-            {"sensor.power_forecast": [1.0, 2.0]},
-            id="offered_forecasts",
-        ),
-        pytest.param(
-            replace(PRICE, time_series=True),
-            None,
-            {"calendar.trips": [], "sensor.other_forecast": [3.0, 4.0], "sensor.power_forecast": [1.0, 2.0]},
-            id="forecasts_in_domains",
-        ),
-        pytest.param(_calendar_field(), ["calendar.trips"], {"calendar.trips": []}, id="calendar_input"),
-        pytest.param(POWER, ["sensor.power", "sensor.power_forecast"], {}, id="scalar_reads_current_values"),
+        pytest.param(replace(POWER, time_series=True), True, id="time_series"),
+        pytest.param(_calendar_field(), True, id="calendar_input"),
+        pytest.param(POWER, False, id="scalar_reads_current_values"),
     ],
 )
-def test_build_input_selector_lists_the_entities_it_reads_as_forecasts(
-    field: AnyInputFieldInfo, entities: list[str] | None, expected: dict[str, list[float]]
-) -> None:
-    """A field feeding a time series lists the forecasts it offers with their previews, and a scalar field none."""
-    selector = build_input_selector(
-        field, kinds=["entity"], entities=entities, context=SelectorContext("hub", [], FORECASTS)
-    )
+def test_build_input_selector_says_whether_the_field_reads_forecasts(field: AnyInputFieldInfo, *, reads: bool) -> None:
+    """A field feeding a time series shows its forecast entities' previews, and a scalar field reads current values."""
+    selector = build_input_selector(field, kinds=["entity"], entities=None, context=NO_FORECASTS)
 
-    assert selector.config["forecasts"] == expected
-
-
-def test_selector_context_lists_the_entities_carrying_a_forecast() -> None:
-    """Only entities whose metadata says they carry a forecast are listed, with their previews."""
-    metadata = [
-        EntityMetadata(entity_id="sensor.power", unit_of_measurement="kW"),
-        EntityMetadata(entity_id="sensor.power_forecast", unit_of_measurement="kW", forecast=True, preview=(1.0, 2.0)),
-    ]
-
-    assert selector_context("hub", metadata).forecasts == {"sensor.power_forecast": (1.0, 2.0)}
+    assert selector.config["reads_forecasts"] is reads
 
 
 @pytest.mark.parametrize(
@@ -244,7 +211,7 @@ def test_selector_context_lists_the_entities_carrying_a_forecast() -> None:
     [
         pytest.param(
             replace(POWER, time_series=True, boundaries=True),
-            {"entry_id": "hub", "output_type": "power", "boundaries": True, "non_negative": True},
+            {"output_type": "power", "boundaries": True, "non_negative": True},
             id="time_series",
         ),
         pytest.param(POWER, None, id="scalar"),

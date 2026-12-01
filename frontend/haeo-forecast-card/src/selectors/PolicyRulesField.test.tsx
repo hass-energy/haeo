@@ -35,7 +35,14 @@ const config: PolicyRulesConfig = {
     { name: "Grid", element_type: "grid" },
     { name: "Load", element_type: "load" },
   ],
-  price: { kinds: ["entity", "constant"], value_type: "number", domains: ["sensor"], forecasts: {}, unit: "$/kWh" },
+  price: {
+    entry_id: "hub",
+    kinds: ["entity", "constant"],
+    value_type: "number",
+    domains: ["sensor"],
+    reads_forecasts: false,
+    unit: "$/kWh",
+  },
   surfaced: [{ owner: "Battery", owner_type: "battery", source: ["Battery"], target: null }],
 };
 

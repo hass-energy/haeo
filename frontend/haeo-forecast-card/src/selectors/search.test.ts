@@ -21,7 +21,8 @@ const config: InputSelectorConfig = {
   kinds: ["entity", "constant", "none"],
   value_type: "number",
   domains: ["sensor"],
-  forecasts: {},
+  entry_id: "hub",
+  reads_forecasts: false,
   entities: ["sensor.a", "sensor.b", "sensor.c"],
   min: 0,
   max: 100,
@@ -59,7 +60,8 @@ describe("offeredEntityIds", () => {
       kinds: config.kinds,
       value_type: "number",
       domains: ["sensor", "light"],
-      forecasts: {},
+      entry_id: "hub",
+      reads_forecasts: false,
     };
     expect(offeredEntityIds(hass, byDomain)).toEqual(["sensor.b", "light.d", "sensor.c", "sensor.a"]);
   });

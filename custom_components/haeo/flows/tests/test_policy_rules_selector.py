@@ -16,7 +16,8 @@ PRICE: InputSelectorConfig = {
     "kinds": ["entity", "constant"],
     "value_type": "number",
     "domains": ["sensor"],
-    "forecasts": {},
+    "entry_id": "hub",
+    "reads_forecasts": False,
     "entities": ["sensor.price"],
 }
 CONFIG: PolicyRulesSelectorConfig = {

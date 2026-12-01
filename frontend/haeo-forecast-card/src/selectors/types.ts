@@ -9,7 +9,6 @@ export type InputKind = InputValue["type"];
 
 /** How to preview what a field's entities combine to: the `haeo/input_preview` command's arguments. */
 export interface InputPreviewConfig {
-  entry_id: string;
   output_type: string;
   boundaries: boolean;
   non_negative: boolean;
@@ -17,17 +16,16 @@ export interface InputPreviewConfig {
 
 /** The `haeo_input` selector config the integration sends. */
 export interface InputSelectorConfig {
+  /** The hub the form configures, whose entity previews and horizon the field shows. */
+  entry_id: string;
   /** Kinds of value the field accepts. */
   kinds: InputKind[];
   /** Whether the constant is a number or an on/off value. */
   value_type: "number" | "boolean";
   /** Domains the field's entities come from. */
   domains: string[];
-  /**
-   * The offered entities the field reads as forecasts, each with a preview of its values from now,
-   * empty when there is none to show. The field reads the rest as their current value.
-   */
-  forecasts: Record<string, number[]>;
+  /** Whether the field shows each forecast entity by its preview; it reads the rest as their current value. */
+  reads_forecasts: boolean;
   /** The entities the field offers when it narrows its domains, such as by unit. */
   entities?: string[];
   /** Set for a field feeding a time series input. */

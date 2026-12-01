@@ -32,7 +32,8 @@ const input = (unit: string): InputSelectorConfig => ({
   kinds: ["entity", "constant"],
   value_type: "number",
   domains: ["sensor"],
-  forecasts: {},
+  entry_id: "hub",
+  reads_forecasts: false,
   entities: [],
   unit,
 });

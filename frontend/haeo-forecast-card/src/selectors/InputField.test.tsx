@@ -2,6 +2,7 @@ import { render } from "preact";
 import { act as actAsync } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { forgetEntityPreviews } from "./entity-previews";
 import { InputField } from "./InputField";
 import type { InputFieldProps } from "./InputField";
 import { HaeoInputSelector } from "./input-selector";
@@ -48,7 +49,8 @@ const numberConfig: InputSelectorConfig = {
   kinds: ["entity", "constant", "none"],
   value_type: "number",
   domains: ["sensor"],
-  forecasts: {},
+  entry_id: "hub",
+  reads_forecasts: false,
   entities: ["sensor.east", "sensor.west", "sensor.load"],
   unit: "kW",
 };
@@ -66,6 +68,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  forgetEntityPreviews();
   render(null, container);
   container.remove();
 });
@@ -88,6 +91,24 @@ function show(overrides: Partial<InputFieldProps> = {}): ReturnType<typeof vi.fn
       container
     );
   });
+  return onChange;
+}
+
+/** Show a field that reads forecasts, once the hub's previews have arrived. */
+async function showForecasts(
+  previews: Record<string, number[]>,
+  overrides: Partial<InputFieldProps> = {}
+): Promise<ReturnType<typeof vi.fn>> {
+  const callWS = vi.fn().mockResolvedValue(previews);
+  const onChange = show({
+    hass: { ...hass, callWS: callWS as NonNullable<SelectorHass["callWS"]> },
+    config: { ...numberConfig, reads_forecasts: true },
+    ...overrides,
+  });
+  await actAsync(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(callWS).toHaveBeenCalledWith({ type: "haeo/entity_previews", entry_id: "hub" });
   return onChange;
 }
 
@@ -285,11 +306,8 @@ describe("InputField", () => {
     expect(readout?.getAttribute("aria-label")).toBe("Current value On");
   });
 
-  it("leads forecasts with a chart when there is no preview, and others with their current value", () => {
-    show({
-      config: { ...numberConfig, forecasts: { "sensor.west": [] } },
-      value: { type: "entity", value: ["sensor.east", "sensor.west"] },
-    });
+  it("leads forecasts with a chart when there is no preview, and others with their current value", async () => {
+    await showForecasts({ "sensor.west": [] }, { value: { type: "entity", value: ["sensor.east", "sensor.west"] } });
     const [east, west] = Array.from(container.querySelectorAll(".chip.entity"));
     expect(east?.querySelector("[role=img]")?.getAttribute("aria-label")).toBe("Current value 3 kW");
     expect(east?.textContent).toBe("3kWEast solar");
@@ -298,23 +316,30 @@ describe("InputField", () => {
     expect(west?.textContent).toBe("West solar");
   });
 
-  it("draws a forecast's preview in place of its chart icon", () => {
-    show({
-      config: { ...numberConfig, forecasts: { "sensor.west": [1, 3, 2] } },
-      value: { type: "entity", value: ["sensor.west"] },
-    });
+  it("draws a forecast's preview in place of its chart icon", async () => {
+    await showForecasts({ "sensor.west": [1, 3, 2] }, { value: { type: "entity", value: ["sensor.west"] } });
     const readout = container.querySelector(".chip.entity .readout");
     expect(readout?.getAttribute("aria-label")).toBe("Forecast");
     expect(readout?.querySelector("polyline")?.getAttribute("points")).toBe("0.0,16.0 18.0,2.0 36.0,9.0");
   });
 
-  it("lists forecasts and current values together, each marked by how the field reads it", () => {
-    show({ config: { ...numberConfig, forecasts: { "sensor.west": [] } } });
+  it("lists forecasts and current values together, each marked by how the field reads it", async () => {
+    await showForecasts({ "sensor.west": [] });
     type("solar");
     const marks = options()
       .filter((option) => !option.classList.contains("all"))
       .map((option) => option.querySelector("[role=img]")?.getAttribute("aria-label"));
     expect(marks).toEqual(["Current value 3 kW", "Forecast"]);
+  });
+
+  it("reads every entity as its current value in a field that does not read forecasts, without fetching previews", () => {
+    const callWS = vi.fn();
+    show({
+      hass: { ...hass, callWS: callWS as NonNullable<SelectorHass["callWS"]> },
+      value: { type: "entity", value: ["sensor.west"] },
+    });
+    expect(callWS).not.toHaveBeenCalled();
+    expect(container.querySelector(".chip.entity [role=img]")?.getAttribute("aria-label")).toBe("Current value 2 kW");
   });
 
   it("replaces entities with a picked fixed value", () => {

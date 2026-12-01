@@ -14,6 +14,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.haeo import HaeoRuntimeData
 from custom_components.haeo.const import CONF_INTEGRATION_TYPE, DOMAIN, INTEGRATION_TYPE_HUB
 from custom_components.haeo.core.const import CONF_NAME
+from custom_components.haeo.core.data.loader.extractors import EntityMetadata
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema import as_connection_target, as_constant_value
 from custom_components.haeo.core.schema.elements import ElementConfigData, ElementType
@@ -21,10 +22,12 @@ from custom_components.haeo.core.schema.elements.battery import BatteryConfigDat
 from custom_components.haeo.core.schema.elements.grid import GridConfigData
 from custom_components.haeo.websocket import (
     BUFFER_PREVIEW,
+    ENTITY_PREVIEWS,
     FRONTEND_PATH,
     INPUT_PREVIEW,
     SUBSCRIBE_FRONTEND,
     ws_buffer_preview,
+    ws_entity_previews,
     ws_input_preview,
     ws_subscribe_frontend,
 )
@@ -262,3 +265,28 @@ async def test_frontend_subscription_sends_the_path_bundles_are_served_from(
             "reload": "Reload",
         },
     }
+
+
+@pytest.mark.usefixtures("hub")
+def test_entity_previews_send_each_forecast_once(hass: HomeAssistant) -> None:
+    """Each entity carrying a forecast comes with its preview, once for the whole hub; other entities are left out."""
+    metadata = [
+        EntityMetadata(entity_id="sensor.power", unit_of_measurement="kW"),
+        EntityMetadata(entity_id="sensor.forecast", unit_of_measurement="kW", forecast=True, preview=(1.0, 2.0)),
+        EntityMetadata(entity_id="calendar.trips", unit_of_measurement=None, forecast=True),
+    ]
+    connection = Mock(user=Mock(is_admin=True))
+
+    with patch("custom_components.haeo.websocket.extract_entity_metadata", return_value=metadata):
+        ws_entity_previews(hass, connection, {"id": 1, "type": ENTITY_PREVIEWS, "entry_id": "hub"})
+
+    connection.send_result.assert_called_once_with(1, {"sensor.forecast": [1.0, 2.0], "calendar.trips": []})
+
+
+def test_entity_previews_need_a_hub(hass: HomeAssistant) -> None:
+    """A missing hub has no previews."""
+    connection = Mock(user=Mock(is_admin=True))
+
+    ws_entity_previews(hass, connection, {"id": 1, "type": ENTITY_PREVIEWS, "entry_id": "missing"})
+
+    assert connection.send_error.call_args.args[:2] == (1, "not_found")

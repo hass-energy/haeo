@@ -2,6 +2,7 @@ import { mdiClose, mdiPlus } from "@mdi/js";
 import { useMemo, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 
+import { useEntityPreviews } from "./entity-previews";
 import { FieldPreview } from "./FieldPreview";
 import { describeEntity, filterOptions, offeredEntityIds, readNumber } from "./search";
 import { Readout, shortNumber } from "./Readout";
@@ -68,6 +69,7 @@ export function InputField(props: InputFieldProps): JSX.Element {
     return { label: `haeo-input-label-${idCounter}`, list: `haeo-input-list-${idCounter}` };
   });
   const input = useRef<HTMLInputElement>(null);
+  const previews = useEntityPreviews(hass, config.entry_id, config.reads_forecasts);
 
   const allowsEntity = config.kinds.includes("entity");
   const allowsConstant = config.kinds.includes("constant");
@@ -136,7 +138,7 @@ export function InputField(props: InputFieldProps): JSX.Element {
 
   // How the field reads an entity: its forecast, drawn from the preview, or its current value
   const entityReadout = (entity: EntityOption): JSX.Element => {
-    const values = config.forecasts[entity.entityId];
+    const values = previews[entity.entityId];
     if (values !== undefined) {
       return <Readout content={{ kind: "series", values }} label={t("input.options.forecast")} />;
     }
@@ -378,7 +380,14 @@ export function InputField(props: InputFieldProps): JSX.Element {
       )}
 
       {config.preview !== undefined && selected.length > 0 && !open && (
-        <FieldPreview hass={hass} preview={config.preview} entityIds={selected} unit={config.unit ?? ""} t={t} />
+        <FieldPreview
+          hass={hass}
+          entryId={config.entry_id}
+          preview={config.preview}
+          entityIds={selected}
+          unit={config.unit ?? ""}
+          t={t}
+        />
       )}
 
       {helper !== undefined && helper !== "" && <div class="helper">{helper}</div>}

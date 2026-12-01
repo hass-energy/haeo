@@ -54,7 +54,8 @@ async function show(callWS: SelectorHass["callWS"]): Promise<void> {
     render(
       <FieldPreview
         hass={hass}
-        preview={{ entry_id: "hub", output_type: "power", boundaries: false, non_negative: true }}
+        entryId="hub"
+        preview={{ output_type: "power", boundaries: false, non_negative: true }}
         entityIds={["sensor.forecast", "sensor.house"]}
         unit="kW"
         t={t}

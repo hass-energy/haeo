@@ -24,6 +24,7 @@ from custom_components.haeo.core.const import CONF_NAME
 from custom_components.haeo.core.data.loader.config_loader import load_element_config, load_fused_sensors
 from custom_components.haeo.core.data.util.input_values import InputError, enforce_non_negative
 from custom_components.haeo.core.model.const import OutputType
+from custom_components.haeo.flows.entity_metadata import extract_entity_metadata
 from custom_components.haeo.inputs.ha_state_machine import HomeAssistantStateMachine
 
 from .const import DOMAIN
@@ -34,6 +35,7 @@ if TYPE_CHECKING:
 INPUT_PREVIEW = f"{DOMAIN}/input_preview"
 BUFFER_PREVIEW = f"{DOMAIN}/buffer_preview"
 SUBSCRIBE_FRONTEND = f"{DOMAIN}/subscribe_frontend"
+ENTITY_PREVIEWS = f"{DOMAIN}/entity_previews"
 
 # The versioned path HAEO's frontend bundles are served from, which a page compares with the path it loaded them from
 FRONTEND_PATH: HassKey[str] = HassKey(f"{DOMAIN}_frontend_path")
@@ -45,6 +47,29 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_input_preview)
     websocket_api.async_register_command(hass, ws_buffer_preview)
     websocket_api.async_register_command(hass, ws_subscribe_frontend)
+    websocket_api.async_register_command(hass, ws_entity_previews)
+
+
+@require_admin
+@websocket_command({vol.Required("type"): ENTITY_PREVIEWS, vol.Required("entry_id"): str})
+@callback
+def ws_entity_previews(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Send a preview of every entity carrying a forecast, as the hub's input fields show it.
+
+    Each preview holds its forecast's values from now, and is empty when there
+    is none to show. The input fields of a form share one answer, so a form
+    sends each preview once rather than once for every field.
+    """
+    entry: HaeoConfigEntry | None = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN:
+        connection.send_error(msg["id"], ERR_NOT_FOUND, "HAEO hub not found")
+        return
+    previews = {
+        metadata.entity_id: list(metadata.preview)
+        for metadata in extract_entity_metadata(hass, entry)
+        if metadata.forecast
+    }
+    connection.send_result(msg["id"], previews)
 
 
 # Where the reload prompt's words live in HAEO's translations
