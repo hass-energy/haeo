@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetEntityPreviews } from "./entity-previews";
 import { InputField } from "./InputField";
 import type { InputFieldProps } from "./InputField";
-import { HaeoInputSelector } from "./input-selector";
-import type { InputSelectorConfig, InputValue, SelectorHass } from "./types";
+import { selectorElement } from "./selector-element";
+import type { HaeoSelectorElement } from "./selector-element";
+import type { InputSelectorConfig, SchemaValue, SelectorHass } from "./types";
 
 const STRINGS: Record<string, string> = {
   "input.options.add_all": "Add all {count}",
@@ -392,7 +393,7 @@ describe("InputField", () => {
     expect(onChange).toHaveBeenCalledWith({ type: "entity", value: ["sensor.west", "sensor.east"] });
   });
 
-  it.each<[InputSelectorConfig["kinds"], InputValue]>([
+  it.each<[InputSelectorConfig["kinds"], SchemaValue]>([
     [["entity", "constant", "none"], { type: "none" }],
     [["entity", "constant"], { type: "entity", value: [] }],
   ])("removing the last entity of a field accepting %j leaves %j", (kinds, expected) => {
@@ -431,10 +432,10 @@ describe("InputField", () => {
   });
 });
 
-describe("HaeoInputSelector", () => {
+describe("the input selector element", () => {
   it("reports a change as a composed value-changed event, with text from the integration's translations", () => {
-    customElements.define("test-haeo-input", class extends HaeoInputSelector {});
-    const element = document.createElement("test-haeo-input") as HaeoInputSelector;
+    customElements.define("test-haeo-input", selectorElement("haeo_input", InputField));
+    const element = document.createElement("test-haeo-input") as HaeoSelectorElement<InputSelectorConfig, SchemaValue>;
     const localize = vi.fn((key: string, values?: Record<string, string>) =>
       key === "component.haeo.selector.input.options.fixed_value" ? `Fixed ${values?.["value"] ?? ""}` : ""
     );
@@ -459,7 +460,7 @@ describe("HaeoInputSelector", () => {
     const option = element.shadowRoot?.querySelector<HTMLElement>("[aria-label='Fixed 2 kW']");
     act(() => option?.click());
 
-    const event = changed.mock.calls[0]?.[0] as CustomEvent<{ value: InputValue }>;
+    const event = changed.mock.calls[0]?.[0] as CustomEvent<{ value: SchemaValue }>;
     expect(event.detail.value).toEqual({ type: "constant", value: 2 });
     expect(element.value).toEqual({ type: "constant", value: 2 });
     document.body.removeEventListener("value-changed", changed);

@@ -23,6 +23,7 @@ from custom_components.haeo.core.schema.elements.connection import (
     SECTION_ENDPOINTS,
     SEGMENT_FIELDS,
     EndpointsConfig,
+    SegmentType,
 )
 from custom_components.haeo.core.schema.item_id import CONF_ITEM_ID
 from custom_components.haeo.flows.connection_selector import ConnectedElement
@@ -60,7 +61,7 @@ class ConnectionPathSelectorConfig(TypedDict):
     """What the path element offers: the elements to connect, and the kinds of segment."""
 
     participants: list[ConnectedElement]
-    segment_types: dict[str, SegmentTypeConfig]
+    segment_types: dict[SegmentType, SegmentTypeConfig]
 
 
 class ConnectionPath(TypedDict):

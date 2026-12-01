@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PolicyRulesField } from "./PolicyRulesField";
 import type { FieldContext } from "./selector-element";
-import type { PolicyRule, PolicyRulesConfig } from "./types";
+import type { PolicyRule, PolicyRulesSelectorConfig } from "./types";
 
 function act(callback: () => void): void {
   void actAsync(callback);
@@ -26,7 +26,7 @@ const STRINGS: Record<string, string> = {
 const t = (key: string, values: Record<string, string> = {}): string =>
   (STRINGS[key] ?? key).replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? "");
 
-const config: PolicyRulesConfig = {
+const config: PolicyRulesSelectorConfig = {
   sources: [
     { name: "Battery", element_type: "battery" },
     { name: "Solar", element_type: "solar" },
@@ -77,7 +77,7 @@ afterEach(() => {
 
 function show(rules: PolicyRule[] = [WEAR, EXPORT]): ReturnType<typeof vi.fn> {
   const onChange = vi.fn();
-  const context: FieldContext<PolicyRulesConfig, PolicyRule[]> = {
+  const context: FieldContext<PolicyRulesSelectorConfig, PolicyRule[]> = {
     config,
     value: rules,
     hass: null,
@@ -87,6 +87,7 @@ function show(rules: PolicyRule[] = [WEAR, EXPORT]): ReturnType<typeof vi.fn> {
     disabled: false,
     t,
     onChange,
+    host: container,
   };
   act(() => {
     render(<PolicyRulesField {...context} />, container);

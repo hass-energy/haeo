@@ -12,7 +12,14 @@ import type { JSX } from "preact";
 
 import { InputField } from "./InputField";
 import type { FieldContext } from "./selector-element";
-import type { ConnectionPath, ConnectionPathConfig, InputValue, PathSegment, ConnectionTargetValue } from "./types";
+import type {
+  ConnectionPathValue,
+  ConnectionPathSelectorConfig,
+  SchemaValue,
+  PathSegment,
+  ConnectionTargetValue,
+  SegmentType,
+} from "./types";
 import { Icon, elementIcon } from "./icons";
 import { inserted, moved, newItemId, removed, replaced, unusedName } from "./items";
 
@@ -29,25 +36,28 @@ const SEGMENT_ICONS: Record<string, string> = {
  * is a card holding its one input, which can be moved earlier or later or
  * removed, and the (+) on each link inserts a new segment at that point.
  */
-export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, ConnectionPath>): JSX.Element {
+export function ConnectionPathField(
+  props: FieldContext<ConnectionPathSelectorConfig, ConnectionPathValue>
+): JSX.Element {
   const { config, value, hass, label, helper, required, disabled, t, onChange } = props;
   const [adding, setAdding] = useState<number | null>(null);
   const first = (index: number): ConnectionTargetValue => ({
     type: "connection_target",
     value: config.participants[index]?.name ?? "",
   });
-  const path: ConnectionPath = value ?? { endpoints: { source: first(0), target: first(1) }, segments: [] };
+  const path: ConnectionPathValue = value ?? { endpoints: { source: first(0), target: first(1) }, segments: [] };
   const segments = path.segments;
-  const kinds = Object.keys(config.segment_types);
-  const kindName = (kind: string): string => t(`connection_path.options.${kind}`);
+  // The segment types the integration offers, in its order; the keys are its segment types
+  const kinds = Object.keys(config.segment_types) as SegmentType[];
+  const kindName = (kind: SegmentType): string => t(`connection_path.options.${kind}`);
 
   const setSegments = (next: PathSegment[]): void => {
     setAdding(null);
     onChange({ ...path, segments: next });
   };
 
-  const insert = (index: number, kind: string): void => {
-    const field = config.segment_types[kind]?.field ?? "";
+  const insert = (index: number, kind: SegmentType): void => {
+    const field = config.segment_types[kind].field;
     const segment: PathSegment = {
       id: newItemId(),
       name: unusedName(kindName(kind), segments),
@@ -133,9 +143,6 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
         {segments.map((segment, index) => {
           const kind = config.segment_types[segment.segment_type];
           const name = segment.name !== "" ? segment.name : kindName(segment.segment_type);
-          if (kind === undefined) {
-            return null;
-          }
           return (
             <div key={segment.id} class="path-step">
               <div class="path-segment">
@@ -183,7 +190,7 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
                 </div>
                 <InputField
                   config={kind.input}
-                  value={segment[kind.field] as InputValue | undefined}
+                  value={segment[kind.field] as SchemaValue | undefined}
                   hass={hass}
                   label={name}
                   labelHidden={true}

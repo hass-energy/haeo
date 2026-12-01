@@ -137,6 +137,23 @@ An element that applies its own prices, forecasts, limits, or efficiencies on it
 Existing configurations that already connect to a `NEVER` element are reported through the `invalid_connection_endpoints` repair issue.
 `find_invalid_connection_endpoints()` in `validation.py` reads endpoints from the model connections each adapter produces, so it checks every element type the same way.
 
+## HAEO selectors
+
+Fields Home Assistant's own selectors cannot show well are HAEO selectors.
+Home Assistant renders a selector of type `X` as the custom element `ha-selector-X`, and the integration loads HAEO's selector bundle into the frontend beside its cards, so each HAEO selector has two halves:
+
+- **A Python selector** in a `flows/*_selector.py` module: a `Selector` subclass whose type argument is its config `TypedDict`, whose `__call__` validates a submitted value and returns it as HAEO stores it, and whose `translation_strings()` lists its labels with the placeholders it fills in.
+    The flow saves the value it receives, so it converts nothing.
+- **A field component** in [`frontend/haeo-forecast-card/src/selectors/`](https://github.com/hass-energy/haeo/tree/main/frontend/haeo-forecast-card/src/selectors), registered in `selectors-entry.ts` with `defineSelector("haeo_x", Field)`.
+    It gets the config, the value, the field's label and state, a `t` that looks up its labels, and `onChange` to report a new value.
+
+`uv run python -m tools.selector_types` writes `src/selectors/generated.ts` from the Python side: every selector's config and value type, the types they name, a map from each selector type to its config, and every label's key with its placeholders.
+So `defineSelector` only accepts a field for the config its selector type sends, and `t` only accepts a label that exists with the placeholders it takes.
+A test fails while the file is out of date.
+`types.ts` adds only what Python cannot spell, such as a segment's input under the field its type names.
+
+A list of named items, such as policy rules or connection segments, uses the helpers in `items.ts` for the editor and `core/schema/item_id.py` for the flow, described under [Connection path selector](#connection-path-selector).
+
 ## Input selector
 
 Every input field of an element form is an `InputSelector` (selector type `haeo_input`), defined in [`flows/input_selector.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/flows/input_selector.py).
@@ -155,8 +172,9 @@ The element reports each value in the form HAEO stores, so the flow saves what i
 
 The selector config lists the kinds a field accepts, whether its fixed value is a number or on/off, the number's limits and unit (taken from the field's number entity), and the entities it offers.
 A field offers the entities in its domains, or only the compatible ones that `build_inclusion_map()` lists for a field with a unit, a calendar, or a meter.
-The config's `forecasts` maps the offered entities a field feeding a time series reads as forecasts, which are those `carries_forecast()` recognizes, to a preview of each from now; it is empty for a scalar field, which reads every entity's current value.
-`extract_entity_metadata()` builds the previews with `forecast_preview()` from the same extraction that finds each entity's unit, so the sparklines show what the loaders read.
+A field feeding a time series `reads_forecasts`, and shows each entity `carries_forecast()` recognizes by a preview of its values from now; a scalar field reads every entity's current value.
+The previews come once for the hub, from the `haeo/entity_previews` websocket command, which every field on the page shares, rather than in each field's config.
+`extract_entity_metadata()` builds them with `forecast_preview()` from the same extraction that finds each entity's unit, so the sparklines show what the loaders read.
 `InputSelector.__call__` validates a submitted value, rejecting entities the field does not offer, and turns an empty entity list into none.
 Whether a required field has a value is checked by the flow instead, so the error can name its section.
 
@@ -172,7 +190,7 @@ The list offers what can still be added: picking an entity adds it as a chip, an
 An **Add all** row naming the count adds every entity the list shows, and chosen entities keep the order they were added in.
 Words appear only as accessible labels, the **Fixed value** label beside a fixed value's readout, and the On and Off of an on/off field.
 
-A field feeding one time series input carries a `preview` config: the hub's entry ID, the field's output type, and whether its values sit at boundaries.
+A field feeding one time series input carries a `preview` config: the field's output type, whether its values sit at boundaries, and whether it is clamped at zero.
 With those and the chosen entities, the element calls the `haeo/input_preview` websocket command in `websocket.py`, which runs `load_fused_sensors()`, the loader's own step for time series inputs, on the hub's horizon.
 The element draws the result under the chips: the value for now in a readout, then the combined forecast against time, with its range in the accessible label.
 
@@ -199,7 +217,8 @@ The selector validates the endpoints and each segment's value, and the flow save
 
 The segments are a list field: `ListFieldHints` on the schema names `segment_type` as the list's `kind_key`, and `kind_fields` gives each kind's one field, so each segment gets an input entity for its own field only.
 Every item of a stored list, a segment or a policy rule, has a name and a hidden `id` from `core/schema/item_id.py`.
-The editor carries the `id` through edits and moves, the flow gives a new item one when it saves, and the item's input entities are keyed by it and named by the name, so moving, renaming, or removing items around one keeps its entities.
+The editor gives an item its `id` when it is added and keys its card by it, the selector requires it, and the item's input entities are keyed by it and named by the name, so moving, renaming, or removing items around one keeps its entities.
+`item_name_problem()` checks that every item has a name no other item has.
 
 ### Policy rules selector
 

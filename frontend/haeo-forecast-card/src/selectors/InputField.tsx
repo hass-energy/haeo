@@ -8,7 +8,7 @@ import { describeEntity, filterOptions, offeredEntityIds, readNumber } from "./s
 import { Readout, shortNumber } from "./Readout";
 import type { ReadoutContent } from "./Readout";
 import type { EntityOption } from "./search";
-import type { InputSelectorConfig, InputValue, SelectorHass, Translate } from "./types";
+import type { InputSelectorConfig, SchemaValue, SelectorHass, Translate } from "./types";
 import { Icon } from "./icons";
 
 /** The most matches the list renders; a narrower search shows the rest. */
@@ -16,7 +16,7 @@ const MAX_OPTIONS = 100;
 
 export interface InputFieldProps {
   config: InputSelectorConfig;
-  value: InputValue | undefined;
+  value: SchemaValue | undefined;
   hass: SelectorHass | null;
   label: string;
   /** Keep the label for screen readers only, when something around the field shows it. */
@@ -25,7 +25,7 @@ export interface InputFieldProps {
   required: boolean;
   disabled: boolean;
   t: Translate;
-  onChange: (value: InputValue) => void;
+  onChange: (value: SchemaValue) => void;
 }
 
 /** A row of the list: a fixed value, every entity listed, or one entity to add. */
@@ -36,7 +36,7 @@ type Choice =
 
 let idCounter = 0;
 
-function selectedEntities(value: InputValue | undefined): string[] {
+function selectedEntities(value: SchemaValue | undefined): string[] {
   return value?.type === "entity" ? value.value : [];
 }
 
@@ -46,7 +46,7 @@ function selectedEntities(value: InputValue | undefined): string[] {
  * The words that mean on and off belong to the entities they were read from,
  * so they are dropped when the entities change and the flow asks for them again.
  */
-function entityValue(entityIds: string[]): InputValue {
+function entityValue(entityIds: string[]): SchemaValue {
   return { type: "entity", value: entityIds };
 }
 
@@ -73,7 +73,7 @@ export function InputField(props: InputFieldProps): JSX.Element {
 
   const allowsEntity = config.kinds.includes("entity");
   const allowsConstant = config.kinds.includes("constant");
-  const empty: InputValue = config.kinds.includes("none") ? { type: "none" } : entityValue([]);
+  const empty: SchemaValue = config.kinds.includes("none") ? { type: "none" } : entityValue([]);
   const selected = selectedEntities(value);
 
   // Sorting is the slow part, and Home Assistant replaces hass on every state change, so the

@@ -2,8 +2,9 @@ import { render } from "preact";
 import type { JSX } from "preact";
 
 import { watchFrontendVersion } from "../frontend-version";
+import { registerCardElement } from "../register-card-element";
 import { SELECTOR_STYLES } from "./styles";
-import type { SelectorHass, Translate } from "./types";
+import type { SelectorConfigs, SelectorHass, Translate } from "./types";
 
 /** Where the integration's selector strings live in Home Assistant's translations. */
 const TRANSLATION_PREFIX = "component.haeo.selector.";
@@ -19,15 +20,46 @@ export interface FieldContext<Config, Value> {
   disabled: boolean;
   t: Translate;
   onChange: (value: Value) => void;
+  /** The selector element the field renders in, which sits in the form. */
+  host: HTMLElement;
+}
+
+/** A selector's field: what it renders for the properties Home Assistant passes. */
+export type SelectorField<Config, Value> = (context: FieldContext<Config, Value>) => JSX.Element | null;
+
+/**
+ * Return the element Home Assistant renders for a selector of type `selectorType`, showing `Field`.
+ *
+ * The element takes the properties `ha-selector` passes to every selector and
+ * reports a change with a `value-changed` event, as Home Assistant's own
+ * selectors do.
+ */
+export function selectorElement<Config, Value>(
+  selectorType: string,
+  Field: SelectorField<Config, Value>
+): new () => HaeoSelectorElement<Config, Value> {
+  return class extends HaeoSelectorElement<Config, Value> {
+    protected readonly selectorType = selectorType;
+
+    protected renderField(context: FieldContext<Config, Value>): JSX.Element | null {
+      return <Field {...context} />;
+    }
+  };
 }
 
 /**
- * A HAEO selector element, which Home Assistant renders for a selector of its type.
+ * Register the element Home Assistant renders for a selector of type `selectorType`, showing `Field`.
  *
- * It takes the properties `ha-selector` passes to every selector and reports a
- * change with a `value-changed` event, as Home Assistant's own selectors do.
- * Each selector renders its own field from them.
+ * The field takes the config the integration sends a selector of that type.
  */
+export function defineSelector<Type extends keyof SelectorConfigs, Value>(
+  selectorType: Type,
+  Field: SelectorField<SelectorConfigs[Type], Value>
+): void {
+  registerCardElement(`ha-selector-${selectorType}`, selectorElement(selectorType, Field));
+}
+
+/** A HAEO selector element, with the properties `ha-selector` sets on it. */
 export abstract class HaeoSelectorElement<Config, Value> extends HTMLElement {
   protected abstract readonly selectorType: string;
   private _hass: SelectorHass | null = null;
@@ -76,7 +108,7 @@ export abstract class HaeoSelectorElement<Config, Value> extends HTMLElement {
   }
 
   /** Render the field for the selector's config and value. */
-  protected abstract renderField(context: FieldContext<Config, Value>): JSX.Element;
+  protected abstract renderField(context: FieldContext<Config, Value>): JSX.Element | null;
 
   // hass.localize rather than the form's localizeValue, which older frontends call without placeholder values
   private readonly localizeKey: Translate = (key, values) => {
@@ -109,6 +141,7 @@ export abstract class HaeoSelectorElement<Config, Value> extends HTMLElement {
           disabled: this._disabled,
           t: this.localizeKey,
           onChange: this.onChange,
+          host: this,
         })}
       </>,
       root

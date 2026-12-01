@@ -3,7 +3,8 @@ import { act as actAsync } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConnectionField } from "./ConnectionField";
-import { HaeoConnectionSelector } from "./connection-selector";
+import { selectorElement } from "./selector-element";
+import type { HaeoSelectorElement } from "./selector-element";
 import type { FieldContext } from "./selector-element";
 import type { ConnectionSelectorConfig, ConnectionTargetValue } from "./types";
 
@@ -68,6 +69,7 @@ function show(
         disabled={false}
         t={t}
         onChange={onChange}
+        host={container}
         {...overrides}
       />,
       container
@@ -124,10 +126,13 @@ describe("ConnectionField", () => {
   });
 });
 
-describe("HaeoConnectionSelector", () => {
+describe("the connection selector element", () => {
   it("reports the chosen bus as a composed value-changed event", () => {
-    customElements.define("test-haeo-connection", class extends HaeoConnectionSelector {});
-    const element = document.createElement("test-haeo-connection") as HaeoConnectionSelector;
+    customElements.define("test-haeo-connection", selectorElement("haeo_connection", ConnectionField));
+    const element = document.createElement("test-haeo-connection") as HaeoSelectorElement<
+      ConnectionSelectorConfig,
+      ConnectionTargetValue
+    >;
     element.hass = { states: {}, localize: () => "" };
     element.selector = { haeo_connection: config };
     element.value = target("Inverter");

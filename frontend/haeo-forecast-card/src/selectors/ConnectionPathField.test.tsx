@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConnectionPathField } from "./ConnectionPathField";
 import type { FieldContext } from "./selector-element";
-import type { ConnectionPath, ConnectionPathConfig, InputSelectorConfig } from "./types";
+import type { ConnectionPathValue, ConnectionPathSelectorConfig, InputSelectorConfig, PathSegment } from "./types";
 
 function act(callback: () => void): void {
   void actAsync(callback);
@@ -38,7 +38,7 @@ const input = (unit: string): InputSelectorConfig => ({
   unit,
 });
 
-const config: ConnectionPathConfig = {
+const config: ConnectionPathSelectorConfig = {
   participants: [
     { name: "Inverter", element_type: "inverter" },
     { name: "Switchboard", element_type: "junction" },
@@ -50,14 +50,19 @@ const config: ConnectionPathConfig = {
   },
 };
 
-const LIMIT = { id: "fuse", name: "Fuse", segment_type: "power_limit", max_power: { type: "constant", value: 10 } };
-const LOSS = {
+const LIMIT: PathSegment = {
+  id: "fuse",
+  name: "Fuse",
+  segment_type: "power_limit",
+  max_power: { type: "constant", value: 10 },
+};
+const LOSS: PathSegment = {
   id: "losses",
   name: "Transformer",
   segment_type: "efficiency",
   efficiency: { type: "constant", value: 95 },
 };
-const PATH: ConnectionPath = {
+const PATH: ConnectionPathValue = {
   endpoints: {
     source: { type: "connection_target", value: "Inverter" },
     target: { type: "connection_target", value: "Switchboard" },
@@ -77,9 +82,9 @@ afterEach(() => {
   container.remove();
 });
 
-function show(value: ConnectionPath = PATH): ReturnType<typeof vi.fn> {
+function show(value: ConnectionPathValue = PATH): ReturnType<typeof vi.fn> {
   const onChange = vi.fn();
-  const context: FieldContext<ConnectionPathConfig, ConnectionPath> = {
+  const context: FieldContext<ConnectionPathSelectorConfig, ConnectionPathValue> = {
     config,
     value,
     hass: null,
@@ -89,6 +94,7 @@ function show(value: ConnectionPath = PATH): ReturnType<typeof vi.fn> {
     disabled: false,
     t,
     onChange,
+    host: container,
   };
   act(() => {
     render(<ConnectionPathField {...context} />, container);
@@ -120,7 +126,7 @@ describe("ConnectionPathField", () => {
     const onChange = show(priced);
     act(() => button("Add a segment here", 1).click());
     act(() => button("Price").click());
-    const changed = onChange.mock.lastCall?.[0] as ConnectionPath;
+    const changed = onChange.mock.lastCall?.[0] as ConnectionPathValue;
     const added = changed.segments[1];
     expect(added?.id).toMatch(/^[0-9a-f]{8}$/);
     expect(changed).toEqual({
@@ -193,6 +199,7 @@ describe("ConnectionPathField", () => {
           required={true}
           disabled={false}
           t={t}
+          host={container}
           onChange={setPath}
         />
       );

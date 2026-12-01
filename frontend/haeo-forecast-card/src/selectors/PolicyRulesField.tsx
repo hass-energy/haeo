@@ -3,7 +3,7 @@ import type { JSX } from "preact";
 
 import { InputField } from "./InputField";
 import type { FieldContext } from "./selector-element";
-import type { ConnectedElement, PolicyRule, PolicyRulesConfig, SurfacedRule } from "./types";
+import type { ConnectedElement, PolicyRule, PolicyRulesSelectorConfig, SurfacedRule } from "./types";
 import { Icon, elementIcon } from "./icons";
 import { newItemId, removed, replaced } from "./items";
 
@@ -20,7 +20,7 @@ function surfacedOwner(rule: PolicyRule, surfaced: SurfacedRule[]): SurfacedRule
 
 /** Whether a rule is on, from the constant it stores or a bare bool it was saved with before. */
 function isOn(rule: PolicyRule): boolean {
-  return typeof rule.enabled === "boolean" ? rule.enabled : rule.enabled.value;
+  return typeof rule.enabled === "boolean" ? rule.enabled : rule.enabled.value === true;
 }
 
 /** Return a rule's end as stored: left out when it names no elements, which means any element. */
@@ -52,7 +52,7 @@ interface EndProps {
   names: string[];
   options: ConnectedElement[];
   disabled: boolean;
-  t: FieldContext<PolicyRulesConfig, PolicyRule[]>["t"];
+  t: FieldContext<PolicyRulesSelectorConfig, PolicyRule[]>["t"];
   onChange: (names: string[]) => void;
 }
 
@@ -111,7 +111,7 @@ function RuleEnd({ label, names, options, disabled, t, onChange }: EndProps): JS
  * comes from and goes to (any element when an end names none), and its price.
  * A rule an element's own price field stands for is marked with that element.
  */
-export function PolicyRulesField(props: FieldContext<PolicyRulesConfig, PolicyRule[]>): JSX.Element {
+export function PolicyRulesField(props: FieldContext<PolicyRulesSelectorConfig, PolicyRule[]>): JSX.Element {
   const { config, value, hass, label, helper, required, disabled, t, onChange } = props;
   const rules = value ?? [];
 
