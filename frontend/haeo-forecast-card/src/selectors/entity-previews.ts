@@ -38,8 +38,8 @@ export function forgetEntityPreviews(): void {
 /**
  * Return the previews of the hub's entities that carry a forecast.
  *
- * The integration sends them once for the hub rather than in every field's
- * config, so a form with many fields carries each preview once.
+ * Every field of the page shares one answer for the hub, so a form with many
+ * fields carries each preview once.
  */
 export function useEntityPreviews(hass: SelectorHass | null, entryId: string, wanted: boolean): EntityPreviews {
   const [previews, setPreviews] = useState<EntityPreviews>(NONE);

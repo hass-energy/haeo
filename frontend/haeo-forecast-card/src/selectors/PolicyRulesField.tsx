@@ -140,7 +140,7 @@ export function PolicyRulesField(props: FieldContext<PolicyRulesSelectorConfig, 
               <input
                 type="text"
                 class="rule-name"
-                aria-label={t("policy_rules.options.rule_name")}
+                aria-label={t("policy_rules.options.rule_name", { rule: rule.name })}
                 disabled={disabled}
                 value={rule.name}
                 onInput={(event) => update({ ...rule, name: event.currentTarget.value })}

@@ -15,7 +15,7 @@ from homeassistant.helpers.selector import Selector
 import voluptuous as vol
 
 from custom_components.haeo.core.adapters import BusKind
-from custom_components.haeo.core.schema import ConnectionTargetValue, is_connection_target
+from custom_components.haeo.core.schema import ConnectionTargetValue, as_connection_target, is_connection_target
 
 CONNECTION_SELECTOR_TYPE = "haeo_connection"
 
@@ -82,8 +82,7 @@ class ConnectionSelector(Selector[ConnectionSelectorConfig]):
         if not is_connection_target(data):
             msg = "Expected a connection target"
             raise vol.Invalid(msg)
-        vol.In([target["name"] for target in self.config["targets"]])(data["value"])
-        return data
+        return as_connection_target(vol.In([target["name"] for target in self.config["targets"]])(data["value"]))
 
     @staticmethod
     def translation_strings() -> Iterator[tuple[tuple[str, ...], tuple[str, ...]]]:

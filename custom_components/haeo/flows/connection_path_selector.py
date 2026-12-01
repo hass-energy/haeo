@@ -14,7 +14,7 @@ from homeassistant.helpers.selector import Selector
 import voluptuous as vol
 
 from custom_components.haeo.core.const import CONF_NAME
-from custom_components.haeo.core.schema import ConnectionTargetValue, is_connection_target
+from custom_components.haeo.core.schema import ConnectionTargetValue, as_connection_target, is_connection_target
 from custom_components.haeo.core.schema.elements.connection import (
     CONF_SEGMENT_TYPE,
     CONF_SEGMENTS,
@@ -108,8 +108,9 @@ class ConnectionPathSelector(Selector[ConnectionPathSelectorConfig]):
         if not is_connection_target(value):
             msg = "Expected a connection target"
             raise vol.Invalid(msg)
-        vol.In([participant["name"] for participant in self.config["participants"]])(value["value"])
-        return value
+        return as_connection_target(
+            vol.In([element["name"] for element in self.config["participants"]])(value["value"])
+        )
 
     def _segment(self, segment: object) -> dict[str, object]:
         """Validate one segment's identifier, name, type, and input."""

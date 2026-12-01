@@ -24,7 +24,7 @@ export interface ConnectionPath {
 /** What the path element offers: the elements to connect, and the kinds of segment. */
 export interface ConnectionPathSelectorConfig {
   participants: ConnectedElement[];
-  segment_types: Record<SegmentType, SegmentTypeConfig>;
+  segment_types: Partial<Record<SegmentType, SegmentTypeConfig>>;
 }
 
 /** What the connection element offers, for an element of `element_type`. */
@@ -180,6 +180,6 @@ export interface SelectorStrings {
   "policy_rules.options.from": never;
   "policy_rules.options.price": "rule";
   "policy_rules.options.remove_rule": "rule";
-  "policy_rules.options.rule_name": never;
+  "policy_rules.options.rule_name": "rule";
   "policy_rules.options.to": never;
 }

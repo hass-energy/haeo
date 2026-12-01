@@ -57,8 +57,7 @@ def ws_entity_previews(hass: HomeAssistant, connection: ActiveConnection, msg: d
     """Send a preview of every entity carrying a forecast, as the hub's input fields show it.
 
     Each preview holds its forecast's values from now, and is empty when there
-    is none to show. The input fields of a form share one answer, so a form
-    sends each preview once rather than once for every field.
+    is none to show. Every input field of a page shares the one answer.
     """
     entry: HaeoConfigEntry | None = hass.config_entries.async_get_entry(msg["entry_id"])
     if entry is None or entry.domain != DOMAIN:

@@ -57,7 +57,7 @@ export function ConnectionPathField(
   };
 
   const insert = (index: number, kind: SegmentType): void => {
-    const field = config.segment_types[kind].field;
+    const field = config.segment_types[kind]?.field ?? "";
     const segment: PathSegment = {
       id: newItemId(),
       name: unusedName(kindName(kind), segments),
@@ -143,6 +143,10 @@ export function ConnectionPathField(
         {segments.map((segment, index) => {
           const kind = config.segment_types[segment.segment_type];
           const name = segment.name !== "" ? segment.name : kindName(segment.segment_type);
+          // A stored segment of a type the integration no longer offers is left out
+          if (kind === undefined) {
+            return null;
+          }
           return (
             <div key={segment.id} class="path-step">
               <div class="path-segment">
@@ -151,7 +155,7 @@ export function ConnectionPathField(
                   <input
                     type="text"
                     class="path-segment-name"
-                    aria-label={t("connection_path.options.segment_name", { segment: kindName(segment.segment_type) })}
+                    aria-label={t("connection_path.options.segment_name", { segment: name })}
                     disabled={disabled}
                     value={segment.name}
                     onInput={(event) =>

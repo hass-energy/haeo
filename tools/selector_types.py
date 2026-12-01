@@ -100,7 +100,9 @@ class TypeScriptWriter:
             item = self.type(args[0])
             return f"({item})[]" if " | " in item else f"{item}[]"
         if origin in (dict, Mapping):
-            return f"Record<{self.type(args[0])}, {self.type(args[1])}>"
+            # A dict keyed by a union of literals need not hold every key
+            record = f"Record<{self.type(args[0])}, {self.type(args[1])}>"
+            return record if args[0] is str else f"Partial<{record}>"
         msg = f"No TypeScript for {python!r}"
         raise TypeError(msg)
 

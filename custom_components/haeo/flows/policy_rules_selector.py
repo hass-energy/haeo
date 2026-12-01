@@ -40,7 +40,7 @@ POLICY_RULES_STRINGS: dict[str, tuple[str, ...]] = {
     "from": (),
     "price": ("rule",),
     "remove_rule": ("rule",),
-    "rule_name": (),
+    "rule_name": ("rule",),
     "to": (),
 }
 

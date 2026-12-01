@@ -20,7 +20,7 @@ const STRINGS: Record<string, string> = {
   "policy_rules.options.to": "To",
   "policy_rules.options.price": "{rule} price",
   "policy_rules.options.remove_rule": "Remove {rule}",
-  "policy_rules.options.rule_name": "Rule name",
+  "policy_rules.options.rule_name": "{rule} name",
 };
 
 const t = (key: string, values: Record<string, string> = {}): string =>
@@ -159,9 +159,9 @@ describe("PolicyRulesField", () => {
 
   it("renames a rule, which keeps its identifier", () => {
     const onChange = show();
-    const name = container.querySelectorAll<HTMLInputElement>("input[aria-label='Rule name']")[0];
+    const name = container.querySelector<HTMLInputElement>("input[aria-label='Battery wear name']");
     act(() => {
-      if (name !== undefined) {
+      if (name !== null) {
         name.value = "Wear";
         name.dispatchEvent(new Event("input", { bubbles: true }));
       }
@@ -171,15 +171,15 @@ describe("PolicyRulesField", () => {
 
   it("keeps a rule's name box while its name is typed", () => {
     const onChange = show();
-    const before = container.querySelectorAll<HTMLInputElement>("input[aria-label='Rule name']")[0];
+    const before = container.querySelector<HTMLInputElement>(".rule-name");
     act(() => {
-      if (before !== undefined) {
+      if (before !== null) {
         before.value = "Wea";
         before.dispatchEvent(new Event("input", { bubbles: true }));
       }
     });
     const rules = onChange.mock.calls[0]?.[0] as PolicyRule[];
     show(rules);
-    expect(container.querySelectorAll<HTMLInputElement>("input[aria-label='Rule name']")[0]).toBe(before);
+    expect(container.querySelector<HTMLInputElement>(".rule-name")).toBe(before);
   });
 });

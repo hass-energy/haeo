@@ -804,7 +804,8 @@ class HAPage:
         ctx = ScreenshotContext.current()
         with ctx.scope(f"rule_{name}") if ctx else nullcontext():
             self._scroll_into_view(card)
-            textbox = card.get_by_role("textbox", name=labels["rule_name"])
+            # The name box is labelled by the rule's own name, which the new rule has yet to be given
+            textbox = card.get_by_role("textbox", name=labels["rule_name"].replace("{rule}", "").strip())
             if ctx:
                 self._capture_with_indicator("name", textbox)
             textbox.fill(name)

@@ -869,7 +869,7 @@
         "from": "From",
         "price": "{rule} price",
         "remove_rule": "Remove {rule}",
-        "rule_name": "Rule name",
+        "rule_name": "{rule} name",
         "to": "To"
       }
     }
