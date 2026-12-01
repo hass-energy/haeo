@@ -129,12 +129,12 @@ export function BufferPreviewField({ hass, entryId, replaces, readForm, t }: Buf
           <line key={day} class="plot-day" x1={x(day)} x2={x(day)} y1={0} y2={HEIGHT} />
         ))}
         <polygon class="buffer-zone" points={zone} />
-        <polyline class="buffer-line" points={bufferLine} />
-        {result.plan !== null && <polyline class="buffer-plan" points={linePoints(result.times, result.plan, x, y)} />}
-        {/* Drawn over the plan with the buffer, so where the buffer changes nothing it shows inside it */}
+        {/* A wide band under the plan with the buffer, which runs through it wherever the buffer changes nothing */}
         {result.current !== null && (
           <polyline class="buffer-now" points={linePoints(result.times, result.current, x, y)} />
         )}
+        <polyline class="buffer-line" points={bufferLine} />
+        {result.plan !== null && <polyline class="buffer-plan" points={linePoints(result.times, result.plan, x, y)} />}
       </svg>
       <div class="buffer-legend" aria-hidden="true">
         <span>
