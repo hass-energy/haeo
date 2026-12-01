@@ -43,6 +43,29 @@ export const SELECTOR_STYLES = `
   vector-effect: non-scaling-stroke;
 }
 .sparkline-area { fill: color-mix(in srgb, var(--primary-color) 18%, transparent); stroke: none; }
+.windows {
+  position: relative; height: 26px; border-radius: 6px;
+  background: color-mix(in srgb, var(--primary-text-color) 4%, transparent);
+}
+.window-day { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--divider-color); }
+.window {
+  position: absolute; top: 0; bottom: 0; min-width: 4px; box-sizing: border-box; overflow: hidden; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--primary-color) 22%, transparent);
+}
+/* A window open now keeps only what is left of it, so it is kept wide enough to read */
+.window.open { min-width: 44px; }
+.window.problem {
+  border: 1px dashed var(--warning-color, #ff9800);
+  background: color-mix(in srgb, var(--warning-color, #ff9800) 18%, transparent);
+}
+.window-done {
+  position: absolute; top: 0; bottom: 0; left: 0; background: color-mix(in srgb, var(--primary-color) 45%, transparent);
+}
+.window-value {
+  position: relative; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 0.75rem; font-weight: 500; font-variant-numeric: tabular-nums;
+}
 
 .tokens {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px; box-sizing: border-box; min-height: 48px;

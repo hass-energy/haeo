@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import subprocess
 
 from homeassistant.util.json import JsonValueType
@@ -13,9 +14,10 @@ from custom_components.haeo.core.schema.elements import ElementType
 from tools.ux_bench.matching import mismatches
 from tools.ux_bench.run import RunResult, _add_driver_summary, rescore, run_one, summarize, transcript_markdown
 from tools.ux_bench.scoring import Subentries, Subentry, evaluate
-from tools.ux_bench.tasks import TASKS_DIR, Task, hub_config, load_tasks, world_states
+from tools.ux_bench.tasks import TASKS_DIR, Task, hub_config, load_task, load_tasks, world_states
 
 ALL_TASKS = load_tasks()
+ENTITY_ID = re.compile(r"[a-z_]+\.[a-z0-9_]+")
 
 
 @pytest.mark.parametrize(
@@ -87,9 +89,24 @@ def test_world_has_every_entity_the_task_expects(task: Task) -> None:
             return set().union(*(expected_entities(item) for item in value.values()))
         if isinstance(value, list):
             return set().union(*(expected_entities(item) for item in value))
-        return {value} if isinstance(value, str) and value.startswith("sensor.") else set()
+        return {value} if isinstance(value, str) and ENTITY_ID.fullmatch(value) else set()
 
     assert expected_entities(task["expect"]["data"]) <= entity_ids
+
+
+def test_world_states_take_a_tasks_state_over_the_scenarios() -> None:
+    """A task's state for an entity the scenario has replaces the scenario's, and its other states are added."""
+    task = load_task("add_load_constant")
+    scenario = world_states(task)
+    replaced: dict[str, JsonValueType] = {**scenario[0], "state": "replaced"}
+    added: dict[str, JsonValueType] = {"entity_id": "sensor.added", "state": "1", "attributes": {}}
+    task["states"] = [replaced, added]
+
+    states = world_states(task)
+
+    assert len(states) == len(scenario) + 1
+    assert states[0] == replaced
+    assert states[-1] == added
 
 
 @pytest.mark.parametrize(

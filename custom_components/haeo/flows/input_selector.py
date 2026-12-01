@@ -36,11 +36,17 @@ INPUT_STRINGS: dict[str, tuple[str, ...]] = {
     "fixed": (),
     "fixed_value": ("value",),
     "forecast": (),
+    "no_windows": ("hours",),
     "off": (),
     "on": (),
     "preview": ("hours", "max", "min", "now"),
     "remove": ("name",),
     "search": ("label",),
+    "window": ("end", "start", "value"),
+    "window_done": ("done", "end", "start", "value"),
+    "window_no_value": ("end", "start", "summary"),
+    "window_unreadable": ("end", "start", "text"),
+    "windows": ("hours",),
 }
 
 type InputKind = Literal["entity", "constant", "none"]
@@ -54,6 +60,18 @@ class InputPreviewConfig(TypedDict):
     non_negative: bool
 
 
+class WindowPreviewConfig(TypedDict):
+    """How a calendar field previews its windows: the ``haeo/window_preview`` command's arguments.
+
+    Values are in ``unit``. ``meter_field`` is the field in the same section
+    whose meters count what the open window has had so far, if any.
+    """
+
+    output_type: str
+    unit: str
+    meter_field: str | None
+
+
 class InputSelectorConfig(TypedDict):
     """What the input element offers.
 
@@ -63,7 +81,8 @@ class InputSelectorConfig(TypedDict):
     its values from now, which the element fetches once for the hub
     ``entry_id`` with ``haeo/entity_previews``; it reads the rest, and a field
     that does not read forecasts reads every entity, as their current value.
-    ``preview`` is set for a field feeding a time series input.
+    ``preview`` is set for a field feeding a time series input, and
+    ``windows`` for a field feeding calendar inputs.
     """
 
     entry_id: str
@@ -73,6 +92,7 @@ class InputSelectorConfig(TypedDict):
     reads_forecasts: bool
     entities: NotRequired[list[str]]
     preview: NotRequired[InputPreviewConfig]
+    windows: NotRequired[WindowPreviewConfig]
     min: NotRequired[float]
     max: NotRequired[float]
     step: NotRequired[float]
@@ -96,6 +116,11 @@ class InputSelector(Selector[InputSelectorConfig]):
                 vol.Required("output_type"): str,
                 vol.Required("boundaries"): bool,
                 vol.Required("non_negative"): bool,
+            },
+            vol.Optional("windows"): {
+                vol.Required("output_type"): str,
+                vol.Required("unit"): str,
+                vol.Required("meter_field"): vol.Any(None, str),
             },
             vol.Optional("min"): vol.Coerce(float),
             vol.Optional("max"): vol.Coerce(float),
@@ -168,4 +193,5 @@ __all__ = [
     "InputPreviewConfig",
     "InputSelector",
     "InputSelectorConfig",
+    "WindowPreviewConfig",
 ]

@@ -12,6 +12,7 @@ from custom_components.haeo.core.data.loader.calendar import (
     CalendarEventDict,
     EventValueText,
     capture_calendar_events,
+    event_previews,
     event_value_text,
     event_windows,
     find_quantities,
@@ -211,6 +212,29 @@ def test_event_windows_sorted_by_start() -> None:
     windows = event_windows([_event(14, 16), _event(9, 10)], OutputType.POWER)
 
     assert [w.start for w in windows] == [_dt(9), _dt(14)]
+
+
+# --- event_previews ---
+
+
+def test_event_previews_read_each_event_overlapping_the_span() -> None:
+    """Events overlapping the span come sorted by start, with their value and the text it was looked for in."""
+    events = [
+        _event(14, 16, location="2 kW or 3 kW"),
+        _event(9, 11, location="3000 W"),
+        _event(12, 13),
+        _event(6, 8, location="1 kW"),
+        _event(11, 10, location="1 kW"),
+        _event(16, 17, location="1 kW"),
+    ]
+
+    previews = event_previews(events, OutputType.POWER, _dt(10).timestamp(), _dt(16).timestamp())
+
+    assert [(p["start"], p["value"], p["text"]) for p in previews] == [
+        (_dt(9).timestamp(), 3.0, "3000 W"),
+        (_dt(12).timestamp(), None, None),
+        (_dt(14).timestamp(), None, "2 kW or 3 kW"),
+    ]
 
 
 # --- load_calendar_events ---

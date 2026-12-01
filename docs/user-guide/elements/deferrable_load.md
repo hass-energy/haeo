@@ -59,6 +59,9 @@ An event without a number is still a window, but needs no energy.
 An event whose numbers HAEO cannot use, such as one without a unit, a negative energy, or two energies in one field, is ignored and listed in a repair issue so you can fix the event.
 Power can only flow to the load while a window is open.
 
+Once a calendar is chosen, the form shows its windows over the planning horizon, each with the energy read from it, and marks the events without an energy HAEO can use.
+With an energy meter chosen too, the window open now fills with the energy the load has already used.
+
 Events may overlap.
 Each event's energy must arrive between its own start and end: energy delivered before an event starts never counts toward it, and an event is due by its own end even when another event keeps running.
 An event that sits entirely inside a longer one is the exception: it is still due its energy by its end, but that energy may arrive before it starts.

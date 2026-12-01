@@ -10,6 +10,7 @@ import type { ReadoutContent } from "./Readout";
 import type { EntityOption } from "./search";
 import type { InputSelectorConfig, SchemaValue, SelectorHass, Translate } from "./types";
 import { Icon } from "./icons";
+import { WindowPreview, meterEntities } from "./WindowPreview";
 
 /** The most matches the list renders; a narrower search shows the rest. */
 const MAX_OPTIONS = 100;
@@ -26,6 +27,8 @@ export interface InputFieldProps {
   disabled: boolean;
   t: Translate;
   onChange: (value: SchemaValue) => void;
+  /** The selector element the field renders in, which sits in the form, when it is a form's own field. */
+  host?: HTMLElement;
 }
 
 /** A row of the list: a fixed value, every entity listed, or one entity to add. */
@@ -386,6 +389,17 @@ export function InputField(props: InputFieldProps): JSX.Element {
           preview={config.preview}
           entityIds={selected}
           unit={config.unit ?? ""}
+          t={t}
+        />
+      )}
+
+      {config.windows !== undefined && selected.length > 0 && !open && (
+        <WindowPreview
+          hass={hass}
+          entryId={config.entry_id}
+          config={config.windows}
+          entityIds={selected}
+          readMeters={() => meterEntities(props.host, config.windows?.meter_field ?? null)}
           t={t}
         />
       )}

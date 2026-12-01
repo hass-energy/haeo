@@ -83,6 +83,9 @@ An event whose text contains no distance, such as `School pickup`, still marks t
     It is read from the first of the location, summary, or description fields holding any number, which must hold exactly one number in a length unit, such as `50 km` or `30 mi`.
     An event whose numbers HAEO cannot use, such as one without a unit or two distances in one field, is ignored and listed in a repair issue so you can fix the event.
 
+Once a calendar is chosen, the form shows its trips over the planning horizon, each with the distance read from it, and marks the events without a distance HAEO can use.
+With an odometer chosen too, the trip under way fills with the distance already driven.
+
 The trip calendar creates four input entities showing what HAEO reads from it: **Away** (whether each period is inside a trip), **Trip start** (where each trip of overlapping events begins), **Trip distance opening** (the distance of the events starting at each time), and **Trip distance due** (the distance of the events ending at each time).
 
 ### Plugged in

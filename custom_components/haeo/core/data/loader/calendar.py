@@ -209,6 +209,39 @@ def rejected_events(
     ]
 
 
+class EventPreview(TypedDict):
+    """An event on the horizon with the value an input reads from it, as a calendar field previews it."""
+
+    start: float
+    end: float
+    summary: str | None
+    value: float | None
+    """The event's value in the input's unit, or None when it holds none the input can use."""
+    text: str | None
+    """The text the value was looked for in, or None when no field of the event holds a number."""
+
+
+def event_previews(
+    events: Sequence[CalendarEventData], output_type: OutputType, start: float, end: float
+) -> list[EventPreview]:
+    """Return the events overlapping a span of POSIX times, sorted by start, with the value an input reads from each."""
+    previews: list[EventPreview] = []
+    for event in sorted(events, key=lambda event: event.start):
+        if event.end <= event.start or event.end.timestamp() <= start or event.start.timestamp() >= end:
+            continue
+        value_text = event_value_text(event, output_type)
+        previews.append(
+            EventPreview(
+                start=event.start.timestamp(),
+                end=event.end.timestamp(),
+                summary=event.summary,
+                value=None if value_text is None else value_text.value,
+                text=None if value_text is None else value_text.text,
+            )
+        )
+    return previews
+
+
 def _normalize_datetime(dt: datetime, time_zone: tzinfo) -> datetime:
     """Attach time_zone to naive datetimes; preserve aware datetimes."""
     if dt.tzinfo is None:

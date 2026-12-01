@@ -14,7 +14,7 @@ import voluptuous as vol
 
 from custom_components.haeo.const import DOMAIN
 from custom_components.haeo.core.data.loader.extractors import EntityMetadata
-from custom_components.haeo.core.data.util.field_units import NON_NEGATIVE_OUTPUT_TYPES
+from custom_components.haeo.core.data.util.field_units import NON_NEGATIVE_OUTPUT_TYPES, field_unit_label
 from custom_components.haeo.core.model.const import ON_OFF_OUTPUT_TYPES
 from custom_components.haeo.core.schema import (
     VALUE_TYPE_CONSTANT,
@@ -135,13 +135,16 @@ def build_input_selector(
     kinds: Collection[InputKind],
     entities: Sequence[str] | None,
     context: SelectorContext,
+    meter_field: str | None = None,
 ) -> InputSelector:
     """Build the input selector for a field.
 
     The field offers the entities in its domains, narrowed to ``entities`` when
     given. A field reading forecasts shows each forecast entity's preview, which
     the element fetches once for the hub, and a field feeding one input says how
-    to preview what its entities combine to on the hub's horizon. A number
+    to preview what its entities combine to on the hub's horizon. A field
+    feeding calendar inputs previews its calendars' windows, with what the
+    meters of ``meter_field`` counted toward the open one. A number
     field's constant takes the limits, step and unit of the field's number
     entity, so the form and the entity accept the same values.
     """
@@ -159,6 +162,12 @@ def build_input_selector(
             "output_type": field_info.output_type.value,
             "boundaries": field_info.boundaries,
             "non_negative": _non_negative(field_info),
+        }
+    if reads_calendar(field_info):
+        config["windows"] = {
+            "output_type": field_info.output_type.value,
+            "unit": field_unit_label(field_info.output_type) or "",
+            "meter_field": meter_field,
         }
     if is_number_field_info(field_info):
         description = field_info.entity_description
@@ -187,6 +196,8 @@ def build_input_field_entries(
 ) -> dict[str, tuple[vol.Marker, InputSelector]]:
     """Build the schema entry of each input field."""
     entries: dict[str, tuple[vol.Marker, InputSelector]] = {}
+    # The meter field reading each calendar field's windows
+    meters = {info.meter.since: info.field_name for info in input_fields.values() if info.meter is not None}
     for field_info in input_fields.values():
         schema_info = field_schema.get(field_info.field_name)
         if schema_info is None:
@@ -200,6 +211,7 @@ def build_input_field_entries(
                 kinds=input_kinds(schema_info, field_info),
                 entities=inclusion_map.get(field_info.field_name),
                 context=context,
+                meter_field=meters.get(field_info.field_name),
             ),
         )
     return entries
