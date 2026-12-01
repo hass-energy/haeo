@@ -1,5 +1,6 @@
 """Connection element adapter for model layer integration."""
 
+from collections import Counter
 from collections.abc import Mapping
 from typing import Final, Literal
 
@@ -44,6 +45,17 @@ def _segment_spec(segment: SegmentData) -> SegmentSpec:
             return {"segment_type": "efficiency", "efficiency": segment.get("efficiency")}
 
 
+def _segment_names(segments: list[SegmentData]) -> list[str]:
+    """Name each segment by its type, numbering a type from its second segment on."""
+    seen: Counter[str] = Counter()
+    names: list[str] = []
+    for segment in segments:
+        seen[segment["segment_type"]] += 1
+        count = seen[segment["segment_type"]]
+        names.append(segment["segment_type"] if count == 1 else f"{segment['segment_type']}_{count}")
+    return names
+
+
 class ConnectionAdapter:
     """Adapter for Connection elements."""
 
@@ -67,10 +79,9 @@ class ConnectionAdapter:
                 "target": extract_connection_target(config[SECTION_ENDPOINTS]["target"]),
                 # Power passes through the segments in the order they are listed. The
                 # connection power sensor measures the power entering its last limit.
-                "segments": {
-                    f"{index}_{segment['segment_type']}": _segment_spec(segment)
-                    for index, segment in enumerate(config[CONF_SEGMENTS])
-                },
+                "segments": dict(
+                    zip(_segment_names(config[CONF_SEGMENTS]), map(_segment_spec, config[CONF_SEGMENTS]), strict=True)
+                ),
             },
         ]
 

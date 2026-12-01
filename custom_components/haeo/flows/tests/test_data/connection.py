@@ -14,8 +14,13 @@ from custom_components.haeo.core.schema.elements.connection import (
 from custom_components.haeo.flows.elements.connection import CONF_PATH
 
 LIMIT_THEN_LOSSES = [
-    {CONF_SEGMENT_TYPE: "power_limit", CONF_MAX_POWER: as_constant_value(10.0)},
-    {CONF_SEGMENT_TYPE: "efficiency", CONF_EFFICIENCY: as_constant_value(95.0)},
+    {"id": "limit", CONF_NAME: "Fuse", CONF_SEGMENT_TYPE: "power_limit", CONF_MAX_POWER: as_constant_value(10.0)},
+    {
+        "id": "losses",
+        CONF_NAME: "Transformer",
+        CONF_SEGMENT_TYPE: "efficiency",
+        CONF_EFFICIENCY: as_constant_value(95.0),
+    },
 ]
 
 # Each config is what the connection's subentry stores, and each user input what its form submits for it

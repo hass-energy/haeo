@@ -5,7 +5,7 @@ from typing import ClassVar, Final
 
 import voluptuous as vol
 
-from custom_components.haeo.core.const import CONF_ELEMENT_TYPE
+from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_NAME
 from custom_components.haeo.core.schema import normalize_connection_target
 from custom_components.haeo.core.schema.elements.connection import (
     CONF_SEGMENT_TYPE,
@@ -16,6 +16,7 @@ from custom_components.haeo.core.schema.elements.connection import (
     SECTION_ENDPOINTS,
     SEGMENT_FIELDS,
 )
+from custom_components.haeo.core.schema.item_id import with_item_ids
 from custom_components.haeo.elements import get_list_input_fields
 from custom_components.haeo.flows.connected_flow import connection_target_name
 from custom_components.haeo.flows.connection_path_selector import ConnectionPathSelector, SegmentTypeConfig
@@ -119,7 +120,7 @@ class ConnectionSubentryFlowHandler(SectionedElementSubentryFlow):
         return {CONF_PATH: {CONF_SOURCE: source, CONF_TARGET: target, CONF_SEGMENTS: segments}}
 
     def _validate_fields(self, user_input: Mapping[str, object], errors: dict[str, str]) -> None:
-        """Reject a non-endpoint, a connection from an element to itself, and a segment left without a value."""
+        """Reject a non-endpoint, a connection to itself, and a segment without a value or a name of its own."""
         path = as_mapping(user_input.get(CONF_PATH))
         source = connection_target_name(path.get(CONF_SOURCE))
         target = connection_target_name(path.get(CONF_TARGET))
@@ -128,6 +129,11 @@ class ConnectionSubentryFlowHandler(SectionedElementSubentryFlow):
         if source and target and source == target:
             errors[CONF_PATH] = "cannot_connect_to_self"
         segments = path.get(CONF_SEGMENTS)
+        names = [as_mapping(segment).get(CONF_NAME) for segment in segments] if isinstance(segments, list) else []
+        if not all(names):
+            errors[CONF_PATH] = "segment_name_required"
+        elif len(set(names)) != len(names):
+            errors[CONF_PATH] = "segment_name_exists"
         for segment in segments if isinstance(segments, list) else []:
             segment_map = as_mapping(segment)
             segment_type = segment_map.get(CONF_SEGMENT_TYPE)
@@ -147,5 +153,5 @@ class ConnectionSubentryFlowHandler(SectionedElementSubentryFlow):
                 CONF_SOURCE: normalize_connection_target(path.get(CONF_SOURCE)),
                 CONF_TARGET: normalize_connection_target(path.get(CONF_TARGET)),
             },
-            CONF_SEGMENTS: list(segments) if isinstance(segments, list) else [],
+            CONF_SEGMENTS: with_item_ids(segments) if isinstance(segments, list) else [],
         }

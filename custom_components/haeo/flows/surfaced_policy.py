@@ -23,6 +23,7 @@ from custom_components.haeo.core.schema.elements.element_type import ElementType
 from custom_components.haeo.core.schema.elements.policy import CONF_ENABLED, CONF_PRICE, CONF_RULES, PolicyRuleConfig
 from custom_components.haeo.core.schema.entity_value import EntityValue, is_entity_value
 from custom_components.haeo.core.schema.field_hints import SurfacedPriceHint
+from custom_components.haeo.core.schema.item_id import new_item_id
 from custom_components.haeo.core.schema.none_value import NoneValue, as_none_value
 from custom_components.haeo.core.schema.surfaced_policy import find_surfaced_rule, resolve_surfaced_endpoints
 from custom_components.haeo.core.units import currency_symbol
@@ -92,6 +93,7 @@ def save_surfaced_rule(
         return
 
     rule: PolicyRuleConfig = {
+        "id": rules[idx]["id"] if idx is not None else new_item_id(),
         "name": rule_name,
         "enabled": rules[idx][CONF_ENABLED] if idx is not None else as_constant_value(value=True),
         "price": price,

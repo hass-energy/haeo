@@ -40,6 +40,7 @@ const config: PolicyRulesConfig = {
 };
 
 const WEAR: PolicyRule = {
+  id: "wear",
   name: "Battery wear",
   enabled: true,
   source: ["Battery"],
@@ -143,7 +144,7 @@ describe("PolicyRulesField", () => {
     expect(onChange).toHaveBeenLastCalledWith([{ ...EXPORT, name: "Rule 3" }]);
   });
 
-  it("renames a rule", () => {
+  it("renames a rule, which keeps its identifier", () => {
     const onChange = show();
     const name = container.querySelectorAll<HTMLInputElement>("input[aria-label='Rule name']")[0];
     act(() => {
@@ -152,7 +153,7 @@ describe("PolicyRulesField", () => {
         name.dispatchEvent(new Event("input", { bubbles: true }));
       }
     });
-    expect(onChange).toHaveBeenCalledWith([{ ...WEAR, name: "Wear" }, EXPORT]);
+    expect(onChange).toHaveBeenCalledWith([{ ...WEAR, name: "Wear", id: "wear" }, EXPORT]);
   });
 
   it("keeps a rule's name box while its name is typed", () => {

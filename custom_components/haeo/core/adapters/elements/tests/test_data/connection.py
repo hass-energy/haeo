@@ -22,7 +22,7 @@ MINIMAL = ConnectionConfigData(
 
 CREATE_CASES: list[CreateCase] = [
     {
-        "description": "Connection with segments, in the order listed",
+        "description": "Connection with segments, in the order listed, a repeated type numbered",
         "data": ConnectionConfigData(
             element_type=ElementType.CONNECTION,
             name="conn",
@@ -41,10 +41,10 @@ CREATE_CASES: list[CreateCase] = [
                 "source": "s",
                 "target": "t",
                 "segments": {
-                    "0_efficiency": {"segment_type": "efficiency", "efficiency": [0.95]},
-                    "1_power_limit": {"segment_type": "power_limit", "max_power": [4.0]},
-                    "2_pricing": {"segment_type": "pricing", "price": [0.1]},
-                    "3_power_limit": {"segment_type": "power_limit", "max_power": [3.0]},
+                    "efficiency": {"segment_type": "efficiency", "efficiency": [0.95]},
+                    "power_limit": {"segment_type": "power_limit", "max_power": [4.0]},
+                    "pricing": {"segment_type": "pricing", "price": [0.1]},
+                    "power_limit_2": {"segment_type": "power_limit", "max_power": [3.0]},
                 },
             },
         ],

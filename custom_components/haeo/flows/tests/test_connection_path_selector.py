@@ -32,14 +32,26 @@ def _path(segments: list[object], *, source: object = "Inverter", target: object
 
 
 def test_selector_returns_the_endpoints_and_each_segment_s_validated_input() -> None:
-    """The endpoints come back by name and each segment with its input as stored, in order."""
+    """The endpoints come back by name and each segment with its name, identifier and input as stored, in order.
+
+    A segment added in the form has no identifier yet.
+    """
     selector = ConnectionPathSelector(CONFIG)
 
     result = selector(
         _path(
             [
-                {"segment_type": "power_limit", "max_power": {"type": "constant", "value": "5"}},
-                {"segment_type": "power_limit", "max_power": {"type": "entity", "value": ["sensor.limit"]}},
+                {
+                    "id": "a",
+                    "name": " Fuse ",
+                    "segment_type": "power_limit",
+                    "max_power": {"type": "constant", "value": "5"},
+                },
+                {
+                    "name": "Export",
+                    "segment_type": "power_limit",
+                    "max_power": {"type": "entity", "value": ["sensor.limit"]},
+                },
                 {"segment_type": "power_limit", "max_power": {"type": "entity", "value": []}},
             ]
         )
@@ -47,9 +59,9 @@ def test_selector_returns_the_endpoints_and_each_segment_s_validated_input() -> 
 
     assert result == _path(
         [
-            {"segment_type": "power_limit", "max_power": as_constant_value(5.0)},
-            {"segment_type": "power_limit", "max_power": as_entity_value(["sensor.limit"])},
-            {"segment_type": "power_limit", "max_power": as_none_value()},
+            {"id": "a", "name": "Fuse", "segment_type": "power_limit", "max_power": as_constant_value(5.0)},
+            {"name": "Export", "segment_type": "power_limit", "max_power": as_entity_value(["sensor.limit"])},
+            {"name": "", "segment_type": "power_limit", "max_power": as_none_value()},
         ]
     )
 

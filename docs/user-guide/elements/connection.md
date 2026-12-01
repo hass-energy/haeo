@@ -48,6 +48,7 @@ Each segment takes one [fixed value or sensor](../configuration.md#input-fields)
 | **Efficiency** | [sensor](../forecasts-and-sensors.md)    | Loses the rest of it (0-100%)          |
 
 Press **+** on a link in the chain to add a segment at that point, and use the arrows on a segment to move it earlier or later.
+Each segment has a name, which starts as its kind and names its input entity; give it one that says what it stands for, such as **Main fuse** or **Transformer**.
 A connection with no segments carries any amount of power, with no losses and no cost.
 The same kind of segment can appear more than once, such as a limit on each side of an efficiency.
 
@@ -56,7 +57,7 @@ See [Where values are measured](../measurement-points.md) for the convention HAE
 !!! info "Upgrading from limit, price, and efficiency fields"
 
     Earlier versions had one **Max power**, **Price**, and **Efficiency** field per connection.
-    On upgrade, each one that was set becomes a segment, in the order they always applied: the limit, then the price, then the efficiency.
+    On upgrade, each one that was set becomes a segment named for its kind, in the order they always applied: the limit, then the price, then the efficiency.
 
 ### Order matters
 
@@ -173,19 +174,19 @@ The optimizer will only schedule charging when the sensor value is non-zero.
 
 ### Input entities
 
-Each segment creates an input entity on the connection's device, named by its position in the chain.
+Each segment creates an input entity on the connection's device, named by the segment's name.
 Input entities appear as Number entities with the `config` entity category.
 Their IDs combine the connection's name with the entity's name.
 
-| Input                                         | Unit   | Description                         |
-| --------------------------------------------- | ------ | ----------------------------------- |
-| `number.{name}_segment_{position}_max_power`  | kW     | Maximum power of a limit segment    |
-| `number.{name}_segment_{position}_efficiency` | %      | Efficiency of an efficiency segment |
-| `number.{name}_segment_{position}_price`      | \$/kWh | Transfer price of a price segment   |
+| Input                                | Unit   | Description                         |
+| ------------------------------------ | ------ | ----------------------------------- |
+| `number.{name}_{segment}_max_power`  | kW     | Maximum power of a limit segment    |
+| `number.{name}_{segment}_efficiency` | %      | Efficiency of an efficiency segment |
+| `number.{name}_{segment}_price`      | \$/kWh | Transfer price of a price segment   |
 
 A segment set to a fixed value can be adjusted from its input entity at runtime.
 A segment linked to sensors shows the values HAEO reads from them.
-Moving a segment changes its position, and so the input entity it uses.
+A segment keeps its input entity, and its history, when it is moved or renamed.
 
 Input entities include a `forecast` attribute showing values for each optimization period.
 See [How data updates work](../data-updates.md) for how input entities receive their values.

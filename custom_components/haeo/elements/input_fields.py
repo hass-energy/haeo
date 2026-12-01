@@ -11,9 +11,11 @@ from typing import Literal, TypeGuard, overload
 from homeassistant.components.number import NumberEntityDescription
 from homeassistant.components.switch import SwitchEntityDescription
 
+from custom_components.haeo.core.const import CONF_NAME
 from custom_components.haeo.core.data.util.field_units import has_field_unit
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema.field_hints import CalendarFieldHint, MeterFieldHint
+from custom_components.haeo.core.schema.item_id import CONF_ITEM_ID
 from custom_components.haeo.core.units import localize_currency
 
 
@@ -103,21 +105,32 @@ LIST_ITEM_PATH_LENGTH = 3
 
 
 def list_item_placeholders(data: Mapping[str, object], field_path: tuple[str, ...]) -> dict[str, str]:
-    """Return the placeholders naming a list item's field: its position, and the item's name when it has one.
+    """Return the placeholder naming a list item's field: the item's name.
 
-    A path outside a list, or into an item that is not there, has none.
+    A path outside a list has none.
     """
     if len(field_path) < LIST_ITEM_PATH_LENGTH:
         return {}
     list_key, index, *_ = field_path
-    items = data.get(list_key)
-    if not isinstance(items, list | tuple) or not index.isdigit() or int(index) >= len(items):
-        return {}
+    items = data[list_key]
+    if not isinstance(items, list | tuple):
+        msg = f"{list_key} is not a list"
+        raise TypeError(msg)
+    return {"item_name": str(items[int(index)][CONF_NAME])}
+
+
+def list_item_key(data: Mapping[str, object], field_path: tuple[str, ...]) -> str:
+    """Return the key of a list item's field: its path with the item's identifier in place of its position.
+
+    The key stays with the item as items are added, moved, or removed around it.
+    """
+    list_key, index, *rest = field_path
+    items = data[list_key]
+    if not isinstance(items, list | tuple):
+        msg = f"{list_key} is not a list"
+        raise TypeError(msg)
     item = items[int(index)]
-    placeholders = {"position": str(int(index) + 1)}
-    if isinstance(item, Mapping) and "name" in item:
-        placeholders["rule_name"] = str(item["name"])
-    return placeholders
+    return ".".join((list_key, str(item[CONF_ITEM_ID]), *rest))
 
 
 def is_number_field_info(field_info: AnyInputFieldInfo) -> TypeGuard[InputFieldInfo[NumberEntityDescription]]:
@@ -201,6 +214,7 @@ __all__ = [
     "InputFieldSection",
     "is_number_field_info",
     "is_switch_field_info",
+    "list_item_key",
     "list_item_placeholders",
     "localize_input_field",
     "localize_input_fields",

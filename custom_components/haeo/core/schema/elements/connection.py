@@ -57,6 +57,8 @@ class EndpointsData(TypedDict):
 class PowerLimitSegmentConfig(TypedDict):
     """A segment limiting the power passing through it."""
 
+    id: str
+    name: str
     segment_type: Literal["power_limit"]
     max_power: EntityValue | ConstantValue
 
@@ -64,6 +66,8 @@ class PowerLimitSegmentConfig(TypedDict):
 class PricingSegmentConfig(TypedDict):
     """A segment charging a price on the power passing through it."""
 
+    id: str
+    name: str
     segment_type: Literal["pricing"]
     price: EntityValue | ConstantValue
 
@@ -71,6 +75,8 @@ class PricingSegmentConfig(TypedDict):
 class EfficiencySegmentConfig(TypedDict):
     """A segment losing a share of the power passing through it."""
 
+    id: str
+    name: str
     segment_type: Literal["efficiency"]
     efficiency: EntityValue | ConstantValue
 

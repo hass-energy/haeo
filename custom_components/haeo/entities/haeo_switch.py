@@ -17,7 +17,7 @@ from custom_components.haeo.core.data.input_store import InputMode, InputStore
 from custom_components.haeo.core.data.loader.extractors.haeo import InterpolationMode
 from custom_components.haeo.core.schema import as_constant_value
 from custom_components.haeo.elements import InputFieldPath, find_nested_config_path
-from custom_components.haeo.elements.input_fields import InputFieldInfo, list_item_placeholders
+from custom_components.haeo.elements.input_fields import InputFieldInfo, list_item_key, list_item_placeholders
 from custom_components.haeo.entities.input_attributes import held_reading_attributes
 from custom_components.haeo.entities.plot_metadata import SOURCE_ROLE_KEY, classify_source_role
 from custom_components.haeo.entities.translation_placeholders import build_translation_placeholders
@@ -90,13 +90,12 @@ class HaeoInputSwitch(SwitchEntity):
         field_path_key = ".".join(self._field_path)
         is_list_item_field = len(self._field_path) >= LIST_ITEM_FIELD_PATH_LENGTH
         unique_key = field_info.field_name
-        if is_list_item_field or (
-            len(self._field_path) == SECTION_FIELD_PATH_LENGTH
-            and _field_name_is_reused_in_other_sections(
-                subentry.data,
-                current_section=self._field_path[0],
-                field_name=field_info.field_name,
-            )
+        if is_list_item_field:
+            unique_key = list_item_key(subentry.data, self._field_path)
+        elif len(self._field_path) == SECTION_FIELD_PATH_LENGTH and _field_name_is_reused_in_other_sections(
+            subentry.data,
+            current_section=self._field_path[0],
+            field_name=field_info.field_name,
         ):
             unique_key = field_path_key
         self._attr_unique_id = element_unique_id(config_entry.entry_id, subentry.subentry_id, unique_key)

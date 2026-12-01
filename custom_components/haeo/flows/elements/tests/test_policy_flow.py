@@ -1,7 +1,7 @@
 """Tests for the policy element config flow."""
 
 from types import MappingProxyType
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock
 
 from homeassistant.config_entries import ConfigSubentry, SubentryFlowResult
 from homeassistant.core import HomeAssistant
@@ -98,15 +98,19 @@ def _rule(
     target: list[str] | None = None,
     price: object = None,
     enabled: bool = True,
+    item_id: str | None = None,
 ) -> PolicyRuleValue:
-    """Return a rule as the rules element submits it."""
-    return {
+    """Return a rule as the rules element submits it, with its identifier once it has been saved."""
+    rule: PolicyRuleValue = {
         "name": name,
         "enabled": enabled,
         "source": source or [],
         "target": target or [],
         "price": as_constant_value(0.02) if price is None else price,  # type: ignore[typeddict-item]
     }
+    if item_id is not None:
+        rule["id"] = item_id
+    return rule
 
 
 def _shown_rules(result: SubentryFlowResult) -> list[PolicyRuleValue]:
@@ -127,6 +131,7 @@ def _selector(result: SubentryFlowResult) -> PolicyRulesSelector:
 
 ON = as_constant_value(value=True)
 SOLAR_EXPORT: PolicyRuleConfig = {
+    "id": "solar-export",
     "name": "Solar Export",
     "enabled": as_constant_value(value=True),
     "source": ["Solar"],
@@ -134,6 +139,7 @@ SOLAR_EXPORT: PolicyRuleConfig = {
     "price": as_constant_value(0.02),
 }
 GRID_CHARGE: PolicyRuleConfig = {
+    "id": "grid-charge",
     "name": "Grid Charge",
     "enabled": as_constant_value(value=False),
     "source": ["Grid"],
@@ -162,7 +168,7 @@ async def test_adding_the_first_rule_opens_a_new_rule_and_creates_the_policies(
     assert result.get("data") == {
         CONF_ELEMENT_TYPE: POLICY_ELEMENT_TYPE,
         CONF_NAME: POLICIES_TITLE,
-        CONF_RULES: [SOLAR_EXPORT],
+        CONF_RULES: [{**SOLAR_EXPORT, "id": ANY}],
     }
 
 
@@ -202,8 +208,14 @@ async def test_reconfigure_opens_the_stored_rules_as_the_editor_shows_them(
 
     assert shown.get("step_id") == "reconfigure"
     assert _shown_rules(shown) == [
-        _rule("Solar Export", source=["Solar"], target=["Grid"]),
-        _rule("Grid Charge", source=["Grid"], price=as_entity_value(["sensor.grid_price"]), enabled=False),
+        _rule("Solar Export", source=["Solar"], target=["Grid"], item_id="solar-export"),
+        _rule(
+            "Grid Charge",
+            source=["Grid"],
+            price=as_entity_value(["sensor.grid_price"]),
+            enabled=False,
+            item_id="grid-charge",
+        ),
     ]
 
 
@@ -211,27 +223,32 @@ async def test_reconfigure_opens_the_stored_rules_as_the_editor_shows_them(
     ("submitted", "stored"),
     [
         pytest.param(
-            [_rule("Solar Export", source=["Solar"], target=["Grid"], enabled=False)],
+            [_rule("Solar Export", source=["Solar"], target=["Grid"], enabled=False, item_id="solar-export")],
             [{**SOLAR_EXPORT, "enabled": as_constant_value(value=False)}],
             id="turned_off_and_one_removed",
         ),
         pytest.param(
-            [_rule("Export", target=["Grid"]), _rule("Grid Charge", source=["Grid"], price=as_constant_value(0.5))],
+            [
+                _rule("Export", target=["Grid"]),
+                _rule("Grid Charge", source=["Grid"], price=as_constant_value(0.5), item_id="grid-charge"),
+            ],
             [
                 {
+                    "id": ANY,
                     "name": "Export",
                     "enabled": as_constant_value(value=True),
                     "target": ["Grid"],
                     "price": as_constant_value(0.02),
                 },
                 {
+                    "id": "grid-charge",
                     "name": "Grid Charge",
                     "enabled": as_constant_value(value=True),
                     "source": ["Grid"],
                     "price": as_constant_value(0.5),
                 },
             ],
-            id="edited_with_an_end_left_any",
+            id="a_new_rule_gets_an_identifier_and_an_edited_one_keeps_its_own",
         ),
         pytest.param([], [], id="all_removed"),
     ],
@@ -284,6 +301,7 @@ async def test_a_stored_rule_naming_what_is_gone_can_still_be_saved(
 ) -> None:
     """A rule naming a deleted element or a sensor no longer offered stays offered, so it doesn't block the form."""
     stale: PolicyRuleConfig = {
+        "id": "old",
         "name": "Old",
         "enabled": ON,
         "source": ["Old battery"],

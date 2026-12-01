@@ -13,6 +13,7 @@ from typing import TypedDict
 from homeassistant.helpers.selector import Selector
 import voluptuous as vol
 
+from custom_components.haeo.core.const import CONF_NAME
 from custom_components.haeo.core.schema.elements.connection import (
     CONF_SEGMENT_TYPE,
     CONF_SEGMENTS,
@@ -20,6 +21,7 @@ from custom_components.haeo.core.schema.elements.connection import (
     CONF_TARGET,
     SEGMENT_FIELDS,
 )
+from custom_components.haeo.core.schema.item_id import CONF_ITEM_ID
 from custom_components.haeo.flows.connection_selector import ConnectedElement
 from custom_components.haeo.flows.input_selector import InputSelector, InputSelectorConfig
 
@@ -38,6 +40,7 @@ CONNECTION_PATH_STRINGS: dict[str, tuple[str, ...]] = {
     "power_limit": (),
     "pricing": (),
     "remove_segment": ("segment",),
+    "segment_name": ("segment",),
     "source": (),
     "target": (),
 }
@@ -103,10 +106,15 @@ class ConnectionPathSelector(Selector[ConnectionPathSelectorConfig]):
         segment_type = vol.In(list(self.config["segment_types"]))(segment.get(CONF_SEGMENT_TYPE))
         kind = self.config["segment_types"][segment_type]
         field = kind["field"]
-        return {
+        validated: dict[str, object] = {
+            CONF_NAME: str(segment.get(CONF_NAME, "")).strip(),
             CONF_SEGMENT_TYPE: segment_type,
             field: InputSelector(kind["input"])(segment.get(field, {"type": "none"})),
         }
+        # A segment keeps its identifier through edits; a new one is given one when saved
+        if isinstance(item_id := segment.get(CONF_ITEM_ID), str):
+            validated[CONF_ITEM_ID] = item_id
+        return validated
 
     @staticmethod
     def translation_strings() -> Iterator[tuple[tuple[str, ...], tuple[str, ...]]]:

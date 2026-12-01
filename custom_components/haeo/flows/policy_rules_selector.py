@@ -9,7 +9,7 @@ is marked with that element.
 """
 
 from collections.abc import Iterator, Mapping
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from homeassistant.helpers.selector import Selector
 import voluptuous as vol
@@ -22,6 +22,7 @@ from custom_components.haeo.core.schema.elements.policy import (
     CONF_SOURCE,
     CONF_TARGET,
 )
+from custom_components.haeo.core.schema.item_id import CONF_ITEM_ID
 from custom_components.haeo.flows.connection_selector import ConnectedElement
 from custom_components.haeo.flows.input_selector import InputSelector, InputSelectorConfig
 
@@ -63,8 +64,9 @@ class PolicyRulesSelectorConfig(TypedDict):
 
 
 class PolicyRuleValue(TypedDict):
-    """A rule as the element reports it."""
+    """A rule as the element reports it; a rule added in the form has no identifier until it is saved."""
 
+    id: NotRequired[str]
     name: str
     enabled: bool
     source: list[str]
@@ -111,13 +113,16 @@ class PolicyRulesSelector(Selector[PolicyRulesSelectorConfig]):
             raise vol.Invalid(msg)
         sources = vol.In([element["name"] for element in self.config["sources"]])
         targets = vol.In([element["name"] for element in self.config["targets"]])
-        return {
+        value: PolicyRuleValue = {
             "name": str(rule.get(CONF_RULE_NAME, "")).strip(),
             "enabled": bool(rule.get(CONF_ENABLED, True)),
             "source": [sources(name) for name in _names(rule.get(CONF_SOURCE))],
             "target": [targets(name) for name in _names(rule.get(CONF_TARGET))],
             "price": InputSelector(self.config["price"])(rule.get(CONF_PRICE, {"type": "none"})),
         }
+        if isinstance(item_id := rule.get(CONF_ITEM_ID), str):
+            value["id"] = item_id
+        return value
 
     @staticmethod
     def translation_strings() -> Iterator[tuple[tuple[str, ...], tuple[str, ...]]]:

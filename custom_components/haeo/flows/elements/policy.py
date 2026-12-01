@@ -26,6 +26,7 @@ from custom_components.haeo.core.schema.elements.policy import (
     PolicyRuleConfig,
 )
 from custom_components.haeo.core.schema.entity_value import is_entity_value
+from custom_components.haeo.core.schema.item_id import new_item_id
 from custom_components.haeo.core.schema.none_value import as_none_value
 from custom_components.haeo.core.schema.surfaced_policy import get_surfaced_price_hints, resolve_surfaced_endpoints
 from custom_components.haeo.core.units import currency_symbol
@@ -148,6 +149,7 @@ class PolicySubentryFlowHandler(ElementSubentryFlow):
         rules: Sequence[PolicyRuleConfig] = subentry.data.get(CONF_RULES, []) if subentry else []
         return [
             {
+                "id": rule["id"],
                 "name": rule["name"],
                 "enabled": _rule_enabled(rule),
                 "source": list(rule.get(CONF_SOURCE) or []),
@@ -191,6 +193,7 @@ class PolicySubentryFlowHandler(ElementSubentryFlow):
             msg = "A validated rule has a price"
             raise TypeError(msg)
         stored: PolicyRuleConfig = {
+            "id": rule.get("id") or new_item_id(),
             "name": rule["name"],
             "enabled": as_constant_value(rule["enabled"]),
             "price": price,

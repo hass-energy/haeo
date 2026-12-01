@@ -49,8 +49,13 @@ const config: ConnectionPathConfig = {
   },
 };
 
-const LIMIT = { segment_type: "power_limit", max_power: { type: "constant", value: 10 } };
-const LOSS = { segment_type: "efficiency", efficiency: { type: "constant", value: 95 } };
+const LIMIT = { id: "fuse", name: "Fuse", segment_type: "power_limit", max_power: { type: "constant", value: 10 } };
+const LOSS = {
+  id: "losses",
+  name: "Transformer",
+  segment_type: "efficiency",
+  efficiency: { type: "constant", value: 95 },
+};
 const PATH: ConnectionPath = { source: "Inverter", target: "Switchboard", segments: [LIMIT, LOSS] };
 
 let container: HTMLElement;
@@ -98,33 +103,47 @@ describe("ConnectionPathField", () => {
   it("reads from the source through each segment in order to the target", () => {
     show();
     const order = Array.from(container.querySelectorAll(".path-endpoint select, .path-segment-name")).map((element) =>
-      element instanceof HTMLSelectElement ? element.value : element.textContent
+      element instanceof HTMLSelectElement || element instanceof HTMLInputElement ? element.value : element.textContent
     );
-    expect(order).toEqual(["Inverter", "Limit", "Efficiency", "Switchboard"]);
+    expect(order).toEqual(["Inverter", "Fuse", "Transformer", "Switchboard"]);
   });
 
-  it("inserts a segment of the chosen kind where its link's (+) is", () => {
-    const onChange = show();
+  it("inserts a segment of the chosen kind where its link's (+) is, named for its kind apart from the others", () => {
+    const priced = { ...PATH, segments: [{ ...LIMIT, name: "Price" }, LOSS] };
+    const onChange = show(priced);
     act(() => button("Add a segment here", 1).click());
     act(() => button("Price").click());
     expect(onChange).toHaveBeenCalledWith({
-      ...PATH,
-      segments: [LIMIT, { segment_type: "pricing", price: undefined }, LOSS],
+      ...priced,
+      segments: [{ ...LIMIT, name: "Price" }, { segment_type: "pricing", name: "Price 2", price: undefined }, LOSS],
     });
+  });
+
+  it("renames a segment, keeping its identifier", () => {
+    const onChange = show();
+    const name = container.querySelector<HTMLInputElement>(".path-segment-name");
+    if (name === null) {
+      throw new Error("No name");
+    }
+    act(() => {
+      name.value = "Main fuse";
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ ...PATH, segments: [{ ...LIMIT, name: "Main fuse" }, LOSS] });
   });
 
   it("moves a segment earlier or later, and removes it", () => {
     const onChange = show();
-    act(() => button("Move Efficiency earlier").click());
+    act(() => button("Move Transformer earlier").click());
     expect(onChange).toHaveBeenLastCalledWith({ ...PATH, segments: [LOSS, LIMIT] });
-    act(() => button("Remove Limit").click());
+    act(() => button("Remove Fuse").click());
     expect(onChange).toHaveBeenLastCalledWith({ ...PATH, segments: [LOSS] });
   });
 
   it("can't move the first segment earlier or the last later", () => {
     show();
-    expect(button("Move Limit earlier").disabled).toBe(true);
-    expect(button("Move Efficiency later").disabled).toBe(true);
+    expect(button("Move Fuse earlier").disabled).toBe(true);
+    expect(button("Move Transformer later").disabled).toBe(true);
   });
 
   it("changes an endpoint", () => {
@@ -176,7 +195,7 @@ describe("ConnectionPathField", () => {
         efficiency.dispatchEvent(new Event("input", { bubbles: true }));
       }
     });
-    act(() => button("Move Efficiency earlier").click());
+    act(() => button("Move Transformer earlier").click());
     expect(searches().map((search) => search.value)).toEqual(["9", ""]);
   });
 });

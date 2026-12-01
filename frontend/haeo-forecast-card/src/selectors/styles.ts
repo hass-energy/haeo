@@ -152,7 +152,11 @@ export const SELECTOR_STYLES = `
   border: 1px solid var(--divider-color); background: var(--card-background-color);
 }
 .path-segment-head { display: flex; align-items: center; gap: 8px; color: var(--secondary-text-color); }
-.path-segment-name { flex: 1; font-size: 0.875rem; }
+.path-segment-name {
+  flex: 1; min-width: 0; height: 28px; padding: 0 6px; border: none; border-radius: 4px; font: inherit; font-size: 0.875rem;
+  background: none; color: var(--primary-text-color);
+}
+.path-segment-name:hover, .path-segment-name:focus { background: var(--input-fill-color, var(--secondary-background-color)); outline: none; }
 .path-controls { display: flex; gap: 2px; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;

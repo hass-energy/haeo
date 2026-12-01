@@ -35,9 +35,11 @@ class PolicyRuleConfig(TypedDict):
     """A single policy rule as stored in Home Assistant config.
 
     Flows and the rule's switch store ``enabled`` as a constant. A bare bool
-    is also accepted and reads the same.
+    is also accepted and reads the same. ``id`` stays with the rule as it is
+    renamed or moved, and keys its input entities.
     """
 
+    id: str
     name: str
     enabled: ConstantValue | bool
     source: NotRequired[list[str]]

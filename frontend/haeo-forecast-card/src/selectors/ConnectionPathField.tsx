@@ -22,6 +22,17 @@ const SEGMENT_ICONS: Record<string, string> = {
   efficiency: mdiPercentOutline,
 };
 
+/** Return `base`, numbered from 2 when another segment already has it. */
+function unusedName(base: string, names: string[]): string {
+  let number = 1;
+  let name = base;
+  while (names.includes(name)) {
+    number += 1;
+    name = `${base} ${number}`;
+  }
+  return name;
+}
+
 /** Move the item at `from` to `to` in a copy of the list. */
 function moved<T>(items: T[], from: number, to: number): T[] {
   const next = [...items];
@@ -68,7 +79,18 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
   const insert = (index: number, kind: string): void => {
     const field = config.segment_types[kind]?.field ?? "";
     setSegments(
-      [...segments.slice(0, index), { segment_type: kind, [field]: undefined }, ...segments.slice(index)],
+      [
+        ...segments.slice(0, index),
+        {
+          segment_type: kind,
+          name: unusedName(
+            kindName(kind),
+            segments.map((segment) => segment.name ?? "")
+          ),
+          [field]: undefined,
+        },
+        ...segments.slice(index),
+      ],
       [...cardKeys.slice(0, index), newKey(), ...cardKeys.slice(index)]
     );
   };
@@ -154,7 +176,8 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
         {link(0)}
         {segments.map((segment, index) => {
           const kind = config.segment_types[segment.segment_type];
-          const name = kindName(segment.segment_type);
+          const name =
+            segment.name !== undefined && segment.name !== "" ? segment.name : kindName(segment.segment_type);
           if (kind === undefined) {
             return null;
           }
@@ -163,7 +186,20 @@ export function ConnectionPathField(props: FieldContext<ConnectionPathConfig, Co
               <div class="path-segment">
                 <div class="path-segment-head">
                   <Icon path={SEGMENT_ICONS[segment.segment_type] ?? mdiPlus} />
-                  <span class="path-segment-name">{name}</span>
+                  <input
+                    type="text"
+                    class="path-segment-name"
+                    aria-label={t("connection_path.options.segment_name", { segment: kindName(segment.segment_type) })}
+                    disabled={disabled}
+                    value={segment.name ?? ""}
+                    onInput={(event) => {
+                      const typed = event.currentTarget.value;
+                      onChange({
+                        ...path,
+                        segments: segments.map((other, at) => (at === index ? { ...other, name: typed } : other)),
+                      });
+                    }}
+                  />
                   <div class="path-controls">
                     <button
                       type="button"

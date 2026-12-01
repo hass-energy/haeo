@@ -46,8 +46,18 @@ def entry(hass: HomeAssistant) -> MockConfigEntry:
             "Link",
             {
                 CONF_SEGMENTS: [
-                    {CONF_SEGMENT_TYPE: "pricing", CONF_SEGMENT_PRICE: as_constant_value(0.1)},
-                    {CONF_SEGMENT_TYPE: "power_limit", CONF_MAX_POWER: as_constant_value(5.0)},
+                    {
+                        "id": "tariff",
+                        "name": "Tariff",
+                        CONF_SEGMENT_TYPE: "pricing",
+                        CONF_SEGMENT_PRICE: as_constant_value(0.1),
+                    },
+                    {
+                        "id": "fuse",
+                        "name": "Fuse",
+                        CONF_SEGMENT_TYPE: "power_limit",
+                        CONF_MAX_POWER: as_constant_value(5.0),
+                    },
                 ]
             },
         ),
@@ -71,7 +81,7 @@ def entry(hass: HomeAssistant) -> MockConfigEntry:
         pytest.param("Atto 2", (SECTION_VEHICLE, CONF_ENERGY_PER_DISTANCE), "Energy per distance", id="section_field"),
         pytest.param("Atto 2", (SECTION_TRIP, CONF_TRIP_DUE), "Trip calendar", id="field_fed_by_another"),
         pytest.param("Policies", (CONF_RULES, "1", CONF_PRICE), "Battery export price", id="named_list_item_field"),
-        pytest.param("Link", (CONF_SEGMENTS, "1", CONF_MAX_POWER), "Segment 2 max power", id="list_item_field"),
+        pytest.param("Link", (CONF_SEGMENTS, "1", CONF_MAX_POWER), "Fuse max power", id="named_segment_field"),
     ],
 )
 def test_input_field_label_names_the_form_field(

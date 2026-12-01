@@ -246,6 +246,8 @@
         "missing_name": "Name is required",
         "name_exists": "A device with this name already exists",
         "required": "Choose an entity or enter a value for every required field in this section",
+        "segment_name_exists": "Give each segment its own name",
+        "segment_name_required": "Give every segment a name",
         "segment_value_required": "Choose an entity or enter a value for every segment"
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
@@ -574,9 +576,9 @@
       "buffer_level": { "name": "Base level" },
       "buffer_shortfall_cost": { "name": "Shortfall cost" },
       "buffer_window": { "name": "Window" },
-      "connection_efficiency": { "name": "Segment {position} efficiency" },
-      "connection_max_power": { "name": "Segment {position} max power" },
-      "connection_price": { "name": "Segment {position} price" },
+      "connection_efficiency": { "name": "{item_name} efficiency" },
+      "connection_max_power": { "name": "{item_name} max power" },
+      "connection_price": { "name": "{item_name} price" },
       "deferrable_load_deficit_price": { "name": "Shortfall price" },
       "deferrable_load_due": { "name": "Energy due" },
       "deferrable_load_energy_meter": { "name": "Energy since window started" },
@@ -606,7 +608,7 @@
       "inverter_max_power_target_source": { "name": "Max AC to DC power" },
       "load_consumption_cost": { "name": "Consumption cost" },
       "load_forecast": { "name": "Forecast" },
-      "policy_price": { "name": "{rule_name} price" },
+      "policy_price": { "name": "{item_name} price" },
       "solar_forecast": { "name": "Forecast" }
     },
     "sensor": {
@@ -693,7 +695,7 @@
       "network_auto_optimize": { "name": "Auto optimize" },
       "node_is_sink": { "name": "Is sink" },
       "node_is_source": { "name": "Is source" },
-      "policy_enabled": { "name": "{rule_name} enabled" },
+      "policy_enabled": { "name": "{item_name} enabled" },
       "solar_curtailment": { "name": "Curtailment" }
     }
   },
@@ -833,6 +835,7 @@
         "power_limit": "Limit",
         "pricing": "Price",
         "remove_segment": "Remove {segment}",
+        "segment_name": "{segment} name",
         "source": "Source",
         "target": "Target"
       }

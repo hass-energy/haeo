@@ -198,6 +198,8 @@ Its config lists the elements that can be endpoints and, for each kind of segmen
 The selector validates the endpoints and each segment's value, and the flow saves them as the connection's `endpoints` and ordered `segments`.
 
 The segments are a list field: `ListFieldHints` on the schema names `segment_type` as the list's `kind_key`, and `kind_fields` gives each kind's one field, so each segment gets an input entity for its own field only.
+Every item of a stored list, a segment or a policy rule, has a name and a hidden `id` from `core/schema/item_id.py`.
+The editor carries the `id` through edits and moves, the flow gives a new item one when it saves, and the item's input entities are keyed by it and named by the name, so moving, renaming, or removing items around one keeps its entities.
 
 ### Policy rules selector
 

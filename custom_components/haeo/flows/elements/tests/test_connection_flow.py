@@ -4,7 +4,7 @@ from types import MappingProxyType
 from typing import (
     Any,  # noqa: TID251  # element flows are created from the registry, which a static flow type cannot express
 )
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock
 
 from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigSubentry, SubentryFlowResult
 from homeassistant.core import HomeAssistant
@@ -32,9 +32,21 @@ from custom_components.haeo.flows.conftest import create_flow
 from custom_components.haeo.flows.connection_path_selector import ConnectionPathSelector
 from custom_components.haeo.flows.elements.connection import CONF_PATH
 
-LIMIT: dict[str, object] = {CONF_SEGMENT_TYPE: "power_limit", CONF_MAX_POWER: as_constant_value(10.0)}
-PRICE: dict[str, object] = {CONF_SEGMENT_TYPE: "pricing", CONF_PRICE: as_entity_value(["sensor.price"])}
-LOSSES: dict[str, object] = {CONF_SEGMENT_TYPE: "efficiency", CONF_EFFICIENCY: as_constant_value(95.0)}
+LIMIT: dict[str, object] = {
+    CONF_NAME: "Fuse",
+    CONF_SEGMENT_TYPE: "power_limit",
+    CONF_MAX_POWER: as_constant_value(10.0),
+}
+PRICE: dict[str, object] = {
+    CONF_NAME: "Tariff",
+    CONF_SEGMENT_TYPE: "pricing",
+    CONF_PRICE: as_entity_value(["sensor.price"]),
+}
+LOSSES: dict[str, object] = {
+    CONF_NAME: "Transformer",
+    CONF_SEGMENT_TYPE: "efficiency",
+    CONF_EFFICIENCY: as_constant_value(95.0),
+}
 
 
 def _connection_input(
@@ -148,7 +160,10 @@ async def test_reconfigure_form_opens_with_the_stored_path(
 async def test_user_step_stores_the_endpoints_and_the_segments_in_order(
     hass: HomeAssistant, hub_entry: MockConfigEntry
 ) -> None:
-    """A new connection stores its endpoints as connection targets and its segments in the order submitted."""
+    """A connection stores its endpoints as connection targets and its segments in order, each keeping its identifier.
+
+    A segment added in the form is given a new identifier.
+    """
     add_participant(hass, hub_entry, "Node1", node.ELEMENT_TYPE)
     add_participant(hass, hub_entry, "Node2", node.ELEMENT_TYPE)
     hass.states.async_set("sensor.price", "0.3", {"unit_of_measurement": "$/kWh"})
@@ -158,7 +173,10 @@ async def test_user_step_stores_the_endpoints_and_the_segments_in_order(
         return_value={"type": FlowResultType.CREATE_ENTRY, "title": "Test Connection", "data": {}}
     )
 
-    result = await flow.async_step_user(user_input=_connection_input("Node1", "Node2", segments=[LOSSES, LIMIT, PRICE]))
+    stored_losses = {**LOSSES, "id": "losses"}
+    result = await flow.async_step_user(
+        user_input=_connection_input("Node1", "Node2", segments=[stored_losses, LIMIT, PRICE])
+    )
 
     assert result.get("type") == FlowResultType.CREATE_ENTRY
     data = flow.async_create_entry.call_args.kwargs["data"]
@@ -166,15 +184,42 @@ async def test_user_step_stores_the_endpoints_and_the_segments_in_order(
         CONF_SOURCE: as_connection_target("Node1"),
         CONF_TARGET: as_connection_target("Node2"),
     }
-    assert data[CONF_SEGMENTS] == [LOSSES, LIMIT, PRICE]
+    assert data[CONF_SEGMENTS] == [stored_losses, {**LIMIT, "id": ANY}, {**PRICE, "id": ANY}]
+    assert len({segment["id"] for segment in data[CONF_SEGMENTS]}) == 3
     assert CONF_PATH not in data
+
+
+@pytest.mark.parametrize(
+    ("names", "error"),
+    [
+        pytest.param(["Fuse", ""], "segment_name_required", id="unnamed"),
+        pytest.param(["Fuse", "Fuse"], "segment_name_exists", id="same_name"),
+    ],
+)
+async def test_user_step_requires_each_segment_to_have_a_name_of_its_own(
+    hass: HomeAssistant, hub_entry: MockConfigEntry, names: list[str], error: str
+) -> None:
+    """A segment's name names its entities, so every segment needs one no other segment of the connection has."""
+    add_participant(hass, hub_entry, "Node1", node.ELEMENT_TYPE)
+    add_participant(hass, hub_entry, "Node2", node.ELEMENT_TYPE)
+    segments = [{**segment, CONF_NAME: name} for segment, name in zip((LIMIT, LOSSES), names, strict=True)]
+
+    result = await create_flow(hass, hub_entry, ELEMENT_TYPE).async_step_user(
+        user_input=_connection_input("Node1", "Node2", segments=segments)
+    )
+
+    assert result.get("errors") == {CONF_PATH: error}
 
 
 async def test_user_step_requires_a_value_for_every_segment(hass: HomeAssistant, hub_entry: MockConfigEntry) -> None:
     """A segment left without a value is reported on the path."""
     add_participant(hass, hub_entry, "Node1", node.ELEMENT_TYPE)
     add_participant(hass, hub_entry, "Node2", node.ELEMENT_TYPE)
-    empty_limit: dict[str, object] = {CONF_SEGMENT_TYPE: "power_limit", CONF_MAX_POWER: as_none_value()}
+    empty_limit: dict[str, object] = {
+        CONF_NAME: "Fuse",
+        CONF_SEGMENT_TYPE: "power_limit",
+        CONF_MAX_POWER: as_none_value(),
+    }
 
     result = await create_flow(hass, hub_entry, ELEMENT_TYPE).async_step_user(
         user_input=_connection_input("Node1", "Node2", segments=[LOSSES, empty_limit])

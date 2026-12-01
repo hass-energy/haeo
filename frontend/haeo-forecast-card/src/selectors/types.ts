@@ -95,7 +95,8 @@ export interface ConnectionPathConfig {
 }
 
 /** One segment: its kind, and its one input under that kind's field. */
-export type PathSegment = { segment_type: string } & Record<string, unknown>;
+/** A segment as the integration stores it; one added in the form has no identifier until it is saved. */
+export type PathSegment = { segment_type: string; name?: string; id?: string } & Record<string, unknown>;
 
 /** A connection's source, target, and segments in the order power passes through them. */
 export interface ConnectionPath {
@@ -122,6 +123,8 @@ export interface PolicyRulesConfig {
 
 /** One policy rule; an end naming no elements means any element. */
 export interface PolicyRule {
+  /** Stays with the rule through edits and moves; a rule added in the form has none until it is saved. */
+  id?: string;
   name: string;
   enabled: boolean;
   source: string[];

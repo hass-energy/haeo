@@ -188,12 +188,13 @@ def test_save_updates_existing_rule(
     hass: HomeAssistant,
     hub_entry: MockConfigEntry,
 ) -> None:
-    """Updates an existing rule in place."""
+    """Updates an existing rule in place, keeping its identifier."""
     _add_policy_subentry(
         hass,
         hub_entry,
         [
             {
+                "id": "battery-wear",
                 "name": "old name",
                 "enabled": as_constant_value(value=True),
                 "target": ["Battery"],
@@ -213,6 +214,7 @@ def test_save_updates_existing_rule(
     assert len(rules) == 1
     assert rules[0]["name"] == "new name"
     assert rules[0]["price"] == as_constant_value(0.5)
+    assert rules[0]["id"] == "battery-wear"
 
 
 @pytest.mark.parametrize(
@@ -233,6 +235,7 @@ def test_save_updating_a_rule_keeps_it_disabled(
         hub_entry,
         [
             {
+                "id": "battery-charge",
                 "name": "Battery charge cost",
                 "enabled": stored_enabled,
                 "target": ["Battery"],
