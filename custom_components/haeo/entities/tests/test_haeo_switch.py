@@ -543,13 +543,13 @@ async def test_translation_key_from_field_info(
     assert entity.entity_description.translation_key == "custom_translation"
 
 
-async def test_translation_placeholders_include_rule_name_for_list_field(
+async def test_translation_placeholders_include_item_name_for_list_field(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     device_entry: Mock,
     horizon_manager: Mock,
 ) -> None:
-    """List-based switch fields expose rule_name for translation placeholders."""
+    """A list item's switch is named by its item's name and keyed by its identifier."""
     field_info = InputFieldInfo(
         field_name=CONF_ENABLED,
         entity_description=SwitchEntityDescription(
@@ -564,7 +564,7 @@ async def test_translation_placeholders_include_rule_name_for_list_field(
                 CONF_ELEMENT_TYPE: ElementType.POLICY,
                 CONF_NAME: "Policies",
                 CONF_RULES: [
-                    {"name": "Export", CONF_ENABLED: True},
+                    {"id": "export", "name": "Export", CONF_ENABLED: True},
                 ],
             }
         ),
@@ -586,53 +586,9 @@ async def test_translation_placeholders_include_rule_name_for_list_field(
 
     placeholders = entity._attr_translation_placeholders
     assert placeholders is not None
-    assert placeholders.get("rule_name") == "Export"
-
-
-async def test_translation_placeholders_skip_invalid_list_index(
-    hass: HomeAssistant,
-    config_entry: MockConfigEntry,
-    device_entry: Mock,
-    horizon_manager: Mock,
-) -> None:
-    """Invalid list index in field_path does not raise and omits rule_name."""
-    field_info = InputFieldInfo(
-        field_name=CONF_ENABLED,
-        entity_description=SwitchEntityDescription(
-            key=CONF_ENABLED,
-            translation_key="policy_enabled",
-        ),
-        output_type=OutputType.STATUS,
-    )
-    subentry = ConfigSubentry(
-        data=MappingProxyType(
-            {
-                CONF_ELEMENT_TYPE: ElementType.POLICY,
-                CONF_NAME: "Policies",
-                CONF_RULES: [
-                    {"name": "Export", CONF_ENABLED: True},
-                ],
-            }
-        ),
-        subentry_type=ElementType.POLICY,
-        title="Policies",
-        unique_id=None,
-    )
-    config_entry.runtime_data = None
-
-    entity = _make_switch_entity(
-        hass,
-        config_entry,
-        subentry,
-        field_info,
-        device_entry,
-        horizon_manager,
-        field_path=(CONF_RULES, "not-an-index", CONF_ENABLED),
-    )
-
-    placeholders = entity._attr_translation_placeholders
-    assert placeholders is not None
-    assert "rule_name" not in placeholders
+    assert placeholders["item_name"] == "Export"
+    # Keyed by the rule's identifier, so moving or renaming the rule keeps the entity
+    assert entity.unique_id == f"{config_entry.entry_id}_{subentry.subentry_id}_{CONF_RULES}.export.{CONF_ENABLED}"
 
 
 async def test_invalid_config_value_raises_runtime_error(

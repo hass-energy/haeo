@@ -1,43 +1,49 @@
 """Connection element configuration flows."""
 
-from collections.abc import Mapping
-from typing import ClassVar
+from collections.abc import Mapping, Sequence
+from typing import ClassVar, Final
 
 import voluptuous as vol
 
-from custom_components.haeo.core.data.loader.extractors import EntityMetadata
-from custom_components.haeo.core.schema import normalize_connection_target
+from custom_components.haeo.core.schema import as_connection_target
 from custom_components.haeo.core.schema.elements.connection import (
-    CONF_EFFICIENCY_SOURCE_TARGET,
-    CONF_MAX_POWER_SOURCE_TARGET,
-    CONF_PRICE_SOURCE_TARGET,
+    CONF_SEGMENT_TYPE,
+    CONF_SEGMENTS,
     CONF_SOURCE,
     CONF_TARGET,
     ELEMENT_TYPE,
     SECTION_ENDPOINTS,
+    SEGMENT_FIELDS,
 )
+from custom_components.haeo.core.schema.item_id import item_name_problem
+from custom_components.haeo.elements import get_list_item_fields
 from custom_components.haeo.flows.connected_flow import connection_target_name
-from custom_components.haeo.flows.element_flow import build_participant_selector
-from custom_components.haeo.flows.field_schema import SectionDefinition, as_mapping
+from custom_components.haeo.flows.connection_path_selector import ConnectionPathSelector, SegmentTypeConfig
+from custom_components.haeo.flows.element_flow import build_inclusion_map, keep_stored_entities
+from custom_components.haeo.flows.field_schema import (
+    SectionDefinition,
+    SelectorContext,
+    as_mapping,
+    build_input_selector,
+    has_input_value,
+)
 from custom_components.haeo.flows.sectioned_flow import FieldEntries, SectionedElementSubentryFlow
-from custom_components.haeo.flows.sections import efficiency_section, power_limits_section, pricing_section
+from custom_components.haeo.flows.sections import build_common_fields
+
+# The form field holding the connection's endpoints and segments
+CONF_PATH: Final = "path"
 
 
 class ConnectionSubentryFlowHandler(SectionedElementSubentryFlow):
     """Handle connection element configuration flows.
 
-    A connection joins two elements, so instead of one connection field it
-    has source and target fields in its endpoints section.
+    A connection joins two elements through an ordered list of segments, which
+    the form shows as one chain from the source to the target.
     """
 
     element_type = ELEMENT_TYPE
 
-    sections: ClassVar[tuple[SectionDefinition, ...]] = (
-        SectionDefinition(key=SECTION_ENDPOINTS, fields=(CONF_SOURCE, CONF_TARGET), collapsed=False),
-        power_limits_section((CONF_MAX_POWER_SOURCE_TARGET,), collapsed=False),
-        pricing_section((CONF_PRICE_SOURCE_TARGET,), collapsed=False),
-        efficiency_section((CONF_EFFICIENCY_SOURCE_TARGET,), collapsed=True),
-    )
+    sections: ClassVar[tuple[SectionDefinition, ...]] = ()
 
     def _current_endpoints(self, subentry_data: Mapping[str, object] | None) -> tuple[str, str]:
         """Return the source and target the form shows: the stored ones, or the first elements available."""
@@ -50,51 +56,90 @@ class ConnectionSubentryFlowHandler(SectionedElementSubentryFlow):
             target if target is not None else (participants[min(1, len(participants) - 1)] if participants else ""),
         )
 
-    def _section_entries(
-        self,
-        subentry_data: Mapping[str, object] | None,
-        entity_metadata: list[EntityMetadata],
-        shown_data: Mapping[str, object] | None,
-    ) -> dict[str, FieldEntries]:
-        """Add the source and target selectors to the endpoints section."""
-        participants = self._get_participant_names()
-        source, target = self._current_endpoints(subentry_data)
-        endpoint_fields: FieldEntries = {
-            CONF_SOURCE: (vol.Required(CONF_SOURCE), build_participant_selector(participants, source)),
-            CONF_TARGET: (vol.Required(CONF_TARGET), build_participant_selector(participants, target)),
-        }
+    def _segment_types(
+        self, context: SelectorContext, stored: Sequence[Mapping[str, object]]
+    ) -> dict[str, SegmentTypeConfig]:
+        """Return how the path element edits each kind of segment: its field, through an input element.
+
+        The entities the stored segments name stay offered.
+        """
+        fields = get_list_item_fields(ELEMENT_TYPE, CONF_SEGMENTS)
+        inclusion_map = keep_stored_entities(build_inclusion_map(fields, context.entity_metadata), stored)
         return {
-            **super()._section_entries(subentry_data, entity_metadata, shown_data),
-            SECTION_ENDPOINTS: endpoint_fields,
+            kind: {
+                "field": field,
+                "input": build_input_selector(
+                    fields[field], kinds=("entity", "constant"), entities=inclusion_map.get(field), context=context
+                ).config,
+            }
+            for kind, field in SEGMENT_FIELDS.items()
         }
 
-    def _section_defaults(self, subentry_data: Mapping[str, object] | None) -> dict[str, dict[str, object]]:
-        """Add the source and target defaults."""
+    def _top_level_entries(self, subentry_data: Mapping[str, object] | None, context: SelectorContext) -> FieldEntries:
+        """Return the name, and the path from the source through the segments to the target."""
+        participants = self._get_participant_names()
+        source, target = self._current_endpoints(subentry_data)
+        names = [*participants, *(name for name in (source, target) if name and name not in participants)]
+        types = self._participant_types()
+        return {
+            **build_common_fields(),
+            CONF_PATH: (
+                vol.Required(CONF_PATH),
+                ConnectionPathSelector(
+                    {
+                        "participants": [{"name": name, "element_type": types.get(name, "")} for name in names],
+                        "segment_types": self._segment_types(context, self._stored_segments(subentry_data)),
+                    }
+                ),
+            ),
+        }
+
+    @staticmethod
+    def _stored_segments(subentry_data: Mapping[str, object] | None) -> list[Mapping[str, object]]:
+        """Return the segments a connection stores, or none for a new one."""
+        segments = (subentry_data or {}).get(CONF_SEGMENTS)
+        return [as_mapping(segment) for segment in segments] if isinstance(segments, list) else []
+
+    def _participant_types(self) -> dict[str, str]:
+        """Return each element's type by its name."""
+        return {subentry.title: subentry.subentry_type for subentry in self._get_entry().subentries.values()}
+
+    def _top_level_defaults(self, subentry_data: Mapping[str, object] | None) -> dict[str, object]:
+        """Return the stored endpoints and segments, or a new connection's first endpoints with no segments."""
         source, target = self._current_endpoints(subentry_data)
         return {
-            **super()._section_defaults(subentry_data),
-            SECTION_ENDPOINTS: {CONF_SOURCE: source, CONF_TARGET: target},
+            CONF_PATH: {
+                SECTION_ENDPOINTS: {
+                    CONF_SOURCE: as_connection_target(source),
+                    CONF_TARGET: as_connection_target(target),
+                },
+                CONF_SEGMENTS: self._stored_segments(subentry_data),
+            }
         }
 
     def _validate_fields(self, user_input: Mapping[str, object], errors: dict[str, str]) -> None:
-        """Reject endpoints that are never connection endpoints, and a connection from an element to itself."""
-        endpoints = as_mapping(user_input.get(SECTION_ENDPOINTS))
+        """Reject a non-endpoint, a connection to itself, and a segment without a value or a name of its own."""
+        path = as_mapping(user_input.get(CONF_PATH))
+        endpoints = as_mapping(path.get(SECTION_ENDPOINTS))
         source = connection_target_name(endpoints.get(CONF_SOURCE))
         target = connection_target_name(endpoints.get(CONF_TARGET))
-        self._validate_endpoint(source, SECTION_ENDPOINTS, errors)
-        self._validate_endpoint(target, SECTION_ENDPOINTS, errors)
+        self._validate_endpoint(source, CONF_PATH, errors)
+        self._validate_endpoint(target, CONF_PATH, errors)
         if source and target and source == target:
-            errors[SECTION_ENDPOINTS] = "cannot_connect_to_self"
+            errors[CONF_PATH] = "cannot_connect_to_self"
+        stored = path.get(CONF_SEGMENTS)
+        segments = [as_mapping(segment) for segment in stored] if isinstance(stored, list) else []
+        if (problem := item_name_problem(segments)) is not None:
+            errors[CONF_PATH] = "segment_name_required" if problem == "required" else "segment_name_exists"
+        for segment in segments:
+            segment_type = segment.get(CONF_SEGMENT_TYPE)
+            field = next((field for kind, field in SEGMENT_FIELDS.items() if kind == segment_type), None)
+            if field is None or not has_input_value(segment.get(field)):
+                errors[CONF_PATH] = "segment_value_required"
 
     def _config_fields(
         self, user_input: Mapping[str, object], sections: Mapping[str, Mapping[str, object]]
     ) -> dict[str, object]:
-        """Return the endpoints with the source and target as connection targets."""
-        _ = user_input
-        endpoints = sections[SECTION_ENDPOINTS]
-        return {
-            SECTION_ENDPOINTS: {
-                key: normalize_connection_target(value) if key in (CONF_SOURCE, CONF_TARGET) else value
-                for key, value in endpoints.items()
-            }
-        }
+        """Return the endpoints and segments, which the path selector reports as HAEO stores them."""
+        _ = sections
+        return dict(as_mapping(user_input.get(CONF_PATH)))

@@ -411,7 +411,8 @@ def test_config_advanced_mode(config: dict[str, JsonValueType], expected: bool) 
     [
         pytest.param(3, True, id="before_v1_4_is_migrated"),
         pytest.param(None, True, id="no_minor_version_is_migrated"),
-        pytest.param(4, False, id="current_export_passes_through"),
+        pytest.param(4, False, id="v1_4_export_passes_through"),
+        pytest.param(7, False, id="current_export_needs_no_migration"),
     ],
 )
 def test_migrate_participants_for_diag_only_migrates_older_exports(

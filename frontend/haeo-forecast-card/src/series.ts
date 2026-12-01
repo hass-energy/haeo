@@ -1,3 +1,4 @@
+import type { SubscribingConnection } from "./frontend-version";
 import type { HassLocaleSettings } from "./locale-format";
 import type {
   ForecastCardConfig,
@@ -29,6 +30,7 @@ interface HassLike {
   language?: string;
   locale?: HassLocaleSettings;
   config?: { time_zone?: string };
+  connection?: SubscribingConnection;
 }
 
 export type { HassEntityState, HassLike };

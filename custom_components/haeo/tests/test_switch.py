@@ -297,6 +297,7 @@ async def test_setup_creates_switch_entities_for_policy_rule_enabled(
         {
             CONF_RULES: [
                 {
+                    "id": "export-policy",
                     "name": "Export policy",
                     CONF_POLICY_ENABLED: True,
                     "price": as_constant_value(0.05),

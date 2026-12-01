@@ -113,6 +113,8 @@ You see and control the browser only through the ./browse command, run with the 
   ./browse giveup REASON     Stop if you cannot complete the task.
 
 Each action prints the page as it is afterwards. Refs change, so use refs from the latest output.
+Run one ./browse command per Bash call, with nothing else in it: no ;, &&, ||, pipes, or cd.
+Anything else is refused. If a command is refused, run it again as a single ./browse command.
 
 Work the way a careful user would. Read labels and help text, make the choices you believe are right,
 and check that the result took effect before you finish. Pick entities from what the interface offers.

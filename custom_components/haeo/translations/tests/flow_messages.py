@@ -67,6 +67,8 @@ def _strings(node: ast.expr | None, function: Function, tree: ast.FunctionDef | 
     """Return the string constants an expression can hold."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return {node.value}
+    if isinstance(node, ast.IfExp):
+        return _strings(node.body, function, tree) | _strings(node.orelse, function, tree)
     if not isinstance(node, ast.Name):
         return set()
     found = {

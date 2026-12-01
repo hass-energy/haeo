@@ -90,7 +90,7 @@ Click **Buffer** to add one, choose **Reserve: keep energy** as its kind, then p
 Then set the requirement and the cost of falling short:
 
 - **Window**: 12 hours covers an outage overnight.
-- **Level**: 15%, so the reserve sits on top of 15% charge rather than the battery's 10% min charge, as a margin against the forecast being wrong.
+- **Base level**: 15%, so the reserve sits on top of 15% charge rather than the battery's 10% min charge, as a margin against the forecast being wrong.
 - **Shortfall cost**: \$0.05 per kWh short, for every hour the shortfall lasts.
 
 ```guide
@@ -128,7 +128,7 @@ Click **Buffer** to add another, choose **Headroom: keep empty space** as its ki
 
 - **Window**: 1 hour.
     With no loads or generation it does not change what the headroom holds.
-- **Level**: 90%.
+- **Base level**: 90%.
 - **Shortfall cost**: \$0.50 per kWh past the headroom, for every hour it lasts.
 
 ```guide

@@ -1,26 +1,27 @@
 """Connection element adapter for model layer integration."""
 
+from collections import Counter
 from collections.abc import Mapping
 from typing import Final, Literal
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.output_utils import expect_output_data
 from custom_components.haeo.core.const import ConnectivityLevel
 from custom_components.haeo.core.model import ModelElementConfig, ModelOutputName, ModelOutputValue
 from custom_components.haeo.core.model.elements import MODEL_ELEMENT_TYPE_CONNECTION
 from custom_components.haeo.core.model.elements.connection import CONNECTION_POWER
+from custom_components.haeo.core.model.elements.segments import SegmentSpec
 from custom_components.haeo.core.model.output_data import OutputData
 from custom_components.haeo.core.schema import extract_connection_target
 from custom_components.haeo.core.schema.elements import ElementType
 from custom_components.haeo.core.schema.elements.buffer import BufferRole
 from custom_components.haeo.core.schema.elements.connection import (
-    CONF_EFFICIENCY_SOURCE_TARGET,
-    CONF_MAX_POWER_SOURCE_TARGET,
-    CONF_PRICE_SOURCE_TARGET,
+    CONF_SEGMENTS,
     ELEMENT_TYPE,
     SECTION_ENDPOINTS,
     ConnectionConfigData,
+    SegmentData,
 )
-from custom_components.haeo.core.schema.sections import SECTION_EFFICIENCY, SECTION_POWER_LIMITS, SECTION_PRICING
 
 type ConnectionOutputName = Literal["connection_power"]
 
@@ -33,6 +34,28 @@ CONNECTION_DEVICE_NAMES: Final[frozenset[ConnectionDeviceName]] = frozenset(
 )
 
 
+def _segment_spec(segment: SegmentData) -> SegmentSpec:
+    """Return the model's specification of a configured segment, whose input has the model's field name."""
+    match segment["segment_type"]:
+        case "power_limit":
+            return {"segment_type": "power_limit", "max_power": segment.get("max_power")}
+        case "pricing":
+            return {"segment_type": "pricing", "price": segment.get("price")}
+        case "efficiency":
+            return {"segment_type": "efficiency", "efficiency": segment.get("efficiency")}
+
+
+def _segment_names(segments: list[SegmentData]) -> list[str]:
+    """Name each segment by its type, numbering a type from its second segment on."""
+    seen: Counter[str] = Counter()
+    names: list[str] = []
+    for segment in segments:
+        seen[segment["segment_type"]] += 1
+        count = seen[segment["segment_type"]]
+        names.append(segment["segment_type"] if count == 1 else f"{segment['segment_type']}_{count}")
+    return names
+
+
 class ConnectionAdapter:
     """Adapter for Connection elements."""
 
@@ -42,6 +65,7 @@ class ConnectionAdapter:
     can_source: bool = False
     can_sink: bool = False
     switchboard: bool = False
+    side: BusKind | None = None
     device_names: frozenset[ConnectionDeviceName] = CONNECTION_DEVICE_NAMES
     buffer_roles: frozenset[BufferRole] = frozenset()
 
@@ -53,23 +77,11 @@ class ConnectionAdapter:
                 "name": config["name"],
                 "source": extract_connection_target(config[SECTION_ENDPOINTS]["source"]),
                 "target": extract_connection_target(config[SECTION_ENDPOINTS]["target"]),
-                # The limit and price apply to the power entering the connection, before
-                # its losses, where the connection power sensor measures, so a connection
-                # at its limit reads the limit.
-                "segments": {
-                    "power_limit": {
-                        "segment_type": "power_limit",
-                        "max_power": config[SECTION_POWER_LIMITS].get(CONF_MAX_POWER_SOURCE_TARGET),
-                    },
-                    "pricing": {
-                        "segment_type": "pricing",
-                        "price": config[SECTION_PRICING].get(CONF_PRICE_SOURCE_TARGET),
-                    },
-                    "efficiency": {
-                        "segment_type": "efficiency",
-                        "efficiency": config[SECTION_EFFICIENCY].get(CONF_EFFICIENCY_SOURCE_TARGET),
-                    },
-                },
+                # Power passes through the segments in the order they are listed. The
+                # connection power sensor measures the power entering its last limit.
+                "segments": dict(
+                    zip(_segment_names(config[CONF_SEGMENTS]), map(_segment_spec, config[CONF_SEGMENTS]), strict=True)
+                ),
             },
         ]
 
