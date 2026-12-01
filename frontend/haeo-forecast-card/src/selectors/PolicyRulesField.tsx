@@ -2,22 +2,10 @@ import { mdiArrowRight, mdiClose, mdiPlus } from "@mdi/js";
 import { useRef } from "preact/hooks";
 import type { JSX } from "preact";
 
-import { NODE_STYLES } from "../element-styles";
 import { InputField } from "./InputField";
 import type { FieldContext } from "./selector-element";
 import type { ConnectedElement, PolicyRule, PolicyRulesConfig, SurfacedRule } from "./types";
-
-function Icon({ path }: { path: string }): JSX.Element {
-  return (
-    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={path} />
-    </svg>
-  );
-}
-
-function elementIcon(elementType: string): string {
-  return (NODE_STYLES[elementType] ?? NODE_STYLES["unknown"])?.icon ?? "";
-}
+import { Icon, elementIcon } from "./icons";
 
 function sameNames(names: string[] | null, other: string[]): boolean {
   const left = [...(names ?? [])].sort();

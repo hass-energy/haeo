@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Final, Literal
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.output_utils import connection_power, expect_output_data
 from custom_components.haeo.core.const import ConnectivityLevel
 from custom_components.haeo.core.model import ModelElementConfig, ModelOutputName, ModelOutputValue
@@ -73,8 +74,7 @@ class DeferrableLoadAdapter:
     can_source: bool = False
     can_sink: bool = True
     switchboard: bool = False
-    dc: bool = False
-    dc_bus: bool = False
+    side: BusKind | None = "ac"
     device_names: frozenset[DeferrableLoadDeviceName] = DEFERRABLE_LOAD_DEVICE_NAMES
     buffer_roles: frozenset[BufferRole] = frozenset({CONF_LOADS})
 

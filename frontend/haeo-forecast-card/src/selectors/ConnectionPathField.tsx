@@ -10,10 +10,10 @@ import {
 import { useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 
-import { NODE_STYLES } from "../element-styles";
 import { InputField } from "./InputField";
 import type { FieldContext } from "./selector-element";
 import type { ConnectionPath, ConnectionPathConfig, InputValue, PathSegment } from "./types";
+import { Icon, elementIcon } from "./icons";
 
 /** Each kind of segment's icon; the kind's name comes from the integration's translations. */
 const SEGMENT_ICONS: Record<string, string> = {
@@ -21,18 +21,6 @@ const SEGMENT_ICONS: Record<string, string> = {
   pricing: mdiCurrencyUsd,
   efficiency: mdiPercentOutline,
 };
-
-function Icon({ path }: { path: string }): JSX.Element {
-  return (
-    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={path} />
-    </svg>
-  );
-}
-
-function elementIcon(elementType: string): string {
-  return (NODE_STYLES[elementType] ?? NODE_STYLES["unknown"])?.icon ?? "";
-}
 
 /** Move the item at `from` to `to` in a copy of the list. */
 function moved<T>(items: T[], from: number, to: number): T[] {

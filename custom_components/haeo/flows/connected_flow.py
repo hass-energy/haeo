@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 import voluptuous as vol
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.registry import ELEMENT_TYPES, is_element_type
 from custom_components.haeo.core.const import CONF_ELEMENT_TYPE
 from custom_components.haeo.core.schema import (
@@ -12,12 +13,7 @@ from custom_components.haeo.core.schema import (
     normalize_connection_target,
 )
 from custom_components.haeo.core.schema.sections import CONF_CONNECTION
-from custom_components.haeo.flows.connection_selector import (
-    BusKind,
-    ConnectedElement,
-    ConnectionSelector,
-    ConnectionTarget,
-)
+from custom_components.haeo.flows.connection_selector import ConnectedElement, ConnectionSelector, ConnectionTarget
 from custom_components.haeo.flows.field_schema import SelectorContext, as_str
 from custom_components.haeo.flows.sectioned_flow import FieldEntries, SectionedElementSubentryFlow
 from custom_components.haeo.flows.sections import build_common_fields
@@ -70,8 +66,8 @@ class ConnectedElementSubentryFlow(SectionedElementSubentryFlow):
         if not is_element_type(element_type):
             return None
         adapter = ELEMENT_TYPES[element_type]
-        if adapter.dc_bus:
-            return "dc"
+        if adapter.side is not None:
+            return adapter.side
         if adapter.switchboard and not self._advanced_mode():
             return "ac"
         return None
@@ -86,7 +82,7 @@ class ConnectedElementSubentryFlow(SectionedElementSubentryFlow):
         stored = connection_target_name(subentry_data.get(CONF_CONNECTION)) if subentry_data else None
         if stored is not None:
             return stored
-        wanted: BusKind = "dc" if ELEMENT_TYPES[self.element_type].dc else "ac"
+        wanted: BusKind = ELEMENT_TYPES[self.element_type].side or "ac"
         targets = self._connection_targets(None)
         ranked = sorted(targets, key=lambda target: 0 if target["bus"] == wanted else 1 if target["bus"] is None else 2)
         return ranked[0]["name"] if ranked else ""

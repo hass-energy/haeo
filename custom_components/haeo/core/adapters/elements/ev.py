@@ -7,6 +7,7 @@ from typing import Final, Literal, NamedTuple
 import numpy as np
 from numpy.typing import NDArray
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.output_utils import (
     connection_power,
     expect_output_data,
@@ -138,8 +139,7 @@ class EvAdapter:
     can_source: bool = True
     can_sink: bool = True
     switchboard: bool = False
-    dc: bool = False
-    dc_bus: bool = False
+    side: BusKind | None = "ac"
     device_names: frozenset[EvDeviceName] = EV_DEVICE_NAMES
     buffer_roles: frozenset[BufferRole] = frozenset({CONF_STORAGE, CONF_LOADS})
 

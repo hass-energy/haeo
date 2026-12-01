@@ -6,6 +6,7 @@ from typing import Final, Literal
 
 import numpy as np
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.output_utils import connection_power, expect_output_data
 from custom_components.haeo.core.const import ConnectivityLevel
 from custom_components.haeo.core.model import ModelElementConfig, ModelOutputName, ModelOutputValue
@@ -83,8 +84,7 @@ class BatteryAdapter:
     can_source: bool = True
     can_sink: bool = True
     switchboard: bool = False
-    dc: bool = True
-    dc_bus: bool = False
+    side: BusKind | None = "dc"
     device_names: frozenset[BatteryDeviceName] = BATTERY_DEVICE_NAMES
     buffer_roles: frozenset[BufferRole] = frozenset({CONF_STORAGE})
 

@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Final, Literal
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.output_utils import (
     connection_power,
     expect_output_data,
@@ -67,8 +68,7 @@ class InverterAdapter:
     can_source: bool = False
     can_sink: bool = False
     switchboard: bool = False
-    dc: bool = False
-    dc_bus: bool = True
+    side: BusKind | None = "dc"
     device_names: frozenset[InverterDeviceName] = INVERTER_DEVICE_NAMES
     buffer_roles: frozenset[BufferRole] = frozenset()
 

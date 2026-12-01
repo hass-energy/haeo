@@ -9,10 +9,12 @@ their element.
 """
 
 from collections.abc import Iterator
-from typing import Literal, TypedDict
+from typing import TypedDict
 
 from homeassistant.helpers.selector import Selector
 import voluptuous as vol
+
+from custom_components.haeo.core.adapters import BusKind
 
 CONNECTION_SELECTOR_TYPE = "haeo_connection"
 
@@ -25,8 +27,6 @@ CONNECTION_STRINGS: dict[str, tuple[str, ...]] = {
     "bus": ("name",),
     "dc_bus": ("name",),
 }
-
-type BusKind = Literal["ac", "dc"]
 
 
 class ConnectedElement(TypedDict):
@@ -92,7 +92,6 @@ __all__ = [
     "CONNECTION_SELECTOR_TYPE",
     "CONNECTION_STRINGS",
     "CONNECTION_TRANSLATION_KEY",
-    "BusKind",
     "ConnectedElement",
     "ConnectionSelector",
     "ConnectionSelectorConfig",

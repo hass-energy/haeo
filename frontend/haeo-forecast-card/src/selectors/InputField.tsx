@@ -8,6 +8,7 @@ import { Readout, shortNumber } from "./Readout";
 import type { ReadoutContent } from "./Readout";
 import type { EntityOption } from "./search";
 import type { InputSelectorConfig, InputValue, SelectorHass, Translate } from "./types";
+import { Icon } from "./icons";
 
 /** The most matches the list renders; a narrower search shows the rest. */
 const MAX_OPTIONS = 100;
@@ -33,14 +34,6 @@ type Choice =
   | { kind: "entity"; option: EntityOption };
 
 let idCounter = 0;
-
-function Icon({ path }: { path: string }): JSX.Element {
-  return (
-    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={path} />
-    </svg>
-  );
-}
 
 function selectedEntities(value: InputValue | undefined): string[] {
   return value?.type === "entity" ? value.value : [];

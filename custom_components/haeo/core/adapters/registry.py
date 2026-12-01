@@ -8,6 +8,7 @@ from typing import (
     runtime_checkable,
 )
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.elements.battery import adapter as battery_adapter
 from custom_components.haeo.core.adapters.elements.battery_section import adapter as battery_section_adapter
 from custom_components.haeo.core.adapters.elements.buffer import adapter as buffer_adapter
@@ -52,12 +53,10 @@ class ElementAdapter(Protocol):
     # elements connect to, which a hub outside advanced mode always has
     switchboard: bool
 
-    # Whether the element's equipment is DC, such as a battery or solar panels,
-    # so it connects to an inverter's DC bus rather than the switchboard by default
-    dc: bool
-
-    # Whether elements connecting to this one join a DC bus, as an inverter's DC side
-    dc_bus: bool
+    # Whether the element's connection point carries AC or DC: DC for equipment such
+    # as a battery or solar panels and for an inverter's DC bus they join, AC for
+    # the grid and loads, and None for a junction or node, which may carry either
+    side: BusKind | None
 
     @property
     def device_names(self) -> frozenset[str]:

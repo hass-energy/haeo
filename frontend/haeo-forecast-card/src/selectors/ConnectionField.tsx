@@ -2,9 +2,9 @@ import { mdiCurrentAc, mdiCurrentDc } from "@mdi/js";
 import { useState } from "preact/hooks";
 import type { JSX } from "preact";
 
-import { NODE_STYLES } from "../element-styles";
 import type { FieldContext } from "./selector-element";
 import type { ConnectionSelectorConfig } from "./types";
+import { elementIcon } from "./icons";
 
 let idCounter = 0;
 
@@ -13,10 +13,6 @@ const BUS_LABELS = {
   dc: "connection.options.dc_bus",
   unknown: "connection.options.bus",
 } as const;
-
-function elementIcon(elementType: string): string {
-  return (NODE_STYLES[elementType] ?? NODE_STYLES["unknown"])?.icon ?? "";
-}
 
 /**
  * Where an element connects: each element it can connect to is shown as a bus
