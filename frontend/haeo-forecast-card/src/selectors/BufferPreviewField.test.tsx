@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BufferPreviewField, summary } from "./BufferPreviewField";
 import type { BufferPreviewResult } from "./BufferPreviewField";
-import { formData } from "./buffer-preview-selector";
+import { BufferPreviewSelectorField, formData } from "./buffer-preview-selector";
 import type { SelectorHass } from "./types";
 
 const HOUR = 3600;
@@ -109,6 +109,12 @@ describe("BufferPreviewField", () => {
     expect(container.querySelector("svg")).not.toBeNull();
   });
 
+  it("shows nothing without a connection to plan through", async () => {
+    await show(undefined);
+
+    expect(container.querySelector("svg")).toBeNull();
+  });
+
   it("shows nothing while the buffer cannot be planned", async () => {
     await show(vi.fn().mockRejectedValue(new Error("needs a battery")) as SelectorHass["callWS"]);
 
@@ -132,6 +138,42 @@ describe("summary", () => {
       current: [0.5, 0.9, 1],
     };
     expect(summary(headroom, t)).toBe('buffer_preview.options.summary_headroom {"held":"30","plan":"70","now":"100"}');
+  });
+});
+
+describe("BufferPreviewSelectorField", () => {
+  it("plans with the values of the form it sits in", async () => {
+    const callWS = vi.fn().mockResolvedValue(RESULT);
+    const form = Object.assign(document.createElement("ha-form"), { data: { name: "Outage", kind: "reserve" } });
+    const host = document.createElement("div");
+    form.append(host);
+    container.append(form);
+    await actAsync(() => {
+      render(
+        <BufferPreviewSelectorField
+          config={{ entry_id: "hub", replaces: "Outage" }}
+          value={undefined}
+          hass={{ states: {}, localize: () => "", callWS: callWS as NonNullable<SelectorHass["callWS"]> }}
+          label="What it would do"
+          helper={undefined}
+          required={false}
+          disabled={false}
+          t={(key) => key}
+          onChange={() => undefined}
+          host={host}
+        />,
+        container
+      );
+    });
+    await settle();
+
+    expect(container.querySelector(".label")?.textContent).toBe("What it would do");
+    expect(callWS).toHaveBeenCalledWith({
+      type: "haeo/buffer_preview",
+      entry_id: "hub",
+      replaces: "Outage",
+      buffer: { name: "Outage", kind: "reserve" },
+    });
   });
 });
 

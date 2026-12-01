@@ -175,6 +175,13 @@ def test_evaluate_matches_an_absent_field_stored_as_none(level: JsonValueType, *
     assert evaluate(task, BEFORE, after)["success"] is success
 
 
+def test_evaluate_matches_list_items_without_their_none_fields() -> None:
+    """A field stored as none inside a list item reads as missing too."""
+    task: Task = {**ADD_TASK, "expect": {**ADD_TASK["expect"], "data": {"forecast": 1.0, "segments": [{"x": 1}]}}}
+    after = {**BEFORE, "new": _sub("load", "Pump", {"forecast": 1.0, "segments": [{"x": 1, "y": {"type": "none"}}]})}
+    assert evaluate(task, BEFORE, after)["success"] is True
+
+
 def test_evaluate_edit() -> None:
     """Editing the named subentry passes; also changing another fails."""
     edited = {**BEFORE, "bat": _sub("battery", "Battery", {"min": 20})}

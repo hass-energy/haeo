@@ -164,15 +164,6 @@ class PolicySubentryFlowHandler(ElementSubentryFlow):
             if errors:
                 return
 
-    @staticmethod
-    def _stored_rule(rule: PolicyRuleValue) -> PolicyRuleConfig:
-        """Return a validated rule, whose price is set, as the policy stores it."""
-        price = rule["price"]
-        if not (is_entity_value(price) or is_constant_value(price)):
-            msg = "A validated rule has a price"
-            raise TypeError(msg)
-        return {**rule, "price": price}
-
     async def _async_save_rules(
         self, user_input: dict[str, Any] | None, errors: dict[str, str]
     ) -> SubentryFlowResult | None:
@@ -191,7 +182,12 @@ class PolicySubentryFlowHandler(ElementSubentryFlow):
             {
                 CONF_ELEMENT_TYPE: ELEMENT_TYPE,
                 CONF_NAME: POLICIES_TITLE,
-                CONF_RULES: [self._stored_rule(rule) for rule in rules],
+                # Validation leaves every rule with a price, which is what the policy stores
+                CONF_RULES: [
+                    {**rule, "price": price}
+                    for rule in rules
+                    if is_entity_value(price := rule["price"]) or is_constant_value(price)
+                ],
             },
         )
 

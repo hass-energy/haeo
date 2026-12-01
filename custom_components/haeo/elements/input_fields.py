@@ -111,12 +111,7 @@ def list_item_placeholders(data: Mapping[str, object], field_path: tuple[str, ..
     """
     if len(field_path) < LIST_ITEM_PATH_LENGTH:
         return {}
-    list_key, index, *_ = field_path
-    items = data[list_key]
-    if not isinstance(items, list | tuple):
-        msg = f"{list_key} is not a list"
-        raise TypeError(msg)
-    return {"item_name": str(items[int(index)][CONF_NAME])}
+    return {"item_name": str(_list_item(data, field_path)[CONF_NAME])}
 
 
 def list_item_key(data: Mapping[str, object], field_path: tuple[str, ...]) -> str:
@@ -124,13 +119,19 @@ def list_item_key(data: Mapping[str, object], field_path: tuple[str, ...]) -> st
 
     The key stays with the item as items are added, moved, or removed around it.
     """
-    list_key, index, *rest = field_path
+    list_key, _index, *rest = field_path
+    return ".".join((list_key, str(_list_item(data, field_path)[CONF_ITEM_ID]), *rest))
+
+
+def _list_item(data: Mapping[str, object], field_path: tuple[str, ...]) -> Mapping[str, object]:
+    """Return the list item a list item field's path leads to."""
+    list_key, index, *_ = field_path
     items = data[list_key]
-    if not isinstance(items, list | tuple):
-        msg = f"{list_key} is not a list"
+    item = items[int(index)] if isinstance(items, list | tuple) else None
+    if not isinstance(item, Mapping):
+        msg = f"{'.'.join(field_path)} leads to no list item"
         raise TypeError(msg)
-    item = items[int(index)]
-    return ".".join((list_key, str(item[CONF_ITEM_ID]), *rest))
+    return item
 
 
 def is_number_field_info(field_info: AnyInputFieldInfo) -> TypeGuard[InputFieldInfo[NumberEntityDescription]]:

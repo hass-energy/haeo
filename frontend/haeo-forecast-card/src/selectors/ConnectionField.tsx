@@ -32,7 +32,7 @@ export function ConnectionField(props: FieldContext<ConnectionSelectorConfig, Co
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (step === undefined || targets.length === 0) {
+    if (step === undefined) {
       return;
     }
     event.preventDefault();

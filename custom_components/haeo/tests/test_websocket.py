@@ -215,6 +215,16 @@ async def test_buffer_preview_reports_what_it_cannot_plan(
     assert connection.send_error.call_args.args[:2] == (1, error)
 
 
+async def test_buffer_preview_needs_a_hub_that_has_planned(hass: HomeAssistant, hub: MockConfigEntry) -> None:
+    """A hub still setting up, with no coordinator yet, has nothing to plan with."""
+    hub.runtime_data.coordinator = None
+
+    connection = await _buffer_preview(hass, BUFFER_FORM)
+
+    connection.send_result.assert_not_called()
+    assert connection.send_error.call_args.args[:2] == (1, "not_found")
+
+
 @pytest.mark.parametrize(
     ("replaces", "elements", "planned_as"),
     [

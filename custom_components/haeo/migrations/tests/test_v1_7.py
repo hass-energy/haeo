@@ -78,7 +78,7 @@ async def test_connections_get_segments_and_other_elements_are_kept(hass: HomeAs
 async def test_connection_input_entities_become_their_segments_entities(
     hass: HomeAssistant, entity_registry: er.EntityRegistry
 ) -> None:
-    """A set field's entity keeps its entity ID as its segment's entity, and an unset field's entity is removed."""
+    """A set field's entity becomes its segment's entity, an unset field's entity is removed, and others stay."""
     entry = MockConfigEntry(domain=DOMAIN, title="Hub", data={CONF_NAME: "Hub"}, version=1, minor_version=6)
     entry.add_to_hass(hass)
     link = _subentry(
@@ -101,6 +101,7 @@ async def test_connection_input_entities_become_their_segments_entities(
     price = _entity(CONF_PRICE_SOURCE_TARGET)
     efficiency = _entity(f"{SECTION_EFFICIENCY}.{CONF_EFFICIENCY_SOURCE_TARGET}")
     limit = _entity(CONF_MAX_POWER_SOURCE_TARGET)
+    power = _entity("connection_power")
 
     assert await v1_7.async_migrate_entry(hass, entry)
 
@@ -109,10 +110,11 @@ async def test_connection_input_entities_become_their_segments_entities(
         return None if entity is None else entity.unique_id.removeprefix(f"{entry.entry_id}_{link.subentry_id}_")
 
     segment_ids = [segment["id"] for segment in entry.subentries[link.subentry_id].data[CONF_SEGMENTS]]
-    assert (_key(price), _key(efficiency), _key(limit)) == (
+    assert (_key(price), _key(efficiency), _key(limit), _key(power)) == (
         f"segments.{segment_ids[0]}.price",
         f"segments.{segment_ids[1]}.efficiency",
         None,
+        "connection_power",
     )
 
 

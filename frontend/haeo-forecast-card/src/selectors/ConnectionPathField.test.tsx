@@ -218,4 +218,55 @@ describe("ConnectionPathField", () => {
     act(() => button("Move Transformer earlier").click());
     expect(searches().map((search) => search.value)).toEqual(["9", ""]);
   });
+
+  it("opens a new connection on the first two elements, with no segments", () => {
+    act(() => {
+      render(
+        <ConnectionPathField
+          config={config}
+          value={undefined}
+          hass={null}
+          label="Connection"
+          helper={undefined}
+          required={true}
+          disabled={false}
+          t={t}
+          onChange={vi.fn()}
+          host={container}
+        />,
+        container
+      );
+    });
+    const ends = Array.from(container.querySelectorAll<HTMLSelectElement>(".path-endpoint select"), (end) => end.value);
+    expect(ends).toEqual(["Inverter", "Switchboard"]);
+    expect(container.querySelectorAll(".path-segment")).toHaveLength(0);
+  });
+
+  it("leaves out a stored segment of a type the editor does not offer", () => {
+    const offered = {
+      power_limit: { field: "max_power", input: input("kW") },
+      pricing: { field: "price", input: input("$/kWh") },
+    };
+    const onChange = vi.fn();
+    act(() => {
+      render(
+        <ConnectionPathField
+          config={{ ...config, segment_types: offered }}
+          value={PATH}
+          hass={null}
+          label="Connection"
+          helper={undefined}
+          required={true}
+          disabled={false}
+          t={t}
+          onChange={onChange}
+          host={container}
+        />,
+        container
+      );
+    });
+    expect(
+      Array.from(container.querySelectorAll<HTMLInputElement>(".path-segment-name"), (name) => name.value)
+    ).toEqual(["Fuse"]);
+  });
 });

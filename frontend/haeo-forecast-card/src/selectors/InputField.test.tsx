@@ -430,6 +430,27 @@ describe("InputField", () => {
     expect(options()).toHaveLength(0);
     expect(closed).not.toHaveBeenCalled();
   });
+
+  it("clears a fixed value with Backspace in an empty input", () => {
+    const onChange = show({ value: { type: "constant", value: 5 } });
+    act(() => field().dispatchEvent(new FocusEvent("focus")));
+    press("Backspace");
+    expect(onChange).toHaveBeenCalledWith({ type: "none" });
+  });
+
+  it("shows what a forecast field's entities combine to under its chips", async () => {
+    const callWS = vi.fn().mockResolvedValue({ times: [0, 3600, 7200], values: [1, 2], days: [] });
+    show({
+      hass: { ...hass, callWS: callWS as NonNullable<SelectorHass["callWS"]> },
+      config: { ...numberConfig, preview: { output_type: "power", boundaries: false, non_negative: true } },
+      value: { type: "entity", value: ["sensor.east"] },
+    });
+    await actAsync(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    expect(callWS).toHaveBeenCalledWith(expect.objectContaining({ type: "haeo/input_preview", entry_id: "hub" }));
+    expect(container.querySelector(".preview-plot")).not.toBeNull();
+  });
 });
 
 describe("the input selector element", () => {
@@ -464,6 +485,29 @@ describe("the input selector element", () => {
     expect(event.detail.value).toEqual({ type: "constant", value: 2 });
     expect(element.value).toEqual({ type: "constant", value: 2 });
     document.body.removeEventListener("value-changed", changed);
+    element.remove();
+  });
+
+  it("shows the label, helper, and whether the field is required or disabled, as Home Assistant sets them", () => {
+    customElements.define("test-haeo-input-state", selectorElement("haeo_input", InputField));
+    const element = document.createElement("test-haeo-input-state") as HaeoSelectorElement<
+      InputSelectorConfig,
+      SchemaValue
+    >;
+    element.hass = hass;
+    element.selector = { haeo_input: numberConfig };
+    element.label = "Capacity";
+    element.helper = "The battery's usable capacity";
+    element.required = true;
+    element.disabled = true;
+    act(() => {
+      document.body.append(element);
+    });
+
+    const root = element.shadowRoot;
+    expect(root?.querySelector(".label")?.textContent).toBe("Capacity *");
+    expect(root?.querySelector(".helper")?.textContent).toBe("The battery's usable capacity");
+    expect(root?.querySelector<HTMLInputElement>("input[role=combobox]")?.disabled).toBe(true);
     element.remove();
   });
 });

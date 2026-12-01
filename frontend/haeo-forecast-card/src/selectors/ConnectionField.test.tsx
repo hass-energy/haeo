@@ -117,6 +117,14 @@ describe("ConnectionField", () => {
     expect(onChange).toHaveBeenCalledWith(target("Switchboard"));
   });
 
+  it("leaves the choice alone on keys other than the arrows", () => {
+    const onChange = show();
+    act(() => {
+      bus("Inverter").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("moves between buses with the arrow keys, wrapping at the ends", () => {
     const onChange = show({ value: target("DC bus") });
     act(() => {

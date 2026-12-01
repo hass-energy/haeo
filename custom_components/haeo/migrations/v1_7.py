@@ -40,9 +40,8 @@ def _entity_keys(config: Mapping[str, object], migrated: Mapping[str, object]) -
         for section, field, _segment_type, _segment_field in v1_7.SEGMENTS_FROM_SECTIONS:
             keys[field] = keys[f"{section}.{field}"] = None
         segments = migrated[CONF_SEGMENTS]
-        if not isinstance(segments, list):
-            return keys
-        for (section, field, segment_field), segment in zip(v1_7.segment_sources(config), segments, strict=True):
+        segment_list = segments if isinstance(segments, list) else []
+        for (section, field, segment_field), segment in zip(v1_7.segment_sources(config), segment_list, strict=True):
             keys[field] = keys[f"{section}.{field}"] = f"{CONF_SEGMENTS}.{segment[CONF_ITEM_ID]}.{segment_field}"
     return keys
 

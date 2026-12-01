@@ -106,10 +106,9 @@ def preview_buffer(
         "buffer_preview", {**hub, name: draft}, periods_seconds, relax_infeasible=relax_infeasible
     )
     with_buffer.optimize()
-    buffer = with_buffer.elements[name]
-    if not isinstance(buffer, Buffer):
-        msg = f"{name} is not a buffer"
-        raise TypeError(msg)
+    buffer = next(
+        element for element in with_buffer.elements.values() if isinstance(element, Buffer) and element.name == name
+    )
     now = build_network("buffer_preview_now", hub, periods_seconds, relax_infeasible=relax_infeasible)
     now.optimize()
     storage = buffer.storage_names

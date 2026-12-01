@@ -15,7 +15,7 @@ from custom_components.haeo import HaeoRuntimeData
 from custom_components.haeo.coordinator import HaeoDataUpdateCoordinator
 from custom_components.haeo.coordinator.tests.helpers import network_double
 from custom_components.haeo.core.adapters.network_builder import build_network
-from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_NAME
+from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_NAME, CONF_RELAX_INFEASIBLE, HUB_SECTION_ADVANCED
 from custom_components.haeo.core.model import Network
 from custom_components.haeo.core.schema.elements import ElementType
 from custom_components.haeo.core.schema.elements.battery import (
@@ -78,6 +78,18 @@ def test_update_interval_is_none_for_event_driven(
     coordinator = HaeoDataUpdateCoordinator(hass, mock_hub_entry)
 
     assert coordinator.update_interval is None
+
+
+@pytest.mark.parametrize("relax", [True, False])
+@pytest.mark.usefixtures("mock_runtime_data")
+def test_relax_infeasible_follows_the_hub_setting(
+    hass: HomeAssistant, mock_hub_entry: MockConfigEntry, *, relax: bool
+) -> None:
+    """Whether an infeasible plan is relaxed is the hub's advanced setting, which previews plan with too."""
+    advanced = {**mock_hub_entry.data[HUB_SECTION_ADVANCED], CONF_RELAX_INFEASIBLE: relax}
+    hass.config_entries.async_update_entry(mock_hub_entry, data={**mock_hub_entry.data, HUB_SECTION_ADVANCED: advanced})
+
+    assert HaeoDataUpdateCoordinator(hass, mock_hub_entry).relax_infeasible is relax
 
 
 async def test_async_initialize_with_empty_input_stores(

@@ -198,8 +198,6 @@ def ws_input_preview(hass: HomeAssistant, connection: ActiveConnection, msg: dic
 
 def _midnights(times: Sequence[float]) -> list[float]:
     """Return the local midnights after the horizon starts and before it ends."""
-    if not times:
-        return []
     day = dt_util.start_of_local_day(dt_util.as_local(dt_util.utc_from_timestamp(times[0])))
     midnights: list[float] = []
     while True:
