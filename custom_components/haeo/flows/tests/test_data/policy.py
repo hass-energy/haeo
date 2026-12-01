@@ -17,6 +17,7 @@ VALID_DATA = [
             CONF_NAME: "Policies",
             CONF_RULES: [
                 {
+                    "id": "solar-export",
                     "name": "Solar Export Policy",
                     CONF_ENABLED: True,
                     CONF_SOURCE: ["Solar"],
@@ -32,6 +33,7 @@ VALID_DATA = [
             CONF_NAME: "Policies",
             CONF_RULES: [
                 {
+                    "id": "any-to-load",
                     "name": "Any to Load",
                     CONF_ENABLED: True,
                     CONF_TARGET: ["Load"],

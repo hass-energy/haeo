@@ -11,9 +11,11 @@ from typing import Literal, TypeGuard, overload
 from homeassistant.components.number import NumberEntityDescription
 from homeassistant.components.switch import SwitchEntityDescription
 
+from custom_components.haeo.core.const import CONF_NAME
 from custom_components.haeo.core.data.util.field_units import has_field_unit
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema.field_hints import CalendarFieldHint, MeterFieldHint
+from custom_components.haeo.core.schema.item_id import CONF_ITEM_ID
 from custom_components.haeo.core.units import localize_currency
 
 
@@ -98,6 +100,40 @@ type AnyInputFieldInfo = InputFieldInfo[NumberEntityDescription] | InputFieldInf
 type InputFieldSection = Mapping[str, AnyInputFieldInfo]
 
 
+# A list item field's path: the list, the item's index, and the field
+LIST_ITEM_PATH_LENGTH = 3
+
+
+def list_item_placeholders(data: Mapping[str, object], field_path: tuple[str, ...]) -> dict[str, str]:
+    """Return the placeholder naming a list item's field: the item's name.
+
+    A path outside a list has none.
+    """
+    if len(field_path) < LIST_ITEM_PATH_LENGTH:
+        return {}
+    return {"item_name": str(_list_item(data, field_path)[CONF_NAME])}
+
+
+def list_item_key(data: Mapping[str, object], field_path: tuple[str, ...]) -> str:
+    """Return the key of a list item's field: its path with the item's identifier in place of its position.
+
+    The key stays with the item as items are added, moved, or removed around it.
+    """
+    list_key, _index, *rest = field_path
+    return ".".join((list_key, str(_list_item(data, field_path)[CONF_ITEM_ID]), *rest))
+
+
+def _list_item(data: Mapping[str, object], field_path: tuple[str, ...]) -> Mapping[str, object]:
+    """Return the list item a list item field's path leads to."""
+    list_key, index, *_ = field_path
+    items = data[list_key]
+    item = items[int(index)] if isinstance(items, list | tuple) else None
+    if not isinstance(item, Mapping):
+        msg = f"{'.'.join(field_path)} leads to no list item"
+        raise TypeError(msg)
+    return item
+
+
 def is_number_field_info(field_info: AnyInputFieldInfo) -> TypeGuard[InputFieldInfo[NumberEntityDescription]]:
     """Narrow a heterogeneous InputFieldInfo to the NumberEntityDescription variant.
 
@@ -169,6 +205,7 @@ def localize_input_fields(groups: InputFieldGroups, currency_symbol: str) -> Inp
 
 
 __all__ = [
+    "LIST_ITEM_PATH_LENGTH",
     "AnyInputFieldInfo",
     "FieldSchemaInfo",
     "InputFieldDefaults",
@@ -178,6 +215,8 @@ __all__ = [
     "InputFieldSection",
     "is_number_field_info",
     "is_switch_field_info",
+    "list_item_key",
+    "list_item_placeholders",
     "localize_input_field",
     "localize_input_fields",
 ]

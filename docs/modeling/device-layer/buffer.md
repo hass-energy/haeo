@@ -104,7 +104,7 @@ Each boundary is held for the period before it, and the first boundary, which ha
 | Generation         | `generation` | Forecast power, the limits on the connections out of each generator       |
 | Batteries          | `storage`    | Stored energy, limits, and the efficiency of their connections            |
 | Window             | `window`     | Hours                                                                     |
-| Level              | `level`      | Share of capacity at each boundary, or unset to use the min or max charge |
+| Base level         | `level`      | Share of capacity at each boundary, or unset to use the min or max charge |
 | Shortfall cost     | `price`      | \$/kWh/h                                                                  |
 
 ## Outputs

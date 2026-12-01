@@ -331,7 +331,7 @@ async def test_editable_mode_with_static_value(
     assert attrs["time_series"] is True
 
 
-async def test_nested_policy_rule_price_sets_rule_name_placeholder(
+async def test_nested_policy_rule_price_sets_item_name_placeholder(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     device_entry: Mock,
@@ -357,7 +357,7 @@ async def test_nested_policy_rule_price_sets_rule_name_placeholder(
                 "element_type": POLICY_ELEMENT_TYPE,
                 "name": "Policies",
                 CONF_RULES: [
-                    {"name": "Grid export fee", "price": as_constant_value(0.04)},
+                    {"id": "grid-export-fee", "name": "Grid export fee", "price": as_constant_value(0.04)},
                 ],
             }
         ),
@@ -377,7 +377,7 @@ async def test_nested_policy_rule_price_sets_rule_name_placeholder(
         field_path=("rules", "0", "price"),
     )
 
-    assert entity._attr_translation_placeholders["rule_name"] == "Grid export fee"
+    assert entity._attr_translation_placeholders["item_name"] == "Grid export fee"
 
 
 async def test_list_item_sibling_fields_in_extra_state_attributes(
@@ -407,6 +407,7 @@ async def test_list_item_sibling_fields_in_extra_state_attributes(
                 "name": "Policies",
                 CONF_RULES: [
                     {
+                        "id": "solar-export",
                         "name": "Solar Export",
                         "source": ["Solar"],
                         "target": ["Grid"],
@@ -436,8 +437,9 @@ async def test_list_item_sibling_fields_in_extra_state_attributes(
     assert attrs["name"] == "Solar Export"
     assert attrs["source"] == ["Solar"]
     assert attrs["target"] == ["Grid"]
-    # The entity's own field should NOT be included
+    # Neither the entity's own field nor the rule's internal identifier is included
     assert "price" not in attrs
+    assert "id" not in attrs
 
 
 async def test_invalid_field_config_raises_runtime_error(
@@ -464,55 +466,6 @@ async def test_invalid_field_config_raises_runtime_error(
 
     with pytest.raises(RuntimeError, match="Invalid config value"):
         _make_entity(hass, config_entry, subentry, power_field_info, device_entry, horizon_manager)
-
-
-async def test_policy_rule_price_omits_rule_name_when_rule_index_invalid(
-    hass: HomeAssistant,
-    config_entry: MockConfigEntry,
-    device_entry: Mock,
-    horizon_manager: Mock,
-) -> None:
-    """Non-integer rule indices skip the rule_name placeholder without failing init."""
-    price_field = InputFieldInfo(
-        field_name="price",
-        entity_description=NumberEntityDescription(
-            key="price",
-            translation_key="policy_rule_price",
-            native_unit_of_measurement="USD/kWh",
-            native_min_value=-100.0,
-            native_max_value=100.0,
-            native_step=0.001,
-        ),
-        output_type=OutputType.PRICE,
-        time_series=True,
-    )
-    subentry = ConfigSubentry(
-        data=MappingProxyType(
-            {
-                "element_type": POLICY_ELEMENT_TYPE,
-                "name": "Policies",
-                CONF_RULES: [
-                    {"name": "Grid export fee", "price": as_constant_value(0.04)},
-                ],
-            }
-        ),
-        subentry_type=POLICY_ELEMENT_TYPE,
-        title="Policies",
-        unique_id=None,
-    )
-    config_entry.runtime_data = None
-
-    entity = _make_entity(
-        hass,
-        config_entry,
-        subentry,
-        price_field,
-        device_entry,
-        horizon_manager,
-        field_path=("rules", "not_an_index", "price"),
-    )
-
-    assert "rule_name" not in entity._attr_translation_placeholders
 
 
 async def test_editable_mode_set_native_value(

@@ -79,7 +79,11 @@ from custom_components.haeo.core.schema.elements import ELEMENT_CONFIG_SCHEMAS, 
 from custom_components.haeo.core.schema.elements.conformance import is_element_config_schema
 from custom_components.haeo.core.schema.field_hints import extract_field_hints, extract_list_field_hints
 from custom_components.haeo.core.schema.surfaced_policy import get_surfaced_price_hints
-from custom_components.haeo.elements.field_hints import build_input_fields, build_list_input_fields
+from custom_components.haeo.elements.field_hints import (
+    build_input_fields,
+    build_list_input_fields,
+    build_list_item_fields,
+)
 from custom_components.haeo.elements.input_fields import FieldSchemaInfo
 
 from .input_fields import AnyInputFieldInfo, InputFieldGroups, InputFieldInfo, InputFieldPath, InputFieldSection
@@ -293,6 +297,13 @@ def get_list_input_fields(element_config: Mapping[str, object]) -> InputFieldGro
     return result
 
 
+def get_list_item_fields(element_type: ElementType, list_key: str) -> dict[str, AnyInputFieldInfo]:
+    """Return the input field of every field an element's list items can have, whatever their kind."""
+    return build_list_item_fields(
+        str(element_type), extract_list_field_hints(ELEMENT_CONFIG_SCHEMAS[element_type])[list_key]
+    )
+
+
 def get_surfaced_input_fields(element_type: str | ElementType) -> dict[str, AnyInputFieldInfo]:
     """Return InputFieldInfo objects for surfaced pricing fields.
 
@@ -423,6 +434,7 @@ __all__ = [
     "get_input_field_schema_info",
     "get_input_fields",
     "get_list_input_fields",
+    "get_list_item_fields",
     "get_nested_config_value",
     "get_surfaced_input_fields",
     "iter_input_field_paths",
