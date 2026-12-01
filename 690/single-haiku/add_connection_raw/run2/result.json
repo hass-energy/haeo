@@ -1,0 +1,38 @@
+{
+  "task": "add_connection_raw",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "connection",
+    "name": "Inverter to Switchboard",
+    "endpoints": {
+      "source": {
+        "type": "connection_target",
+        "value": "Inverter"
+      },
+      "target": {
+        "type": "connection_target",
+        "value": "Switchboard"
+      }
+    },
+    "segments": [
+      {
+        "name": "Limit",
+        "segment_type": "power_limit",
+        "max_power": {
+          "type": "constant",
+          "value": 10.0
+        },
+        "id": "5658b87a"
+      }
+    ]
+  },
+  "status": "done",
+  "message": "Added a HAEO connection named 'Inverter to Switchboard' with source Inverter and target Switchboard. It has one Limit segment set to a fixed 10 kW. The success dialog confirmed creation, and the Home hub now lists the connection with 2 entities.",
+  "actions": 10,
+  "looks": 2,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 17.6
+}

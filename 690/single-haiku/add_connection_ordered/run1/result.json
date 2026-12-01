@@ -1,0 +1,47 @@
+{
+  "task": "add_connection_ordered",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "connection",
+    "name": "Inverter to Switchboard",
+    "endpoints": {
+      "source": {
+        "type": "connection_target",
+        "value": "Inverter"
+      },
+      "target": {
+        "type": "connection_target",
+        "value": "Switchboard"
+      }
+    },
+    "segments": [
+      {
+        "name": "Efficiency",
+        "segment_type": "efficiency",
+        "efficiency": {
+          "type": "constant",
+          "value": 96.0
+        },
+        "id": "94ceb848"
+      },
+      {
+        "name": "Limit",
+        "segment_type": "power_limit",
+        "max_power": {
+          "type": "constant",
+          "value": 8.0
+        },
+        "id": "6873be32"
+      }
+    ]
+  },
+  "status": "done",
+  "message": "Added the connection 'Inverter to Switchboard' to the Home hub. Source Inverter, target Switchboard, with two segments in order: Efficiency fixed at 96% (models the 4% transformer loss), then Limit fixed at 8 kW (the switchboard fuse). Saved and re-opened to confirm the settings.",
+  "actions": 14,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 25.8
+}

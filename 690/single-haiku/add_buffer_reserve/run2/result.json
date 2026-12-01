@@ -1,0 +1,44 @@
+{
+  "task": "add_buffer_reserve",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "buffer",
+    "name": "Outage reserve",
+    "participants": {
+      "loads": [
+        "Load"
+      ],
+      "generation": [
+        "Solar"
+      ],
+      "storage": [
+        "Battery"
+      ]
+    },
+    "requirement": {
+      "window": {
+        "type": "constant",
+        "value": 12.0
+      },
+      "level": {
+        "type": "none"
+      }
+    },
+    "pricing": {
+      "shortfall_cost": {
+        "type": "constant",
+        "value": 0.05
+      }
+    },
+    "kind": "reserve"
+  },
+  "status": "done",
+  "message": "Created an HAEO buffer named 'Outage reserve' in the Home hub. Kind: Reserve (keep energy). Window: 12 h (default, kept). Participants: Load (Loads), Solar (Generation), Battery (Batteries). Base level left empty. Shortfall cost left at the default 0.05 $/kWh/h. The buffer's Outage reserve device now shows 6 entities. Caveat: the preview said the battery would still drop to 5% with this buffer, same as the current plan, so I'm not sure the reserve is actually enforced; it needs checking.",
+  "actions": 14,
+  "looks": 1,
+  "screenshots": 1,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 36.2
+}

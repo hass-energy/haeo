@@ -1,0 +1,49 @@
+{
+  "task": "add_buffer_reserve",
+  "repeat": 3,
+  "success": true,
+  "cost_usd": 0.011843910000000003,
+  "turns": 15,
+  "report": "I added an \"Outage reserve\" buffer to the Home hub. It is a reserve that keeps energy in the batteries for a 12-hour window, with Solar counted as generation that keeps producing during the outage.\n\nConfiguration:\n- **Kind:** Reserve (keep energy), not Headroom.\n- **Loads:** Load.\n- **Generation:** Solar.\n- **Batteries:** Battery.\n- **Window:** 12 h, fixed value.\n- **Base level:** left empty.\n- **Shortfall cost:** 0.05 $/kWh/h, the default.\n\nHAEO reported \"Created configuration for Outage reserve\", and the Home hub now lists the buffer with 6 entities. I did not check the saved values by reopening the buffer.\n\nPoints where I hesitated or was unsure:\n- **Preview text:** the \"What it would do\" preview says the batteries go \"as low as 5%\" with this buffer, the same as the current plan. The chart shows the buffer line rising to hold charge, so I went ahead, but I could not reconcile the text with a 12-hour reserve. Check the battery level in the next HAEO run.\n- **Base level:** I left it empty because I didn't know what it sets. It may need a value to guarantee the reserve.\n- **Shortfall cost:** I kept the default 0.05 $/kWh/h. I did not know how strongly HAEO should prioritise the reserve over savings, so this is a guess.\n- **Solar in Generation:** I included Solar because it keeps producing during a cut and should count toward the reserve. I did not check whether HAEO credits it correctly.\n- **Name:** I renamed the buffer from \"Buffer\" to \"Outage reserve\" for clarity. This is a cosmetic choice.\n- **Reserve sizing:** I did not check that the 12-hour window is enough for your actual household load. HAEO works that out from the Load, so the figure should be checked against your real consumption.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "buffer",
+    "name": "Outage reserve",
+    "participants": {
+      "loads": [
+        "Load"
+      ],
+      "generation": [
+        "Solar"
+      ],
+      "storage": [
+        "Battery"
+      ]
+    },
+    "requirement": {
+      "window": {
+        "type": "constant",
+        "value": 12.0
+      },
+      "level": {
+        "type": "none"
+      }
+    },
+    "pricing": {
+      "shortfall_cost": {
+        "type": "constant",
+        "value": 0.05
+      }
+    },
+    "kind": "reserve"
+  },
+  "status": "unfinished",
+  "message": "",
+  "actions": 11,
+  "looks": 1,
+  "screenshots": 1,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 28.6
+}

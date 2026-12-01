@@ -1,0 +1,50 @@
+{
+  "task": "add_grid_amber",
+  "repeat": 2,
+  "success": true,
+  "cost_usd": 0.01573837,
+  "turns": 18,
+  "report": "The grid connection is added to the Home hub, and HAEO reports \"Created configuration for Grid.\"\n\n- **Import price:** Amber Express - Home General Price (`sensor.amber_express_home_general_price`).\n- **Export price:** Amber Express - Home Feed In Price (`sensor.amber_express_home_feed_in_price`).\n- **Import limit:** 55 kW.\n- **Export limit:** 30 kW.\n- **Connection:** Switchboard (AC). This was pre-selected and fits a grid meter.\n- **Name:** \"Grid\" (default).\n\nThe Home hub now shows a Grid device with 12 entities.\n\nI did not check the new entity states after saving.\n\nPoints where I hesitated or made a mistake:\n- **Wrong dialog opened first:** I clicked the top \"Add hub\" button by mistake. That would have created a second home. I closed it without submitting, and the Hubs list still shows only \"Home\".\n- **Export limit field:** The default 100 kW export limit was a selected chip, and I had to remove it before typing 30. I then picked the \"Fixed value 30 kW\" option. Both limits show as fixed values in the final form, but I did not reopen the saved entry to confirm them.\n- **Import price choice:** The picker's \"Add all\" option would have added both price sensors to one field. I picked only the General Price for import and only the Feed In Price for export, as you described.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "grid",
+    "name": "Grid",
+    "pricing": {
+      "price_source_target": {
+        "type": "entity",
+        "value": [
+          "sensor.amber_express_home_general_price"
+        ]
+      },
+      "price_target_source": {
+        "type": "entity",
+        "value": [
+          "sensor.amber_express_home_feed_in_price"
+        ]
+      }
+    },
+    "power_limits": {
+      "max_power_source_target": {
+        "type": "constant",
+        "value": 55.0
+      },
+      "max_power_target_source": {
+        "type": "constant",
+        "value": 30.0
+      }
+    },
+    "connection": {
+      "type": "connection_target",
+      "value": "Switchboard"
+    }
+  },
+  "status": "unfinished",
+  "message": "",
+  "actions": 16,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 28.4
+}

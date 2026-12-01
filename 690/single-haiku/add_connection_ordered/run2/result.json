@@ -1,0 +1,47 @@
+{
+  "task": "add_connection_ordered",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "connection",
+    "name": "Inverter to Switchboard",
+    "endpoints": {
+      "source": {
+        "type": "connection_target",
+        "value": "Inverter"
+      },
+      "target": {
+        "type": "connection_target",
+        "value": "Switchboard"
+      }
+    },
+    "segments": [
+      {
+        "name": "Efficiency",
+        "segment_type": "efficiency",
+        "efficiency": {
+          "type": "constant",
+          "value": 96.0
+        },
+        "id": "c4cf682b"
+      },
+      {
+        "name": "Limit",
+        "segment_type": "power_limit",
+        "max_power": {
+          "type": "constant",
+          "value": 8.0
+        },
+        "id": "1c163608"
+      }
+    ]
+  },
+  "status": "done",
+  "message": "Added a connection named 'Inverter to Switchboard' to the Home hub, from Inverter (source) to Switchboard (target). It has two segments in order: an Efficiency segment fixed at 96% (the 4% transformer loss), then a Limit segment fixed at 8 kW (the switchboard fuse). HAEO confirmed 'Created configuration for Inverter to Switchboard', and the Home hub now lists the connection with 3 entities.",
+  "actions": 13,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 21.7
+}

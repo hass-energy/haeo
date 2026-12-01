@@ -1,0 +1,41 @@
+{
+  "task": "add_load_forecast",
+  "repeat": 3,
+  "success": true,
+  "cost_usd": 0.00917477,
+  "turns": 12,
+  "report": "I added a \"Household\" load to the Home HAEO hub. It shows up as its own device with 12 entities.\n\n- **Name:** Household\n- **Connection:** Switchboard (AC), the default. Household loads sit on the AC side, so I left it.\n- **Forecast:** two sensors in the same field:\n  - `sensor.sigen_plant_consumed_power_forecast`, the Sigen consumed power forecast.\n  - `sensor.sigen_plant_consumed_power`, the current consumed power sensor.\n\nThe form's combined preview changed to \"now 0.501 kW\" after I added the current sensor, which confirms it is being used as the current value. I did not reopen the saved entry to check it afterwards.\n\nPoints where I hesitated or was unsure:\n- The form had no separate field for a current power sensor, so I put the current sensor into the Forecast field alongside the forecast sensor. I inferred from the preview that this is how HAEO takes the current value, but I did not find documentation to confirm it.\n- I chose the name \"Household\" myself. The task did not specify one.\n- I left the Shedding section at its defaults without reading it, since the task did not mention shedding.\n- I kept the Switchboard connection without checking whether the Sigen consumed power sensor measures the whole house or only part of it, which would change where the load belongs.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "load",
+    "name": "Household",
+    "forecast": {
+      "forecast": {
+        "type": "entity",
+        "value": [
+          "sensor.sigen_plant_consumed_power_forecast",
+          "sensor.sigen_plant_consumed_power"
+        ]
+      }
+    },
+    "curtailment": {
+      "curtailment": {
+        "type": "constant",
+        "value": false
+      }
+    },
+    "connection": {
+      "type": "connection_target",
+      "value": "Switchboard"
+    }
+  },
+  "status": "done",
+  "message": "Added a Load named 'Household' to the Home HAEO hub. Connection is Switchboard (AC). Forecast field contains sensor.sigen_plant_consumed_power_forecast and sensor.sigen_plant_consumed_power (current value, which the form's combined preview shows as 'now 0.501 kW' then the forecast). The Household load device now appears with 12 entities; the hub shows 61 entities.",
+  "actions": 9,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 18.1
+}

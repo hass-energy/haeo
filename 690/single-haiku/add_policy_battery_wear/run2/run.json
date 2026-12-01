@@ -1,0 +1,39 @@
+{
+  "task": "add_policy_battery_wear",
+  "repeat": 2,
+  "success": true,
+  "cost_usd": 0.018725080000000005,
+  "turns": 16,
+  "report": "HAEO now charges $0.01 for every kWh discharged from your battery, wherever it goes.\n\nI set this in the Battery element's Pricing section: Discharge cost is a fixed 0.01 $/kWh. Reopening the battery confirmed the value saved. HAEO also created a \"Policies\" element containing one rule, \"Battery discharge cost\": From Battery, To Any, at 0.01 $/kWh. The \"To: Any\" setting is what makes it apply to every destination (load, grid, or otherwise). I left that rule unchanged.\n\nItems I hesitated over or want you to check:\n- **Auto-created Policies element:** I did not add it myself. HAEO created it when I saved the battery's discharge cost. I'm not certain whether it is a generic mechanism or a second copy of the same charge. Please confirm it is the only discharge charge you want and that it doesn't double-count the battery's Discharge cost field.\n- **Units:** I used the \"Fixed value 0.01 $/kWh\" option from the picker. I didn't check whether this HAEO build expects other units somewhere else, but the field itself shows $/kWh.\n- **Other pricing fields:** I left Salvage value and Charge cost empty, and I did not change the Battery efficiency or Advanced sections.\n- **Forecast entities:** The picker offered Amber price sensors for this field. I chose a fixed value instead because you asked for a flat 1 cent, not a price that follows the forecast.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "policy",
+    "name": "Policies",
+    "rules": [
+      {
+        "id": "2b55a634",
+        "name": "Battery discharge cost",
+        "enabled": {
+          "type": "constant",
+          "value": true
+        },
+        "price": {
+          "type": "constant",
+          "value": 0.01
+        },
+        "source": [
+          "Battery"
+        ]
+      }
+    ]
+  },
+  "status": "unfinished",
+  "message": "",
+  "actions": 14,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 31.5
+}

@@ -1,0 +1,43 @@
+{
+  "task": "add_connection_raw",
+  "repeat": 2,
+  "success": true,
+  "cost_usd": 0.01041967,
+  "turns": 14,
+  "report": "I added the connection from the Inverter to the Switchboard with a 10 kW limit. HAEO confirmed it was created, and the Home hub now lists \"Inverter to Switchboard\" as a Connection with 2 entities.\n\n- **Connection setup:** Source is Inverter and target is Switchboard. Both were already selected when the form opened, so I left them alone.\n- **Limit:** I added a Limit segment and picked the \"Fixed value 10 kW\" option. The unit shown was kW, which matches the cable rating.\n- **Name:** I renamed the connection from the default \"Connection\" to \"Inverter to Switchboard\". You didn't ask for a name, so rename it if you prefer another.\n\nI also hesitated in these places:\n- **Wrong dialog first:** My first click was the Home hub's Configure button, which opened the optimizer's planning-horizon settings. I closed it without changing anything.\n- **Limit type:** The segment options were Limit, Price, and Efficiency. I chose Limit because a cable rating is a power cap. I did not check how the other segment types behave.\n- **Direction:** The form says a connection is one-way and that the reverse direction needs a second connection. Your cable limit applies from the inverter to the switchboard, so I created only that one.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "connection",
+    "name": "Inverter to Switchboard",
+    "endpoints": {
+      "source": {
+        "type": "connection_target",
+        "value": "Inverter"
+      },
+      "target": {
+        "type": "connection_target",
+        "value": "Switchboard"
+      }
+    },
+    "segments": [
+      {
+        "name": "Limit",
+        "segment_type": "power_limit",
+        "max_power": {
+          "type": "constant",
+          "value": 10.0
+        },
+        "id": "5658b87a"
+      }
+    ]
+  },
+  "status": "done",
+  "message": "Added a HAEO connection named 'Inverter to Switchboard' with source Inverter and target Switchboard. It has one Limit segment set to a fixed 10 kW. The success dialog confirmed creation, and the Home hub now lists the connection with 2 entities.",
+  "actions": 10,
+  "looks": 2,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 17.6
+}

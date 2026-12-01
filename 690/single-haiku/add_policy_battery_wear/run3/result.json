@@ -1,0 +1,34 @@
+{
+  "task": "add_policy_battery_wear",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "policy",
+    "name": "Policies",
+    "rules": [
+      {
+        "id": "e86c0395",
+        "name": "Battery wear",
+        "enabled": {
+          "type": "constant",
+          "value": true
+        },
+        "price": {
+          "type": "constant",
+          "value": 0.01
+        },
+        "source": [
+          "Battery"
+        ]
+      }
+    ]
+  },
+  "status": "done",
+  "message": "Added a HAEO Policy rule named 'Battery wear': From = Battery, To = Any, price = fixed 0.01 $/kWh. Every kWh discharged from the battery now carries a 1-cent cost, wherever it goes. Verified the saved rule by reopening the Policies element; the dialog was then closed without further changes.",
+  "actions": 14,
+  "looks": 1,
+  "screenshots": 1,
+  "failed_commands": 1,
+  "errors_shown": 0,
+  "seconds": 27.0
+}

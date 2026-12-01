@@ -1,0 +1,39 @@
+{
+  "task": "add_policy_battery_wear",
+  "repeat": 3,
+  "success": true,
+  "cost_usd": 0.011881629999999999,
+  "turns": 19,
+  "report": "I added a HAEO Policy rule so every kWh discharged from the battery costs $0.01, wherever the energy goes. I reopened the saved rule to confirm it, then closed the dialog without changes.\n\nThe rule is named \"Battery wear\" and has these settings:\n- **From:** Battery\n- **To:** Any (left empty, so it covers every destination)\n- **Price:** fixed 0.01 $/kWh\n\n**Where I hesitated or was unsure:**\n- **Price field:** The price field offered forecast sensors (Amber prices). I deliberately used a fixed value because the wear cost is a constant, not a market price.\n- **Currency and units:** The dropdown labels the value \"$/kWh\", so I took \"1 cent\" to mean 0.01 in that unit. I did not check how HAEO's own currency settings work.\n- **Dropdown selection:** The From selector is a native dropdown that ignored typed text. I used the arrow keys and Enter instead. The screenshot and the saved rule both confirm Battery was chosen.\n- **Rule name:** I renamed the rule \"Battery wear\" for clarity. The task didn't ask for this.\n- **Scope of the policy:** I didn't check whether HAEO already had other Policy rules that might overlap with this one, since the Policies dialog showed only this single rule.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "policy",
+    "name": "Policies",
+    "rules": [
+      {
+        "id": "e86c0395",
+        "name": "Battery wear",
+        "enabled": {
+          "type": "constant",
+          "value": true
+        },
+        "price": {
+          "type": "constant",
+          "value": 0.01
+        },
+        "source": [
+          "Battery"
+        ]
+      }
+    ]
+  },
+  "status": "done",
+  "message": "Added a HAEO Policy rule named 'Battery wear': From = Battery, To = Any, price = fixed 0.01 $/kWh. Every kWh discharged from the battery now carries a 1-cent cost, wherever it goes. Verified the saved rule by reopening the Policies element; the dialog was then closed without further changes.",
+  "actions": 14,
+  "looks": 1,
+  "screenshots": 1,
+  "failed_commands": 1,
+  "errors_shown": 0,
+  "seconds": 27.0
+}

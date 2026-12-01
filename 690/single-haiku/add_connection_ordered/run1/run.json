@@ -1,0 +1,52 @@
+{
+  "task": "add_connection_ordered",
+  "repeat": 1,
+  "success": true,
+  "cost_usd": 0.0115881,
+  "turns": 17,
+  "report": "I added the connection \"Inverter to Switchboard\" to the Home hub. It goes from Inverter to Switchboard and has two segments, applied in this order:\n\n1. **Efficiency**, fixed at 96%, for the 4% transformer loss.\n2. **Limit**, fixed at 8 kW, for the switchboard fuse.\n\nI reopened the saved connection and both segments were there with those values. I closed it without changes.\n\nPoints where I hesitated or was unsure:\n\n- **Segment order:** I put Efficiency before Limit because the 8 kW cap applies to power that arrives at the switchboard, after the loss. I chose that order from the wording of the task and the picker's \"applied in order\" text, not from documentation.\n- **Efficiency units:** The picker offered \"Fixed value 96 %\", so I entered 96 rather than 0.96. I took the picker's unit as correct without checking how HAEO stores it.\n- **Limit direction:** The Limit segment is meant to cap power, and I assumed it caps power passing through the connection in its direction. I did not confirm this beyond the label.\n- **Connection direction:** The form's Source and Target already read Inverter and Switchboard, so I did not change them. The help text says a second connection is needed for power flowing the other way. I did not add one, since the task only asked for this path.\n- **Unused fields:** I left the Price segment and any entity-based values unused. The task did not call for them.\n- **Connection name:** I renamed the default \"Connection\" to \"Inverter to Switchboard\". That is my own choice and is easy to change.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "connection",
+    "name": "Inverter to Switchboard",
+    "endpoints": {
+      "source": {
+        "type": "connection_target",
+        "value": "Inverter"
+      },
+      "target": {
+        "type": "connection_target",
+        "value": "Switchboard"
+      }
+    },
+    "segments": [
+      {
+        "name": "Efficiency",
+        "segment_type": "efficiency",
+        "efficiency": {
+          "type": "constant",
+          "value": 96.0
+        },
+        "id": "94ceb848"
+      },
+      {
+        "name": "Limit",
+        "segment_type": "power_limit",
+        "max_power": {
+          "type": "constant",
+          "value": 8.0
+        },
+        "id": "6873be32"
+      }
+    ]
+  },
+  "status": "done",
+  "message": "Added the connection 'Inverter to Switchboard' to the Home hub. Source Inverter, target Switchboard, with two segments in order: Efficiency fixed at 96% (models the 4% transformer loss), then Limit fixed at 8 kW (the switchboard fuse). Saved and re-opened to confirm the settings.",
+  "actions": 14,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 25.8
+}

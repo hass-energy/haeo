@@ -1,0 +1,39 @@
+{
+  "task": "add_policy_battery_wear",
+  "repeat": 1,
+  "success": true,
+  "cost_usd": 0.014329870000000005,
+  "turns": 12,
+  "report": "I set the battery's discharge cost to 0.01 $/kWh. HAEO saved it and also created a Policy rule that applies the same charge to every destination.\n\n- **Battery element:** Discharge cost is now a fixed 0.01 $/kWh. I reopened the dialog and confirmed the value saved.\n- **Policies device (new):** Submitting created a rule named \"Battery discharge cost\" with From = Battery, To = Any, and price 0.01 $/kWh. That matches \"wherever that energy goes.\" I didn't create this rule directly. HAEO appears to have generated it from the battery setting. I closed the Policies dialog without changes.\n\nI didn't check the optimizer's results. I also didn't change anything else on the battery.\n\nPoints where I hesitated or am unsure:\n- **Possible double charge:** The battery's own Discharge cost field and the new Policy rule both charge 0.01 $/kWh on battery discharge. I don't know whether HAEO counts both, which would make the effective cost 0.02 $/kWh. I left both in place because I couldn't tell from the interface which one is intended. If you want only one, I'd keep the Policy rule (it covers every destination) and clear the battery's Discharge cost field, but I didn't make that change.\n- **Auto-created rule:** I didn't expect HAEO to add a Policies device. I only noticed it after submitting, and I didn't confirm whether it's a normal side effect of this setting.\n- **Unit choice:** I read \"1 cent\" as 0.01 $/kWh, which the field's unit suggests.\n- **Dialog close:** Escape didn't close the battery dialog, so I used its Close button. That is a minor UI detail, not a config change.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "policy",
+    "name": "Policies",
+    "rules": [
+      {
+        "id": "911ae154",
+        "name": "Battery discharge cost",
+        "enabled": {
+          "type": "constant",
+          "value": true
+        },
+        "price": {
+          "type": "constant",
+          "value": 0.01
+        },
+        "source": [
+          "Battery"
+        ]
+      }
+    ]
+  },
+  "status": "unfinished",
+  "message": "",
+  "actions": 10,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 28.8
+}

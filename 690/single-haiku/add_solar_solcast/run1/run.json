@@ -1,0 +1,42 @@
+{
+  "task": "add_solar_solcast",
+  "repeat": 1,
+  "success": true,
+  "cost_usd": 0.005406810000000001,
+  "turns": 8,
+  "report": "I added the solar element to the Home hub and it now shows up as a \"Solar\" device with 4 entities. The hub went from 6 to 7 devices and from 57 to 61 entities.\n\n- **Name:** Solar (the default).\n- **Connection:** Inverter, DC. Your panels feed the inverter, so I kept the default.\n- **Forecast:** the three Solcast sensors, added with \"Add all 3\": `sensor.solcast_pv_forecast_forecast_today`, `sensor.solcast_pv_forecast_forecast_tomorrow`, and `sensor.solcast_pv_forecast_forecast_day_3`. The combined forecast preview showed values, rising to about 23.2 kW.\n- **Curtailment:** left at its default.\n\nI did not check the entity states after saving.\n\nPoints where I hesitated or was unsure:\n- I picked \"Inverter, DC\" for the connection without a second look. That is the right choice for panels feeding the inverter, but I was going on your description rather than on anything HAEO showed me.\n- I left Curtailment alone. I don't know your export limits or whether you want curtailment modelled, so I did not change it.\n- The forecast picker offered an \"Add all 3\" option that matched the Solcast sensors exactly. I used it, which also made sure I didn't pick up unrelated sensors.\n- I did not check that the solar device's entities are updating with live Solcast values after saving.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "solar",
+    "name": "Solar",
+    "forecast": {
+      "forecast": {
+        "type": "entity",
+        "value": [
+          "sensor.solcast_pv_forecast_forecast_day_3",
+          "sensor.solcast_pv_forecast_forecast_today",
+          "sensor.solcast_pv_forecast_forecast_tomorrow"
+        ]
+      }
+    },
+    "curtailment": {
+      "curtailment": {
+        "type": "constant",
+        "value": true
+      }
+    },
+    "connection": {
+      "type": "connection_target",
+      "value": "Inverter"
+    }
+  },
+  "status": "unfinished",
+  "message": "",
+  "actions": 6,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 13.3
+}

@@ -1,0 +1,85 @@
+{
+  "task": "add_battery",
+  "repeat": 1,
+  "success": true,
+  "cost_usd": 0.021037240000000002,
+  "turns": 17,
+  "report": "The Sigenergy battery is now in HAEO as \"Battery\" under the Home hub, and the hub shows a new Battery device with 21 entities.\n\nI set it up this way:\n- **Connection:** Inverter, DC (the default). The battery sits behind the hybrid inverter, so I left this unchanged.\n- **Capacity:** Sigen Plant Rated Energy Capacity (32.2 kWh).\n- **State of charge:** Sigen Plant Battery State of Charge (12.8 %).\n- **Min charge level:** fixed 5 %, so the battery is never discharged below 5 %.\n- **Max charge power:** Sigen Plant ESS Rated Charging Power (16.8 kW).\n- **Max discharge power:** Sigen Plant ESS Rated Discharging Power (19.2 kW).\n\nI left Max charge level, the efficiency, pricing (salvage, charge and discharge costs) and the advanced options at their defaults, since you didn't mention them.\n\nPoints where I hesitated or made a mistake:\n- **Wrong dialog opened first:** I clicked \"Buffer\" instead of \"Battery\" in the first attempt. I closed the Buffer dialog with its Close button without submitting, and the hub's device list shows no Buffer added.\n- **Battery name:** I kept the default name \"Battery\". You didn't specify a name, so you may want to rename it.\n- **Min charge level as a fixed value:** I used the suggested \"Fixed value 5 %\" rather than a sensor. I took that to be the right way to express a fixed floor.\n- **Max charge level:** You didn't mention an upper limit, so I left it empty. That means the battery can charge to full, which I assumed was intended.\n- **Capacity/SoC units:** The sensors report kWh and %, which HAEO accepted without any conversion. I didn't verify the values in HAEO's own entities after saving.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "battery",
+    "name": "Battery",
+    "storage": {
+      "capacity": {
+        "type": "entity",
+        "value": [
+          "sensor.sigen_plant_rated_energy_capacity"
+        ]
+      },
+      "initial_charge_percentage": {
+        "type": "entity",
+        "value": [
+          "sensor.sigen_plant_battery_state_of_charge"
+        ]
+      }
+    },
+    "limits": {
+      "min_charge_percentage": {
+        "type": "constant",
+        "value": 5.0
+      },
+      "max_charge_percentage": {
+        "type": "none"
+      }
+    },
+    "power_limits": {
+      "max_power_target_source": {
+        "type": "entity",
+        "value": [
+          "sensor.sigen_plant_ess_rated_charging_power"
+        ]
+      },
+      "max_power_source_target": {
+        "type": "entity",
+        "value": [
+          "sensor.sigen_plant_ess_rated_discharging_power"
+        ]
+      }
+    },
+    "pricing": {
+      "salvage_value": {
+        "type": "constant",
+        "value": 0.0
+      }
+    },
+    "efficiency": {
+      "efficiency_source_target": {
+        "type": "constant",
+        "value": 95.0
+      },
+      "efficiency_target_source": {
+        "type": "constant",
+        "value": 95.0
+      }
+    },
+    "advanced": {
+      "charge_limit_cost": {
+        "type": "constant",
+        "value": 100.0
+      }
+    },
+    "connection": {
+      "type": "connection_target",
+      "value": "Inverter"
+    }
+  },
+  "status": "unfinished",
+  "message": "",
+  "actions": 15,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 27.2
+}
