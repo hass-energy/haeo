@@ -1,6 +1,6 @@
 {
   "before": {
-    "01M7YQG3TM1QBVRY9KZS5KZPDR": {
+    "01M8QT7TY7ZCAJZJVSTQC0HRFS": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -36,7 +36,7 @@
         }
       }
     },
-    "01M7YQG3TMPM646EG34HKM85Z8": {
+    "01M8QT7TY7QRT2QX4WY7DWVERE": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -63,7 +63,7 @@
         }
       }
     },
-    "01M7YQG3TMMSF3XCWF86A8GPZK": {
+    "01M8QT7TY70SN60D0XSSCECK9C": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -71,7 +71,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQG3TMV9GKP55CW0J78SJP": {
+    "01M8QT7TY7G3WB2ET3BJ9VRAWC": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -138,7 +138,7 @@
         }
       }
     },
-    "01M7YQG3TM7W2NAKV3FX8S62WG": {
+    "01M8QT7TY7FD1CVJZ8TR4CP0B3": {
       "type": "load",
       "title": "Load",
       "data": {
@@ -160,7 +160,7 @@
         }
       }
     },
-    "01M7YQG3V2SQVH0E6VNNNKK0F6": {
+    "01M8QT7TYK38J5683T0N26PQNM": {
       "type": "network",
       "title": "System",
       "data": {
@@ -170,7 +170,7 @@
     }
   },
   "after": {
-    "01M7YQG3TM1QBVRY9KZS5KZPDR": {
+    "01M8QT7TY7ZCAJZJVSTQC0HRFS": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -206,7 +206,7 @@
         }
       }
     },
-    "01M7YQG3TMPM646EG34HKM85Z8": {
+    "01M8QT7TY7QRT2QX4WY7DWVERE": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -233,7 +233,7 @@
         }
       }
     },
-    "01M7YQG3TMMSF3XCWF86A8GPZK": {
+    "01M8QT7TY70SN60D0XSSCECK9C": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -241,7 +241,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQG3TMV9GKP55CW0J78SJP": {
+    "01M8QT7TY7G3WB2ET3BJ9VRAWC": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -308,7 +308,7 @@
         }
       }
     },
-    "01M7YQG3TM7W2NAKV3FX8S62WG": {
+    "01M8QT7TY7FD1CVJZ8TR4CP0B3": {
       "type": "load",
       "title": "Load",
       "data": {
@@ -330,7 +330,7 @@
         }
       }
     },
-    "01M7YQG3V2SQVH0E6VNNNKK0F6": {
+    "01M8QT7TYK38J5683T0N26PQNM": {
       "type": "network",
       "title": "System",
       "data": {
@@ -338,7 +338,7 @@
         "element_type": "network"
       }
     },
-    "01M7YQHYQYF8Z8P30QDDGZTKQS": {
+    "01M8QT8817TJCE641VTXSAFKQJ": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -349,37 +349,37 @@
             "type": "entity",
             "value": [
               "sensor.energy_production_d3_east",
-              "sensor.energy_production_today_east",
-              "sensor.energy_production_tomorrow_east",
-              "sensor.energy_production_d2_east",
               "sensor.energy_production_d4_east",
               "sensor.energy_production_d5_east",
               "sensor.energy_production_d6_east",
               "sensor.energy_production_d7_east",
-              "sensor.energy_production_today_north",
-              "sensor.energy_production_tomorrow_north",
-              "sensor.energy_production_d2_north",
+              "sensor.energy_production_d2_east",
+              "sensor.energy_production_today_east",
+              "sensor.energy_production_tomorrow_east",
               "sensor.energy_production_d3_north",
               "sensor.energy_production_d4_north",
               "sensor.energy_production_d5_north",
               "sensor.energy_production_d6_north",
               "sensor.energy_production_d7_north",
-              "sensor.energy_production_today_south",
-              "sensor.energy_production_tomorrow_south",
-              "sensor.energy_production_d2_south",
+              "sensor.energy_production_d2_north",
+              "sensor.energy_production_today_north",
+              "sensor.energy_production_tomorrow_north",
               "sensor.energy_production_d3_south",
               "sensor.energy_production_d4_south",
               "sensor.energy_production_d5_south",
               "sensor.energy_production_d6_south",
               "sensor.energy_production_d7_south",
-              "sensor.energy_production_today_west",
-              "sensor.energy_production_tomorrow_west",
-              "sensor.energy_production_d2_west",
+              "sensor.energy_production_d2_south",
+              "sensor.energy_production_today_south",
+              "sensor.energy_production_tomorrow_south",
               "sensor.energy_production_d3_west",
               "sensor.energy_production_d4_west",
               "sensor.energy_production_d5_west",
               "sensor.energy_production_d6_west",
-              "sensor.energy_production_d7_west"
+              "sensor.energy_production_d7_west",
+              "sensor.energy_production_d2_west",
+              "sensor.energy_production_today_west",
+              "sensor.energy_production_tomorrow_west"
             ]
           }
         },

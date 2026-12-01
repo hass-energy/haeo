@@ -1,0 +1,34 @@
+{
+  "task": "add_policy_battery_wear",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "policy",
+    "name": "Policies",
+    "rules": [
+      {
+        "id": "2adbd7b9",
+        "name": "Battery wear",
+        "enabled": {
+          "type": "constant",
+          "value": true
+        },
+        "price": {
+          "type": "constant",
+          "value": 0.01
+        },
+        "source": [
+          "Battery"
+        ]
+      }
+    ]
+  },
+  "status": "done",
+  "message": "Added a HAEO policy rule named 'Battery wear' to the Home hub: From = Battery, To = Any (so every kWh discharged from the battery is charged wherever it goes), price = fixed 0.01 $/kWh. Submitted successfully; the hub now shows a Policies device with 2 entities.",
+  "actions": 10,
+  "looks": 1,
+  "screenshots": 1,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 20.2
+}

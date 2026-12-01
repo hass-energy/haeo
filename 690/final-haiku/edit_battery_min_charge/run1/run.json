@@ -2,9 +2,9 @@
   "task": "edit_battery_min_charge",
   "repeat": 1,
   "success": true,
-  "cost_usd": 0.012159680000000003,
-  "turns": 12,
-  "report": "I raised the battery's Min charge level from a fixed 5% to a fixed 20% and submitted the form. HAEO showed \"Configuration updated successfully\". I reopened the Battery element and it shows \"Fixed value 20 %\". I closed that dialog without submitting again. Nothing else in the battery configuration was changed.\n\nPoints where I hesitated or was unsure:\n- **Which entry to open:** The Battery element is listed under the Home hub, and the hub's device list also shows a \"Battery\" device. I clicked the element entry under the hub. I did not open the device entry.\n- **Fixed value versus sensor:** The Min charge level field accepts either a sensor or a constant. I chose a fixed value because you asked for 20%, not a sensor. I did not check whether a sensor would be a better fit for your setup.\n- **Picker confirmation:** Typing 20 only showed a suggestion. I had to click the \"Fixed value 20 %\" option to commit it. I did this because the field still showed 5 until I did.\n- **Unrelated fields:** The form has other fields with no values set, and some of them (such as Salvage value and the cost fields) look optional. I left them alone. I did not check them for anything that might need attention after the change.",
+  "cost_usd": 0.008882870000000001,
+  "turns": 10,
+  "report": "The Battery's minimum charge level in HAEO is now 20%, up from 5%. HAEO saved it with \"Configuration updated successfully,\" and reopening the Battery configuration shows \"Fixed value 20 %.\"\n\nPoints where I hesitated or was unsure:\n\n- **Fixed value vs. entity:** The Min charge level field accepts either a sensor or a typed number. I entered a fixed value because you gave a number, and I picked the \"Fixed value 20 %\" option the dropdown offered instead of leaving the typed text as is. The result looks the same, but I did not check how HAEO stores the two cases.\n- **Unit:** The field displays \"%\", so I entered 20 as a percentage. I did not separately confirm the stored value's unit.\n- **Other settings:** I changed only the Min charge level. I left the rest of the Battery form (capacity, state of charge, max levels, power limits, pricing) untouched, and I did not check the Advanced or Battery efficiency sections.\n- **Dialog left open:** After verification I did not close the reopened Battery configuration dialog. I did not submit it again, so nothing else changed.",
   "driver_error": null,
   "problems": [],
   "result_data": {
@@ -75,11 +75,11 @@
     }
   },
   "status": "done",
-  "message": "Changed the Battery element's Min charge level from a fixed 5% to a fixed 20% and submitted. HAEO reported 'Configuration updated successfully'; reopening the Battery element confirmed 'Fixed value 20 %'. Nothing else was changed.",
-  "actions": 8,
-  "looks": 2,
+  "message": "Changed the Battery's Min charge level in HAEO from 5% to 20% (fixed value) and saved. Reopening the Battery configuration shows 'Fixed value 20 %', confirming the change.",
+  "actions": 7,
+  "looks": 1,
   "screenshots": 0,
   "failed_commands": 0,
   "errors_shown": 0,
-  "seconds": 15.5
+  "seconds": 14.2
 }

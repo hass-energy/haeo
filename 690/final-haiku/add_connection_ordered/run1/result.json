@@ -1,0 +1,47 @@
+{
+  "task": "add_connection_ordered",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "connection",
+    "name": "Inverter to Switchboard",
+    "endpoints": {
+      "source": {
+        "type": "connection_target",
+        "value": "Inverter"
+      },
+      "target": {
+        "type": "connection_target",
+        "value": "Switchboard"
+      }
+    },
+    "segments": [
+      {
+        "id": "8911c2a3",
+        "name": "Efficiency",
+        "segment_type": "efficiency",
+        "efficiency": {
+          "type": "constant",
+          "value": 96.0
+        }
+      },
+      {
+        "id": "f47c7393",
+        "name": "Limit",
+        "segment_type": "power_limit",
+        "max_power": {
+          "type": "constant",
+          "value": 8.0
+        }
+      }
+    ]
+  },
+  "status": "unfinished",
+  "message": "",
+  "actions": 12,
+  "looks": 1,
+  "screenshots": 1,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 28.2
+}

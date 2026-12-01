@@ -1,0 +1,36 @@
+{
+  "task": "add_load_forecast",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "load",
+    "name": "Household",
+    "forecast": {
+      "forecast": {
+        "type": "entity",
+        "value": [
+          "sensor.sigen_plant_consumed_power_forecast",
+          "sensor.sigen_plant_consumed_power"
+        ]
+      }
+    },
+    "curtailment": {
+      "curtailment": {
+        "type": "constant",
+        "value": false
+      }
+    },
+    "connection": {
+      "type": "connection_target",
+      "value": "Switchboard"
+    }
+  },
+  "status": "done",
+  "message": "Added a Load named 'Household' to the Home HAEO hub on the Switchboard (AC) connection. Its forecast is set to two sensors: sensor.sigen_plant_consumed_power_forecast and the current sensor sensor.sigen_plant_consumed_power (0.501 kW now). The Household device now appears under Home with 12 entities, and the hub shows 7 devices and 61 entities.",
+  "actions": 8,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 16.1
+}

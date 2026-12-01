@@ -1,35 +1,53 @@
 {
-  "runs": 30,
-  "passed": 30,
+  "runs": 36,
+  "passed": 36,
   "success_rate": 1.0,
-  "actions": 11.5,
-  "cost_usd": 0.39,
+  "actions": 9.5,
+  "cost_usd": 0.44,
   "tasks": {
     "add_battery": {
       "runs": 3,
       "passed": 3,
-      "actions": 18,
-      "actions_when_passed": 18,
+      "actions": 16,
+      "actions_when_passed": 16,
       "errors_shown": 0,
-      "seconds": 34.2,
-      "cost_usd": 0.06
+      "seconds": 25.6,
+      "cost_usd": 0.07
     },
     "add_battery_raw": {
       "runs": 3,
       "passed": 3,
-      "actions": 18,
-      "actions_when_passed": 18,
+      "actions": 17,
+      "actions_when_passed": 17,
       "errors_shown": 0,
-      "seconds": 28.9,
-      "cost_usd": 0.05
+      "seconds": 27.9,
+      "cost_usd": 0.07
+    },
+    "add_buffer_reserve": {
+      "runs": 3,
+      "passed": 3,
+      "actions": 15,
+      "actions_when_passed": 15,
+      "errors_shown": 0,
+      "seconds": 32.4,
+      "cost_usd": 0.06
+    },
+    "add_connection_ordered": {
+      "runs": 3,
+      "passed": 3,
+      "actions": 13,
+      "actions_when_passed": 13,
+      "errors_shown": 0,
+      "seconds": 22.9,
+      "cost_usd": 0.03
     },
     "add_connection_raw": {
       "runs": 3,
       "passed": 3,
-      "actions": 7,
-      "actions_when_passed": 7,
+      "actions": 8,
+      "actions_when_passed": 8,
       "errors_shown": 0,
-      "seconds": 15.5,
+      "seconds": 14.8,
       "cost_usd": 0.02
     },
     "add_grid_amber": {
@@ -38,8 +56,8 @@
       "actions": 14,
       "actions_when_passed": 14,
       "errors_shown": 0,
-      "seconds": 24.0,
-      "cost_usd": 0.05
+      "seconds": 25.6,
+      "cost_usd": 0.04
     },
     "add_load_constant": {
       "runs": 3,
@@ -47,52 +65,52 @@
       "actions": 6,
       "actions_when_passed": 6,
       "errors_shown": 0,
-      "seconds": 12.6,
+      "seconds": 13.9,
       "cost_usd": 0.02
     },
     "add_load_forecast": {
       "runs": 3,
       "passed": 3,
-      "actions": 10,
-      "actions_when_passed": 10,
+      "actions": 8,
+      "actions_when_passed": 8,
       "errors_shown": 0,
-      "seconds": 18.5,
+      "seconds": 16.3,
       "cost_usd": 0.03
     },
     "add_policy_battery_wear": {
       "runs": 3,
       "passed": 3,
-      "actions": 16,
-      "actions_when_passed": 16,
+      "actions": 10,
+      "actions_when_passed": 10,
       "errors_shown": 0,
-      "seconds": 48.2,
-      "cost_usd": 0.05
+      "seconds": 20.2,
+      "cost_usd": 0.03
     },
     "add_solar_forecast_solar": {
       "runs": 3,
       "passed": 3,
-      "actions": 67,
-      "actions_when_passed": 67,
+      "actions": 6,
+      "actions_when_passed": 6,
       "errors_shown": 0,
-      "seconds": 56.9,
-      "cost_usd": 0.05
-    },
-    "add_solar_solcast": {
-      "runs": 3,
-      "passed": 3,
-      "actions": 11,
-      "actions_when_passed": 11,
-      "errors_shown": 0,
-      "seconds": 16.9,
+      "seconds": 16.7,
       "cost_usd": 0.03
     },
-    "edit_battery_min_charge": {
+    "add_solar_solcast": {
       "runs": 3,
       "passed": 3,
       "actions": 8,
       "actions_when_passed": 8,
       "errors_shown": 0,
-      "seconds": 15.5,
+      "seconds": 15.7,
+      "cost_usd": 0.02
+    },
+    "edit_battery_min_charge": {
+      "runs": 3,
+      "passed": 3,
+      "actions": 7,
+      "actions_when_passed": 7,
+      "errors_shown": 0,
+      "seconds": 14.2,
       "cost_usd": 0.03
     }
   },

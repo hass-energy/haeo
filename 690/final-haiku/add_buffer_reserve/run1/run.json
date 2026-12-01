@@ -1,0 +1,49 @@
+{
+  "task": "add_buffer_reserve",
+  "repeat": 1,
+  "success": true,
+  "cost_usd": 0.0123875,
+  "turns": 14,
+  "report": "I created the \"Outage reserve\" buffer in HAEO. It is set up as a reserve over a 12 h window, with Load, Solar, and Battery as participants. I didn't reopen the saved configuration to check its values, and one thing in the preview needs your attention.\n\n**What's set up**\n- Buffer name: Outage reserve\n- Kind: Reserve (keep energy)\n- Window: 12 h (already the default)\n- Loads: Load\n- Generation: Solar, so the solar output counts toward the outage\n- Batteries: Battery\n- Shortfall cost: 0.05 $/kWh/h (default, left unchanged)\n- Base level: left empty\n\n**Concern:** The preview said that covering the loads over the window takes up to 24% of battery charge, and that with this buffer the battery would still go as low as 5%, the same as the current plan. So the buffer as configured may not be holding back enough energy for a 12 h outage. Solar probably accounts for the difference in HAEO's model, but a 12 h outage can include night, when solar produces nothing. I can't check this from the preview alone, so please confirm the result in HAEO's forecast or plan before relying on it. The likely fix is to set Base level to a battery reserve value that matches your target, but I didn't know the right number or entity to use.\n\n**Where I hesitated or was unsure**\n- I chose the Reserve kind rather than Headroom, because you want energy kept in the battery for an outage.\n- I left Base level empty. Its only suggestion was the battery state-of-charge sensor, which is not a reserve target, and I had no percentage or energy figure from you.\n- I added Solar as generation because you said it helps during a power cut. I didn't check whether HAEO assumes solar output at night.\n- I kept the default 0.05 $/kWh/h shortfall cost without knowing whether it suits you.\n- I didn't reopen the saved buffer to confirm every field stuck. The success message and the new \"Outage reserve\" entry confirm that it was created.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "buffer",
+    "name": "Outage reserve",
+    "participants": {
+      "loads": [
+        "Load"
+      ],
+      "generation": [
+        "Solar"
+      ],
+      "storage": [
+        "Battery"
+      ]
+    },
+    "requirement": {
+      "window": {
+        "type": "constant",
+        "value": 12.0
+      },
+      "level": {
+        "type": "none"
+      }
+    },
+    "pricing": {
+      "shortfall_cost": {
+        "type": "constant",
+        "value": 0.05
+      }
+    },
+    "kind": "reserve"
+  },
+  "status": "unfinished",
+  "message": "",
+  "actions": 12,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 30.4
+}

@@ -1,0 +1,49 @@
+{
+  "task": "add_buffer_reserve",
+  "repeat": 2,
+  "success": true,
+  "cost_usd": 0.02717875,
+  "turns": 30,
+  "report": "I added an \"Outage reserve\" buffer to HAEO's Home hub, but I'm not confident it will hold 12 hours of backup power. The preview did not show the battery staying above the reserve.\n\n**What I set up:**\n- **Element type:** Buffer, Kind \"Reserve: keep energy\" (not Headroom).\n- **Participants:** Load (house load must keep running), Solar (keeps producing during the outage), and Battery (holds the reserve).\n- **Window:** 12 h, already the default, which matches your outage length.\n- **Shortfall cost:** changed from the default 0.05 $/kWh/h to 10 $/kWh/h, so falling below the reserve is expensive for the optimizer.\n- **Base level:** left empty.\n\nThe success dialog confirmed \"Created configuration for Outage reserve,\" and the hub now lists an \"Outage reserve\" Buffer device with 6 entities.\n\n**Where I hesitated or may have made mistakes:**\n- **Preview did not show the reserve working.** The summary said that covering the loads for the window takes up to 24% of battery charge, and that with this buffer the battery goes as low as 5%, the same as the plan now. I still submitted, so the reserve may not hold in practice. Please check the battery level after the next HAEO run.\n- **Shortfall cost of 10 is my guess.** I tried 1 and then 10, but the preview chart looked the same at both values, and I don't know HAEO's scale. I may have set it too high or too low.\n- **Base level was left empty.** Its only suggestion was the battery state-of-charge sensor, which is a current reading, not a floor. I didn't know what unit it expects, so I didn't set it. You may want a fixed minimum charge here.\n- **Battery is currently at about 12.8%.** That is below what a 12-hour reserve would need, so the reserve can't be met until the battery charges. I didn't address this.\n- **Buffer name.** I renamed it from \"Buffer\" to \"Outage reserve\". That's my choice, not something you asked for.\n- **Preview numbers came from the screen only.** I read them from the screenshot and the accessibility labels, not from the actual HAEO plan.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "buffer",
+    "name": "Outage reserve",
+    "participants": {
+      "loads": [
+        "Load"
+      ],
+      "generation": [
+        "Solar"
+      ],
+      "storage": [
+        "Battery"
+      ]
+    },
+    "requirement": {
+      "window": {
+        "type": "constant",
+        "value": 12.0
+      },
+      "level": {
+        "type": "none"
+      }
+    },
+    "pricing": {
+      "shortfall_cost": {
+        "type": "constant",
+        "value": 10.0
+      }
+    },
+    "kind": "reserve"
+  },
+  "status": "unfinished",
+  "message": "",
+  "actions": 19,
+  "looks": 3,
+  "screenshots": 3,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 60.0
+}

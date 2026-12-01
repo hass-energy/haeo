@@ -1,6 +1,6 @@
 {
   "before": {
-    "01M7YQCEE5W6FDSWE5WRV3N46W": {
+    "01M8QT6WV3PEC5QAV0VD1DFM3R": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -27,7 +27,7 @@
         }
       }
     },
-    "01M7YQCEE5ZQT80A7JVNGFD658": {
+    "01M8QT6WV3V664HQZ46Z1SNY0K": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -35,7 +35,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQCEE5TA4JNXT69Q371027": {
+    "01M8QT6WV35TYWRMEV3RFVS0A9": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -102,7 +102,7 @@
         }
       }
     },
-    "01M7YQCEE54WMGW4122WGVPQQV": {
+    "01M8QT6WV3B1MXK8T51NQM16SP": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -160,7 +160,7 @@
         }
       }
     },
-    "01M7YQCEE5X02K7DFA8DFNE0ZR": {
+    "01M8QT6WV3JKTH8VGVDCG1PKNF": {
       "type": "load",
       "title": "Load",
       "data": {
@@ -182,7 +182,7 @@
         }
       }
     },
-    "01M7YQCEEHJAEXF2DTY4RPGTCR": {
+    "01M8QT6WVE344F51QW70T8RBC5": {
       "type": "network",
       "title": "System",
       "data": {
@@ -192,7 +192,7 @@
     }
   },
   "after": {
-    "01M7YQCEE5W6FDSWE5WRV3N46W": {
+    "01M8QT6WV3PEC5QAV0VD1DFM3R": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -219,7 +219,7 @@
         }
       }
     },
-    "01M7YQCEE5ZQT80A7JVNGFD658": {
+    "01M8QT6WV3V664HQZ46Z1SNY0K": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -227,7 +227,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQCEE5TA4JNXT69Q371027": {
+    "01M8QT6WV35TYWRMEV3RFVS0A9": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -294,7 +294,7 @@
         }
       }
     },
-    "01M7YQCEE54WMGW4122WGVPQQV": {
+    "01M8QT6WV3B1MXK8T51NQM16SP": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -352,7 +352,7 @@
         }
       }
     },
-    "01M7YQCEE5X02K7DFA8DFNE0ZR": {
+    "01M8QT6WV3JKTH8VGVDCG1PKNF": {
       "type": "load",
       "title": "Load",
       "data": {
@@ -374,7 +374,7 @@
         }
       }
     },
-    "01M7YQCEEHJAEXF2DTY4RPGTCR": {
+    "01M8QT6WVE344F51QW70T8RBC5": {
       "type": "network",
       "title": "System",
       "data": {
@@ -382,7 +382,7 @@
         "element_type": "network"
       }
     },
-    "01M7YQD2V7Q12KC5RV0VSWPQR8": {
+    "01M8QT7H6H5CCY4KNJD5P24MZA": {
       "type": "grid",
       "title": "Grid",
       "data": {

@@ -2,9 +2,9 @@
   "task": "add_policy_battery_wear",
   "repeat": 2,
   "success": true,
-  "cost_usd": 0.016467310000000002,
-  "turns": 23,
-  "report": "I set the Battery element's **Discharge cost** to a fixed 0.01 $/kWh (one cent per kWh). The form saved successfully, and I reopened it to confirm the value persisted.\n\nPoints where I hesitated, was unsure, or may have made a mistake:\n\n1. **Choosing the field.** I used the Battery element's \"Discharge cost\" under Pricing. The task says the cost applies \"wherever that energy goes,\" and I couldn't read HAEO's code to confirm that this one field covers every discharge destination (load, grid export, and so on). I took the label at face value.\n2. **Possible alternative.** I considered whether a Policy element was the intended route instead. I went with the Battery field because it is the direct per-battery discharge cost and needs no new element.\n3. **Units.** The field displays \"$/kWh\", so I entered 0.01, which equals one cent. I assumed the currency in this setup is dollars, since the field shows $.\n4. **Navigation detours.** I opened the Home hub's HAEO settings dialog and the Battery device's Home Assistant settings by mistake. Neither changed anything. I cancelled out of the HA device dialog without saving. The HAEO hub settings dialog was closed without submitting.\n5. **Left alone.** I did not touch the Battery's Charge cost, Salvage value, or other fields. The form had no existing discharge cost value, so nothing was overwritten.\n6. **Not verified.** I did not check the optimizer's results or the sensor values after the change. I only confirmed the setting was stored.",
+  "cost_usd": 0.011409889999999999,
+  "turns": 18,
+  "report": "I added a HAEO policy rule that charges $0.01 per kWh for energy discharged from the battery, with no destination limit. I reopened the saved rule to confirm it.\n\nThe rule is named \"Battery wear\". It is set to From: Battery, To: Any, and the price is a fixed 0.01 $/kWh. Leaving To empty means the charge applies wherever the energy goes, which is what you asked for. The Policies entry now appears under the Home hub.\n\nPoints where I hesitated or was unsure:\n- **Which HAEO feature to use:** I wasn't sure whether a wear cost belongs in a Battery setting or in a Policy rule. I chose a Policy rule because it is the only place that charges a price on power flowing from one element to another, and the dialog's description matched the request.\n- **Price unit:** The picker offered \"Fixed value 0.01 $/kWh\". I took that as $0.01 per kWh, which matches your request, but I didn't check how HAEO applies it.\n- **Rule name:** I renamed the default \"Rule 1\" to \"Battery wear\" for clarity. This was my own choice and not something you asked for.\n- **Dropdown input:** The From picker's options weren't exposed as accessible elements, so I selected Battery with the arrow keys and Enter. I confirmed the result on screen afterwards.\n- **Verification:** I confirmed the rule by reopening it and closed it without changes. I did not run an optimization to see the effect on the schedule.",
   "driver_error": null,
   "problems": [],
   "result_data": {
@@ -12,7 +12,8 @@
     "name": "Policies",
     "rules": [
       {
-        "name": "Battery discharge cost",
+        "id": "ce6c195d",
+        "name": "Battery wear",
         "enabled": {
           "type": "constant",
           "value": true
@@ -28,11 +29,11 @@
     ]
   },
   "status": "done",
-  "message": "Set the Battery element's Discharge cost to a fixed 0.01 $/kWh (1 cent per kWh) in HAEO. Saved successfully and re-opened to confirm the value persisted. Discharge cost is applied per kWh discharged from the battery, so it covers all discharge destinations.",
-  "actions": 19,
-  "looks": 18,
+  "message": "Added a HAEO policy rule named 'Battery wear' on the Home hub: From = Battery, To = Any (empty, so every destination), price = fixed 0.01 $/kWh. Submitted, confirmed the Policies device now exists with 2 entities, and re-opened the rule to verify it saved correctly.",
+  "actions": 13,
+  "looks": 1,
   "screenshots": 1,
-  "failed_commands": 2,
+  "failed_commands": 1,
   "errors_shown": 0,
-  "seconds": 48.2
+  "seconds": 25.7
 }

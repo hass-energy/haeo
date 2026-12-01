@@ -1,0 +1,33 @@
+{
+  "task": "add_load_constant",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "load",
+    "name": "Pool pump",
+    "forecast": {
+      "forecast": {
+        "type": "constant",
+        "value": 0.8
+      }
+    },
+    "curtailment": {
+      "curtailment": {
+        "type": "constant",
+        "value": false
+      }
+    },
+    "connection": {
+      "type": "connection_target",
+      "value": "Switchboard"
+    }
+  },
+  "status": "done",
+  "message": "Added a load named 'Pool pump' to the Home hub. It uses the Switchboard (AC) connection and a fixed forecast of 0.8 kW, with shedding left at its default. The success dialog confirmed it, and it now shows as a Load device with 12 entities under Home.",
+  "actions": 7,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 13.9
+}

@@ -2,9 +2,9 @@
   "task": "add_grid_amber",
   "repeat": 3,
   "success": true,
-  "cost_usd": 0.01614969,
-  "turns": 17,
-  "report": "I added the grid connection \"Grid\" to the Home hub. The Grid device now appears under Home with 12 entities.\n\n- **Connection:** Switchboard (AC). This was already selected by default, and I kept it because the grid is an AC connection.\n- **Import price:** Amber Express - Home General Price (`sensor.amber_express_home_general_price`).\n- **Export price:** Amber Express - Home Feed In Price (`sensor.amber_express_home_feed_in_price`).\n- **Import limit:** fixed 55 kW. The default was 100 kW, which I removed and replaced.\n- **Export limit:** fixed 30 kW. The default was 100 kW, which I removed and replaced.\n\nI did not reopen the device afterwards to check the saved values; the success dialog only confirmed creation.\n\nPoints where I hesitated or was unsure:\n- **Connection choice:** The form offered Inverter (DC) and Switchboard (AC) as connection points. I chose Switchboard because a grid connection is AC and the default was already Switchboard. I did not check your wiring, so if your grid meter sits on the inverter side, this would need changing.\n- **Limit entry:** The limit fields accept either a sensor or a typed number. I typed the number and picked the \"Fixed value\" option, which I believe is the correct way to enter a constant.\n- **Amber price sensors:** Both sensors were the only Amber options offered. I assumed the \"General Price\" and \"Feed In Price\" names match what you meant by \"general price\" and \"feed-in price\".\n- **Unverified result:** I did not confirm that the saved configuration holds 55 kW and 30 kW. The UI showed those values before submission.",
+  "cost_usd": 0.013196069999999999,
+  "turns": 16,
+  "report": "I added the grid connection to the Home hub as \"Grid\", and the new Grid device now appears under it with 12 entities.\n\nThe settings I entered:\n- **Connection:** Switchboard (AC), the default, which is right for a grid meter.\n- **Import price:** Amber Express - Home General Price (`sensor.amber_express_home_general_price`).\n- **Export price:** Amber Express - Home Feed In Price (`sensor.amber_express_home_feed_in_price`).\n- **Import limit:** fixed 55 kW.\n- **Export limit:** fixed 30 kW.\n\nI did not reopen the grid configuration to check the saved values. The success dialog and the new device confirm it was created.\n\nPoints where I hesitated or was unsure:\n- **Grid name:** I kept the default \"Grid\" without asking you. Rename it if you want a different name.\n- **Connection choice:** The form offered Inverter (DC) and Switchboard (AC). I chose Switchboard because a grid meter sits on the AC side. I did not check this against your actual wiring.\n- **Limit entry:** The power limit fields defaulted to a 100 kW fixed value. Clicking that value turned it into an editable box rather than opening a number field, so I typed 55 and 30 and picked the matching \"Fixed value\" suggestion. I removed the 100 kW export value first. I believe the result is correct, but I did not reopen the form to confirm the saved values.\n- **Price sensors:** Both Amber sensors were listed as forecast sensors, so I used them as shown. I did not check that the General and Feed-In sensors report the expected current prices.",
   "driver_error": null,
   "problems": [],
   "result_data": {
@@ -39,12 +39,12 @@
       "value": "Switchboard"
     }
   },
-  "status": "done",
-  "message": "Added the grid connection 'Grid' to the Home hub. Connection: Switchboard (AC). Import price: Amber Express - Home General Price (sensor.amber_express_home_general_price). Export price: Amber Express - Home Feed In Price (sensor.amber_express_home_feed_in_price). Import limit: fixed 55 kW. Export limit: fixed 30 kW. The Grid device now appears under Home with 12 entities.",
+  "status": "unfinished",
+  "message": "",
   "actions": 14,
   "looks": 1,
   "screenshots": 0,
   "failed_commands": 0,
   "errors_shown": 0,
-  "seconds": 22.8
+  "seconds": 25.6
 }

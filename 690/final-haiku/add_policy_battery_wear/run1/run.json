@@ -2,9 +2,9 @@
   "task": "add_policy_battery_wear",
   "repeat": 1,
   "success": true,
-  "cost_usd": 0.0253025,
-  "turns": 22,
-  "report": "I set the battery's discharge cost to $0.01/kWh, and HAEO also created a policy for it. I did not verify that the optimizer uses the cost.\n\n**What I changed:** On the Battery element's settings, under Pricing, I set **Discharge cost** to the fixed value **0.01 $/kWh** and submitted. The form confirmed \"Configuration updated successfully\", and reopening it shows the value saved.\n\n**What else appeared:** A new **Policies** element now exists with one policy, **\"Battery discharge cost\"**. It is enabled, its source is the Battery element, its target is **Any**, and its price is 0.01 $/kWh. I did not create it; HAEO added it on save. Target \"Any\" fits \"wherever that energy goes\", so it looks like the intended mechanism.\n\n**Where I hesitated or made mistakes:**\n- **Possible double counting:** The battery's own Discharge cost and the auto-created policy may both apply, which would charge $0.02/kWh. The UI doesn't say whether they stack. I left both in place rather than guess and delete one. Someone should check this against HAEO's documentation or the optimizer's results.\n- **Unverified units and effect:** I went by the \"$/kWh\" label. I did not confirm that the optimizer's plan changes.\n- **Accidental dialog:** I first clicked the Home hub's Configure button, which opened \"HAEO settings\" (system options). I closed it with the Close button and did not submit it.\n- **Policy re-submitted:** To look at the auto-created policy, I selected Edit and pressed Submit without changing anything. That may have re-saved it unchanged. I then closed the dialog.\n- **Ambiguous field choice:** I picked the battery's Discharge cost field over creating a Policy by hand. I chose it because it is the labelled setting for this, not because I confirmed it covers every outflow.",
+  "cost_usd": 0.011020760000000001,
+  "turns": 11,
+  "report": "I set the Battery's \"Discharge cost\" to a fixed 0.01 $/kWh and saved it. Reopening the Battery showed the value had persisted.\n\nPoints where I hesitated or am unsure:\n\n- **Choice of field:** I used the Battery's own \"Discharge cost\" under Pricing, because it is per kWh discharged and applies to all battery discharge rather than to one destination. I did not check how HAEO routes that cost internally, so \"wherever that energy goes\" is my reading, not something I confirmed.\n- **Unit:** The dropdown offered \"Fixed value 0.01 $/kWh\", and I chose that, which matches the $0.01 per kWh you asked for.\n- **Unexpected side effect:** After saving, a new \"Policies\" device with 2 entities appeared in the HAEO hub, and it was not there before. I did not create it deliberately and did not investigate why HAEO created it. You may want to check it.\n- **Unrelated setting left alone:** The Advanced section has a \"Limit cost\" of 100 $/kWh/h. I did not change it because it is a different setting.\n- **Dialog still open:** After pressing Escape, the Battery dialog stayed open. I did not change anything in it, and the save had already completed.",
   "driver_error": null,
   "problems": [],
   "result_data": {
@@ -12,6 +12,7 @@
     "name": "Policies",
     "rules": [
       {
+        "id": "3edbdfd9",
         "name": "Battery discharge cost",
         "enabled": {
           "type": "constant",
@@ -27,12 +28,12 @@
       }
     ]
   },
-  "status": "unfinished",
-  "message": "",
-  "actions": 16,
-  "looks": 3,
-  "screenshots": 1,
-  "failed_commands": 1,
+  "status": "done",
+  "message": "Set the Battery element's Discharge cost to a fixed 0.01 $/kWh and submitted it. The update saved, and reopening the Battery confirmed the value. The battery dialog was still open after Escape, but nothing was changed in it.",
+  "actions": 8,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
   "errors_shown": 0,
-  "seconds": 50.9
+  "seconds": 18.5
 }

@@ -1,0 +1,49 @@
+{
+  "task": "add_buffer_reserve",
+  "repeat": 3,
+  "success": true,
+  "cost_usd": 0.015520909999999999,
+  "turns": 18,
+  "report": "I added a Buffer called \"Outage reserve\" to the Home hub. HAEO confirmed \"Created configuration for Outage reserve.\" I have not confirmed that it keeps enough charge for a 12-hour outage, because the preview did not show that.\n\n**What I set:**\n- **Kind:** Reserve (keep energy), which was already selected.\n- **Window:** 12 h, the fixed value that was already there.\n- **Participants:**\n  - Loads: Load, so the house load is covered.\n  - Generation: Solar, since it keeps producing during a cut.\n  - Batteries: Battery, which holds the reserve.\n- **Shortfall cost:** changed from 0.05 to 1 $/kWh/h. This is a judgement call to make falling below the reserve cost more.\n- **Base level:** left empty. The only suggestion was the live battery state-of-charge sensor, which is a current reading rather than a floor.\n\n**Concern:** the preview said that with this buffer the battery could still drop as low as 5%, the same as the current plan. Setting the shortfall cost to 1 did not change that text. The current battery reading is 12.8%, so the reserve may not be reachable until the battery charges. Please check the buffer's preview and the battery's minimum before relying on this for a 12-hour cut.\n\nPoints where I hesitated or was unsure:\n- I raised the shortfall cost to 1 $/kWh/h without knowing what HAEO does with it. I can't say whether 1 is the right value.\n- I left Base level empty. I didn't check whether HAEO needs a value there to enforce the reserve.\n- I did not reopen the saved buffer to confirm its settings. I relied on the success message and the entities that appeared afterwards.\n- I did not check whether the solar participation is correct for a power cut, since I don't know how HAEO models solar during an outage.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "buffer",
+    "name": "Outage reserve",
+    "participants": {
+      "loads": [
+        "Load"
+      ],
+      "generation": [
+        "Solar"
+      ],
+      "storage": [
+        "Battery"
+      ]
+    },
+    "requirement": {
+      "window": {
+        "type": "constant",
+        "value": 12.0
+      },
+      "level": {
+        "type": "none"
+      }
+    },
+    "pricing": {
+      "shortfall_cost": {
+        "type": "constant",
+        "value": 1.0
+      }
+    },
+    "kind": "reserve"
+  },
+  "status": "done",
+  "message": "Added a Buffer named 'Outage reserve' to the Home hub: Reserve kind, 12 h window (fixed), participants Load, Solar (generation) and Battery, shortfall cost 1 $/kWh/h, base level left empty. HAEO confirmed 'Created configuration for Outage reserve'. Caveat: the preview still said the battery could fall to 5% with this buffer, the same as now, and it did not change when I raised shortfall cost, so the reserve may not be fully enforced yet. Check the buffer's preview and the battery's minimum before relying on it for a 12 h outage.",
+  "actions": 15,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 32.4
+}

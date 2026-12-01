@@ -1,0 +1,38 @@
+{
+  "task": "add_connection_raw",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "connection",
+    "name": "Inverter to Switchboard",
+    "endpoints": {
+      "source": {
+        "type": "connection_target",
+        "value": "Inverter"
+      },
+      "target": {
+        "type": "connection_target",
+        "value": "Switchboard"
+      }
+    },
+    "segments": [
+      {
+        "id": "dc64d1db",
+        "name": "Limit",
+        "segment_type": "power_limit",
+        "max_power": {
+          "type": "constant",
+          "value": 10.0
+        }
+      }
+    ]
+  },
+  "status": "done",
+  "message": "Added a connection named 'Inverter to Switchboard' under the Home hub, with source Inverter and target Switchboard. It has one Limit segment set to a fixed value of 10 kW, which is the 10 kW cable rating. The submit succeeded, and the Home hub now lists the new Connection entry with 2 entities.",
+  "actions": 8,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 14.4
+}

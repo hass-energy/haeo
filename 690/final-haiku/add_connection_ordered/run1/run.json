@@ -1,0 +1,52 @@
+{
+  "task": "add_connection_ordered",
+  "repeat": 1,
+  "success": true,
+  "cost_usd": 0.00980087,
+  "turns": 16,
+  "report": "I added the \"Inverter to Switchboard\" connection to the Home hub. It goes from Inverter to Switchboard with two segments in this order:\n\n1. **Efficiency: fixed 96 %** \u2013 models the transformer's 4 % loss.\n2. **Limit: fixed 8 kW** \u2013 caps what reaches the switchboard at the fuse rating.\n\nThe limit sits after the efficiency segment on purpose. The fuse is on the switchboard side, so the 8 kW cap has to apply to the power that comes out of the transformer. The connection now appears in the hub's device list with 3 entities, so the save took effect.\n\nPoints where I hesitated or was unsure:\n\n- **Efficiency units:** The field had no unit hint. I chose the picker's \"Fixed value 96 %\" option rather than typing 0.96, because the picker showed percent.\n- **Segment order:** I put the limit last, reasoning that the fuse acts after the loss. The segments are applied in order, so this matters. If the 8 kW limit had come first, the switchboard would have received only 7.68 kW.\n- **Limit semantics:** I assumed the Limit segment is a maximum power cap, which is what a fuse rating needs. I did not check the help text for that, and the form gave no description.\n- **Connection name:** I named it \"Inverter to Switchboard\" myself. The task did not specify a name.\n- **Direction:** The connection is one-way, as the dialog says. I did not add a reverse connection, since the task only asked for Inverter to Switchboard.\n- **Unverified model:** I checked that the connection saved, but I did not inspect its entities or confirm the optimizer's behaviour with the new segments.",
+  "driver_error": null,
+  "problems": [],
+  "result_data": {
+    "element_type": "connection",
+    "name": "Inverter to Switchboard",
+    "endpoints": {
+      "source": {
+        "type": "connection_target",
+        "value": "Inverter"
+      },
+      "target": {
+        "type": "connection_target",
+        "value": "Switchboard"
+      }
+    },
+    "segments": [
+      {
+        "id": "8911c2a3",
+        "name": "Efficiency",
+        "segment_type": "efficiency",
+        "efficiency": {
+          "type": "constant",
+          "value": 96.0
+        }
+      },
+      {
+        "id": "f47c7393",
+        "name": "Limit",
+        "segment_type": "power_limit",
+        "max_power": {
+          "type": "constant",
+          "value": 8.0
+        }
+      }
+    ]
+  },
+  "status": "unfinished",
+  "message": "",
+  "actions": 12,
+  "looks": 1,
+  "screenshots": 1,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 28.2
+}

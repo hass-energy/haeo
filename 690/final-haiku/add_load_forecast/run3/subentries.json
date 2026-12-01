@@ -1,6 +1,6 @@
 {
   "before": {
-    "01M7YQE5V2FV8GN2QBZB6XJXPB": {
+    "01M8QT7P9SJ52EKDJTTH1H67RX": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -36,7 +36,7 @@
         }
       }
     },
-    "01M7YQE5V29WW73A1MB0PNMGKZ": {
+    "01M8QT7P9TRT9F2ZBXFMZESBB2": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -63,7 +63,7 @@
         }
       }
     },
-    "01M7YQE5V2FH3FW2XH97TTN99Z": {
+    "01M8QT7P9TT8Y2JR56E963CRKV": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -71,7 +71,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQE5V22R2C14D7GTFJYEFG": {
+    "01M8QT7P9TXQSSMM5Z8882Z9DR": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -138,7 +138,7 @@
         }
       }
     },
-    "01M7YQE5V2ZEA64XXCJEZTYA4Z": {
+    "01M8QT7P9TAP0HK2Y6QYXN8WKD": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -196,7 +196,7 @@
         }
       }
     },
-    "01M7YQE5VE8MP1GD0CWJZVF6AR": {
+    "01M8QT7PA6WFWCTZW5PGTAV32T": {
       "type": "network",
       "title": "System",
       "data": {
@@ -206,7 +206,7 @@
     }
   },
   "after": {
-    "01M7YQE5V2FV8GN2QBZB6XJXPB": {
+    "01M8QT7P9SJ52EKDJTTH1H67RX": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -242,7 +242,7 @@
         }
       }
     },
-    "01M7YQE5V29WW73A1MB0PNMGKZ": {
+    "01M8QT7P9TRT9F2ZBXFMZESBB2": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -269,7 +269,7 @@
         }
       }
     },
-    "01M7YQE5V2FH3FW2XH97TTN99Z": {
+    "01M8QT7P9TT8Y2JR56E963CRKV": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -277,7 +277,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQE5V22R2C14D7GTFJYEFG": {
+    "01M8QT7P9TXQSSMM5Z8882Z9DR": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -344,7 +344,7 @@
         }
       }
     },
-    "01M7YQE5V2ZEA64XXCJEZTYA4Z": {
+    "01M8QT7P9TAP0HK2Y6QYXN8WKD": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -402,7 +402,7 @@
         }
       }
     },
-    "01M7YQE5VE8MP1GD0CWJZVF6AR": {
+    "01M8QT7PA6WFWCTZW5PGTAV32T": {
       "type": "network",
       "title": "System",
       "data": {
@@ -410,7 +410,7 @@
         "element_type": "network"
       }
     },
-    "01M7YQEQ2Z7G913CQ5TC4TRWFN": {
+    "01M8QT85B94CYDXNCHZV9W0MYX": {
       "type": "load",
       "title": "Household",
       "data": {

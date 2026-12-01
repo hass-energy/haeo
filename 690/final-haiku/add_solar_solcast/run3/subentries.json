@@ -1,6 +1,6 @@
 {
   "before": {
-    "01M7YQJ8ADFYT77FR4S63DWJ6D": {
+    "01M8QT8GSNZZESZBTSGJRWTKMM": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -38,7 +38,7 @@
         }
       }
     },
-    "01M7YQJ8ADJHW99FYBM98TQ47S": {
+    "01M8QT8GSNM6VY68BK9AW5VTJN": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -65,7 +65,7 @@
         }
       }
     },
-    "01M7YQJ8ADGFWD1FRVHPMCGPEZ": {
+    "01M8QT8GSNQSTPMCHETCJ6JG8H": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -73,7 +73,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQJ8ADQY2PXN0NHR4Z95XE": {
+    "01M8QT8GSN5AB7YYJPZMG578PQ": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -153,7 +153,7 @@
         }
       }
     },
-    "01M7YQJ8ADSSEYSNNYBBGE6R3P": {
+    "01M8QT8GSN39PX0YVAGW9R39GJ": {
       "type": "load",
       "title": "Constant Load",
       "data": {
@@ -173,7 +173,7 @@
         "pricing": {}
       }
     },
-    "01M7YQJ8ASB4ECQ79Y5WN6CM8F": {
+    "01M8QT8GT1E2YRSEYVF5VMRKH6": {
       "type": "network",
       "title": "System",
       "data": {
@@ -183,7 +183,7 @@
     }
   },
   "after": {
-    "01M7YQJ8ADFYT77FR4S63DWJ6D": {
+    "01M8QT8GSNZZESZBTSGJRWTKMM": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -221,7 +221,7 @@
         }
       }
     },
-    "01M7YQJ8ADJHW99FYBM98TQ47S": {
+    "01M8QT8GSNM6VY68BK9AW5VTJN": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -248,7 +248,7 @@
         }
       }
     },
-    "01M7YQJ8ADGFWD1FRVHPMCGPEZ": {
+    "01M8QT8GSNQSTPMCHETCJ6JG8H": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -256,7 +256,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQJ8ADQY2PXN0NHR4Z95XE": {
+    "01M8QT8GSN5AB7YYJPZMG578PQ": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -336,7 +336,7 @@
         }
       }
     },
-    "01M7YQJ8ADSSEYSNNYBBGE6R3P": {
+    "01M8QT8GSN39PX0YVAGW9R39GJ": {
       "type": "load",
       "title": "Constant Load",
       "data": {
@@ -356,7 +356,7 @@
         "pricing": {}
       }
     },
-    "01M7YQJ8ASB4ECQ79Y5WN6CM8F": {
+    "01M8QT8GT1E2YRSEYVF5VMRKH6": {
       "type": "network",
       "title": "System",
       "data": {
@@ -364,7 +364,7 @@
         "element_type": "network"
       }
     },
-    "01M7YQJTQQ74D55SPG8SSA41NY": {
+    "01M8QT8TS68B8T5849KZA0HY0H": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -374,9 +374,9 @@
           "forecast": {
             "type": "entity",
             "value": [
+              "sensor.solcast_pv_forecast_forecast_day_3",
               "sensor.solcast_pv_forecast_forecast_today",
-              "sensor.solcast_pv_forecast_forecast_tomorrow",
-              "sensor.solcast_pv_forecast_forecast_day_3"
+              "sensor.solcast_pv_forecast_forecast_tomorrow"
             ]
           }
         },

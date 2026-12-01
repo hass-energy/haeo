@@ -2,9 +2,9 @@
   "task": "add_grid_amber",
   "repeat": 1,
   "success": true,
-  "cost_usd": 0.01624352,
-  "turns": 17,
-  "report": "I added the Grid connection to the Home hub. HAEO confirmed \"Created configuration for Grid\", and a Grid device with 12 entities now appears under Home.\n\nSettings I entered:\n- **Name:** Grid (the default, left as is)\n- **Connection:** Switchboard, AC (the default, left as is)\n- **Import price:** Amber Express - Home General Price (`sensor.amber_express_home_general_price`)\n- **Export price:** Amber Express - Home Feed In Price (`sensor.amber_express_home_feed_in_price`)\n- **Import limit:** fixed 55 kW\n- **Export limit:** fixed 30 kW\n\nI did not reopen the Grid configuration afterwards to check the saved values, so the limits are confirmed only by the picker showing them before submit.\n\nPoints where I hesitated or was unsure:\n- **Connection choice:** The form defaulted to Switchboard. I kept it because a grid connection sits on the AC side, but I did not confirm this against HAEO's own guidance, since I had none.\n- **Price sensors:** Both Amber sensors are forecast sensors. I used them because they were the only Amber price entities offered. I did not check whether the general price is the buy price HAEO expects, beyond the names matching your description.\n- **Power limits:** Both limits were pre-filled with 100 kW. I removed them and entered fixed values rather than linking to sensors. I did not check whether a sensor-based limit would suit your setup better.\n- **Mistake:** None that I know of. I did not verify the saved values after submitting.",
+  "cost_usd": 0.01506683,
+  "turns": 16,
+  "report": "The grid connection is added to HAEO's Home hub as \"Grid\". The hub now lists a Grid device with 12 entities.\n\nWhat I set:\n- **Connection:** Switchboard (AC), which was preselected. I left it as is because a grid meter sits on the AC side.\n- **Import price:** Amber Express - Home General Price (`sensor.amber_express_home_general_price`).\n- **Export price:** Amber Express - Home Feed In Price (`sensor.amber_express_home_feed_in_price`).\n- **Import limit:** fixed 55 kW.\n- **Export limit:** fixed 30 kW.\n\nI did not reopen the saved grid configuration to check the stored values.\n\nWhere I hesitated or was unsure:\n- **Connection choice:** I kept the Switchboard default without checking it against the other options. Its label is \"Switchboard, AC\", and that matches a grid connection, but I did not confirm it.\n- **Grid name:** I kept the default name \"Grid\" without thinking about whether you wanted something else.\n- **Power limits:** Both limits defaulted to 100 kW. I removed each default and entered a fixed value, so the saved limits should be 55 and 30 kW, but I did not reopen the form to confirm.\n- **Price sensors:** The picker offered two Amber sensors, and I matched them to the general and feed-in prices by name. I did not check their values beyond what the preview graphs showed.",
   "driver_error": null,
   "problems": [],
   "result_data": {
@@ -39,12 +39,12 @@
       "value": "Switchboard"
     }
   },
-  "status": "done",
-  "message": "Added the Grid connection to the Home hub. Settings: name Grid; connection Switchboard (AC); import price = Amber Express - Home General Price; export price = Amber Express - Home Feed In Price; import limit fixed at 55 kW; export limit fixed at 30 kW. Submitted and got 'Created configuration for Grid'. The Grid device now appears under Home with 12 entities.",
+  "status": "unfinished",
+  "message": "",
   "actions": 14,
   "looks": 1,
   "screenshots": 0,
   "failed_commands": 0,
   "errors_shown": 0,
-  "seconds": 24.0
+  "seconds": 26.3
 }

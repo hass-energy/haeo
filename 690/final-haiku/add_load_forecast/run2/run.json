@@ -2,9 +2,9 @@
   "task": "add_load_forecast",
   "repeat": 2,
   "success": true,
-  "cost_usd": 0.008750170000000002,
-  "turns": 9,
-  "report": "I added a Household load to the Home hub. It is listed as \"Household\" with 12 entities, and the setup dialog reported \"Created configuration for Household.\"\n\n**What I configured:**\n- **Name:** Household (I renamed it from the default \"Load\").\n- **Connection:** Switchboard, AC (the default). I left it there because household consumption sits on the AC side.\n- **Forecast:** two sensors.\n  - `sensor.sigen_plant_consumed_power_forecast` (the Sigen consumed power forecast).\n  - `sensor.sigen_plant_consumed_power` (the current consumed power sensor, currently 0.501 kW).\n- **Shedding:** left at its default, since you didn't mention it.\n\nThe preview showed a combined forecast of 0.501 kW now, then 0 to 1.66 kW over the next 168 hours.\n\n**Where I hesitated or may have made a mistake:**\n- The Load form has only a \"Forecast\" field, with no separate field for a current value. I was unsure how the current sensor would be used, so I added it to the same field as the forecast. The preview shows it as the \"now\" value, which seems right, but I did not confirm how HAEO treats it internally.\n- I chose Switchboard, AC as the connection without checking the other options in depth. I reasoned that household load sits on the AC bus, but I did not verify this against HAEO's documentation.\n- I renamed the load to \"Household\" to make it clear. You may prefer a different name.\n- I did not check the optimizer's results or the entity states after setup, so I have not confirmed that the optimizer is now using the load.",
+  "cost_usd": 0.00838053,
+  "turns": 11,
+  "report": "I added a Load element named \"Household\" to the Home hub. It is connected to the Switchboard (AC) and uses both consumed power sensors as its forecast:\n\n- sensor.sigen_plant_consumed_power_forecast (Sigen Plant Consumed Power Forecast)\n- sensor.sigen_plant_consumed_power (current consumed power)\n\nThe form's preview showed the combined value as now 0.501 kW, then 0 to 1.66 kW over the next 168 hours. After submitting, the success dialog said \"Created configuration for Household,\" and the Household load device appears under Home with 12 entities.\n\nPoints where I hesitated or was unsure:\n\n- **Connection choice:** The form defaults to Switchboard, and I kept that. I took the household load to sit on the AC side, but I did not check the actual wiring.\n- **Current sensor placement:** The form had no separate field for a current value. I added the current consumed power sensor to the same Forecast list as the forecast sensor, because that was the only place it fit. The form combined them, so I believe this is the intended use, but I could not confirm it from the interface.\n- **Shedding:** I left Shedding at its default and did not configure it, since you did not mention it.\n- **Load name:** I named it \"Household\" myself; you did not specify a name.\n- **Mistake:** I typed the search text into the forecast picker before selecting the sensor, which was unnecessary. It did not cause a problem, and the final list is correct.",
   "driver_error": null,
   "problems": [],
   "result_data": {
@@ -30,12 +30,12 @@
       "value": "Switchboard"
     }
   },
-  "status": "unfinished",
-  "message": "",
-  "actions": 10,
+  "status": "done",
+  "message": "Added a Load element named 'Household' to the Home hub, connected to the Switchboard (AC). Its Forecast list has two entities: sensor.sigen_plant_consumed_power_forecast (Sigen Plant Consumed Power Forecast) and sensor.sigen_plant_consumed_power (current consumed power). The form's combined preview shows now 0.501 kW. The Household load device now appears under Home with 12 entities; Shedding was left at its default.",
+  "actions": 8,
   "looks": 1,
   "screenshots": 0,
   "failed_commands": 0,
   "errors_shown": 0,
-  "seconds": 18.5
+  "seconds": 16.3
 }

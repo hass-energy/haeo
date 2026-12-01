@@ -1,6 +1,6 @@
 {
   "before": {
-    "01M7YQBRSAG23SJFHN8E8EF753": {
+    "01M8QT64VEXJCW6KGAHGP29ZHA": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -36,7 +36,7 @@
         }
       }
     },
-    "01M7YQBRSA3GMM394G0QQ5EVFM": {
+    "01M8QT64VE0MGZSYJXPEESCABZ": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -63,7 +63,7 @@
         }
       }
     },
-    "01M7YQBRSAD2R9FCC1WYBWZG7K": {
+    "01M8QT64VEHDZW2XAK9WNCBPGD": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -71,7 +71,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQBRSA83MDP0AMC0R8Z98G": {
+    "01M8QT64VEQXRJNJETHAXGKTV6": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -138,7 +138,7 @@
         }
       }
     },
-    "01M7YQBRSAJE43E7SWRKMMQXY3": {
+    "01M8QT64VEXJ0WW5P8XFVSYG42": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -196,7 +196,7 @@
         }
       }
     },
-    "01M7YQBRSA8MVDNGXXWE9E28X7": {
+    "01M8QT64VE619ZKW6JWZCKGYM1": {
       "type": "load",
       "title": "Load",
       "data": {
@@ -218,7 +218,7 @@
         }
       }
     },
-    "01M7YQBRSN2VCHVKYMQZTM7FWV": {
+    "01M8QT64VS16FEJ5JR8WX00M13": {
       "type": "network",
       "title": "System",
       "data": {
@@ -228,7 +228,7 @@
     }
   },
   "after": {
-    "01M7YQBRSAG23SJFHN8E8EF753": {
+    "01M8QT64VEXJCW6KGAHGP29ZHA": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -264,7 +264,7 @@
         }
       }
     },
-    "01M7YQBRSA3GMM394G0QQ5EVFM": {
+    "01M8QT64VE0MGZSYJXPEESCABZ": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -291,7 +291,7 @@
         }
       }
     },
-    "01M7YQBRSAD2R9FCC1WYBWZG7K": {
+    "01M8QT64VEHDZW2XAK9WNCBPGD": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -299,7 +299,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQBRSA83MDP0AMC0R8Z98G": {
+    "01M8QT64VEQXRJNJETHAXGKTV6": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -366,7 +366,7 @@
         }
       }
     },
-    "01M7YQBRSAJE43E7SWRKMMQXY3": {
+    "01M8QT64VEXJ0WW5P8XFVSYG42": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -424,7 +424,7 @@
         }
       }
     },
-    "01M7YQBRSA8MVDNGXXWE9E28X7": {
+    "01M8QT64VE619ZKW6JWZCKGYM1": {
       "type": "load",
       "title": "Load",
       "data": {
@@ -446,7 +446,7 @@
         }
       }
     },
-    "01M7YQBRSN2VCHVKYMQZTM7FWV": {
+    "01M8QT64VS16FEJ5JR8WX00M13": {
       "type": "network",
       "title": "System",
       "data": {
@@ -454,7 +454,7 @@
         "element_type": "network"
       }
     },
-    "01M7YQC4ME4H9FSZEN8QDGXYCS": {
+    "01M8QT6JX9A3XWWF4XCSHDRWCP": {
       "type": "connection",
       "title": "Inverter to Switchboard",
       "data": {
@@ -470,22 +470,17 @@
             "value": "Switchboard"
           }
         },
-        "power_limits": {
-          "max_power_source_target": {
-            "type": "constant",
-            "value": 10.0
+        "segments": [
+          {
+            "id": "727cef45",
+            "name": "Limit",
+            "segment_type": "power_limit",
+            "max_power": {
+              "type": "constant",
+              "value": 10.0
+            }
           }
-        },
-        "pricing": {
-          "price_source_target": {
-            "type": "none"
-          }
-        },
-        "efficiency": {
-          "efficiency_source_target": {
-            "type": "none"
-          }
-        }
+        ]
       }
     }
   }

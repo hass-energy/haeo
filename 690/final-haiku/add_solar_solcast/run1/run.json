@@ -2,9 +2,9 @@
   "task": "add_solar_solcast",
   "repeat": 1,
   "success": true,
-  "cost_usd": 0.0071305100000000005,
-  "turns": 11,
-  "report": "I added the solar element to the Home hub as \"Solar\". It connects to the Inverter (DC), and its forecast is the three Solcast sensors: today, tomorrow and day 3. The success dialog confirmed \"Created configuration for Solar\", and a Solar device with 4 entities now appears under Home. I did not open the new element afterwards to check its saved values.\n\nPoints where I hesitated or was unsure:\n\n- **Connection choice:** The form offered \"Inverter, DC\" and \"Switchboard, AC\". I picked Inverter because you said the panels feed the inverter, which is a DC connection. I left the default selection rather than actively choosing it, though the result is the same.\n- **Forecast picker:** The field looked like it might accept only one sensor, but it accepts several. I added today's sensor first, then used \"Add all 2\" for the other two. That option was only offered because the two remaining Solcast sensors were the only matches, but it did add exactly day 3 and tomorrow.\n- **Curtailment:** This section was collapsed and optional. I didn't open it, so curtailment is at its defaults. I don't know whether you want a curtailment limit for the panels.\n- **Solar name:** I kept the default name \"Solar\" without thinking about whether something more specific would be clearer.\n- **Forecast units:** The forecast preview showed a combined curve reaching about 23 kW. I didn't check that against your array size, so I can't confirm the Solcast values look right for your installation.",
+  "cost_usd": 0.0081573,
+  "turns": 13,
+  "report": "I added the rooftop solar to HAEO's Home hub as a Solar element named \"Solar\". The success dialog said \"Created configuration for Solar\", and the hub now lists a Solar device with 4 entities.\n\n- **Connection:** I kept \"Inverter, DC\", the default. Your panels feed the inverter, so that matches.\n- **Forecast:** I added all three Solcast PV Forecast sensors: `sensor.solcast_pv_forecast_forecast_today`, `sensor.solcast_pv_forecast_forecast_tomorrow` and `sensor.solcast_pv_forecast_forecast_day_3`. The chart preview showed a combined forecast reaching about 23.2 kW.\n- **Curtailment:** I left it at the default.\n\nPoints where I hesitated or might have gone wrong:\n- The first click on the forecast box didn't open the picker. I used search-and-select for each sensor instead, and each one showed as added before I submitted.\n- I didn't check the Curtailment section, because I had no information about whether your inverter needs curtailment. If it does, that setting may need changing.\n- I didn't open the new Solar device afterwards to confirm the three forecast entries had saved. I relied on the chart and the success message.\n- The Solar name \"Solar\" is HAEO's default. I didn't rename it.",
   "driver_error": null,
   "problems": [],
   "result_data": {
@@ -15,8 +15,8 @@
         "type": "entity",
         "value": [
           "sensor.solcast_pv_forecast_forecast_today",
-          "sensor.solcast_pv_forecast_forecast_day_3",
-          "sensor.solcast_pv_forecast_forecast_tomorrow"
+          "sensor.solcast_pv_forecast_forecast_tomorrow",
+          "sensor.solcast_pv_forecast_forecast_day_3"
         ]
       }
     },
@@ -32,11 +32,11 @@
     }
   },
   "status": "done",
-  "message": "Added a Solar element named 'Solar' to the Home hub. Connection: Inverter (DC), since the panels feed the inverter. Forecast: sensor.solcast_pv_forecast_forecast_today, sensor.solcast_pv_forecast_forecast_tomorrow, sensor.solcast_pv_forecast_forecast_day_3. Curtailment left at defaults. The Solar device now appears under Home with 4 entities.",
-  "actions": 8,
+  "message": "Added a Solar element named 'Solar' to the Home HAEO hub. Connection is 'Inverter, DC' since the panels feed the inverter. Forecast uses three Solcast PV Forecast sensors: Forecast Today, Forecast Tomorrow and Forecast Day 3. Curtailment was left at its default. The success dialog confirmed 'Created configuration for Solar', and the hub now shows a Solar device with 4 entities.",
+  "actions": 10,
   "looks": 1,
   "screenshots": 0,
   "failed_commands": 0,
   "errors_shown": 0,
-  "seconds": 14.7
+  "seconds": 18.0
 }

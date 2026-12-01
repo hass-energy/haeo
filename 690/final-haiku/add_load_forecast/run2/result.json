@@ -1,0 +1,36 @@
+{
+  "task": "add_load_forecast",
+  "success": true,
+  "problems": [],
+  "result_data": {
+    "element_type": "load",
+    "name": "Household",
+    "forecast": {
+      "forecast": {
+        "type": "entity",
+        "value": [
+          "sensor.sigen_plant_consumed_power_forecast",
+          "sensor.sigen_plant_consumed_power"
+        ]
+      }
+    },
+    "curtailment": {
+      "curtailment": {
+        "type": "constant",
+        "value": false
+      }
+    },
+    "connection": {
+      "type": "connection_target",
+      "value": "Switchboard"
+    }
+  },
+  "status": "done",
+  "message": "Added a Load element named 'Household' to the Home hub, connected to the Switchboard (AC). Its Forecast list has two entities: sensor.sigen_plant_consumed_power_forecast (Sigen Plant Consumed Power Forecast) and sensor.sigen_plant_consumed_power (current consumed power). The form's combined preview shows now 0.501 kW. The Household load device now appears under Home with 12 entities; Shedding was left at its default.",
+  "actions": 8,
+  "looks": 1,
+  "screenshots": 0,
+  "failed_commands": 0,
+  "errors_shown": 0,
+  "seconds": 16.3
+}

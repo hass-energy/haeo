@@ -1,6 +1,6 @@
 {
   "before": {
-    "01M7YQ96KBXBGMVG2R4KHSBPM9": {
+    "01M8QT50EWB4J8X7NW1XJP12GM": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -36,7 +36,7 @@
         }
       }
     },
-    "01M7YQ96KBA2MMWKB9KXM2K20Z": {
+    "01M8QT50EW1PAW67M6Z6B1Z91M": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -63,7 +63,7 @@
         }
       }
     },
-    "01M7YQ96KBRY8C0RMY6K0AXHHW": {
+    "01M8QT50EW9JDVPC13DVAD68DY": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -71,7 +71,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQ96KBADH4AESSB85P9Y34": {
+    "01M8QT50EWK7F0ZW4VFBE86XXA": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -129,7 +129,7 @@
         }
       }
     },
-    "01M7YQ96KBAJG06AX4FQVYQ12T": {
+    "01M8QT50EWAJMQKRAWQ26NH4XV": {
       "type": "load",
       "title": "Load",
       "data": {
@@ -151,7 +151,7 @@
         }
       }
     },
-    "01M7YQ96KQ6X2F5ADE71K73N06": {
+    "01M8QT50F5KZ98YABN9AK4XFB9": {
       "type": "network",
       "title": "System",
       "data": {
@@ -161,7 +161,7 @@
     }
   },
   "after": {
-    "01M7YQ96KBXBGMVG2R4KHSBPM9": {
+    "01M8QT50EWB4J8X7NW1XJP12GM": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -197,7 +197,7 @@
         }
       }
     },
-    "01M7YQ96KBA2MMWKB9KXM2K20Z": {
+    "01M8QT50EW1PAW67M6Z6B1Z91M": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -224,7 +224,7 @@
         }
       }
     },
-    "01M7YQ96KBRY8C0RMY6K0AXHHW": {
+    "01M8QT50EW9JDVPC13DVAD68DY": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -232,7 +232,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQ96KBADH4AESSB85P9Y34": {
+    "01M8QT50EWK7F0ZW4VFBE86XXA": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -290,7 +290,7 @@
         }
       }
     },
-    "01M7YQ96KBAJG06AX4FQVYQ12T": {
+    "01M8QT50EWAJMQKRAWQ26NH4XV": {
       "type": "load",
       "title": "Load",
       "data": {
@@ -312,7 +312,7 @@
         }
       }
     },
-    "01M7YQ96KQ6X2F5ADE71K73N06": {
+    "01M8QT50F5KZ98YABN9AK4XFB9": {
       "type": "network",
       "title": "System",
       "data": {
@@ -320,7 +320,7 @@
         "element_type": "network"
       }
     },
-    "01M7YQAARE83TMH7WEYSPAD3WS": {
+    "01M8QT5ZKNRNA5T6Z9WQ3TX0AS": {
       "type": "policy",
       "title": "Policies",
       "data": {
@@ -328,6 +328,7 @@
         "name": "Policies",
         "rules": [
           {
+            "id": "ae3f0069",
             "name": "Battery charge cost",
             "enabled": {
               "type": "constant",
@@ -342,6 +343,7 @@
             ]
           },
           {
+            "id": "0693a2b9",
             "name": "Battery discharge cost",
             "enabled": {
               "type": "constant",
@@ -358,7 +360,7 @@
         ]
       }
     },
-    "01M7YQAARE0ABEYKN1R3ESN7MK": {
+    "01M8QT5ZKNCBEMK8BFZMAJR7RB": {
       "type": "battery",
       "title": "Battery",
       "data": {

@@ -1,6 +1,6 @@
 {
   "before": {
-    "01M7YQJW6SKDZGSA425HD8VF99": {
+    "01M8QT8NZ9E27ED29FCTSSF2FA": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -36,7 +36,7 @@
         }
       }
     },
-    "01M7YQJW6SM1S363826VE9033B": {
+    "01M8QT8NZ9Q6715JG9W9BJXW51": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -63,7 +63,7 @@
         }
       }
     },
-    "01M7YQJW6SNFS8BYSRV1B71ZJT": {
+    "01M8QT8NZ93B3RRK0CD7KHVH5K": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -71,7 +71,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQJW6S4X6TRGFC2VDQC27T": {
+    "01M8QT8NZ9KVRMWRPMR1B3T8SW": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -138,7 +138,7 @@
         }
       }
     },
-    "01M7YQJW6SX66T0JQ0V0ZJ2RQT": {
+    "01M8QT8NZ97660BNBZGZJ31KR1": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -196,7 +196,7 @@
         }
       }
     },
-    "01M7YQJW6S2K95V964SWQSPWR5": {
+    "01M8QT8NZ9MXT6AW5G9D3WC9C0": {
       "type": "load",
       "title": "Load",
       "data": {
@@ -218,7 +218,7 @@
         }
       }
     },
-    "01M7YQJW75RJC94YKV6VHJHNFQ": {
+    "01M8QT8NZN8WV7QTQ2AA2E7SDY": {
       "type": "network",
       "title": "System",
       "data": {
@@ -228,7 +228,7 @@
     }
   },
   "after": {
-    "01M7YQJW6SKDZGSA425HD8VF99": {
+    "01M8QT8NZ9E27ED29FCTSSF2FA": {
       "type": "grid",
       "title": "Grid",
       "data": {
@@ -264,7 +264,7 @@
         }
       }
     },
-    "01M7YQJW6SM1S363826VE9033B": {
+    "01M8QT8NZ9Q6715JG9W9BJXW51": {
       "type": "inverter",
       "title": "Inverter",
       "data": {
@@ -291,7 +291,7 @@
         }
       }
     },
-    "01M7YQJW6SNFS8BYSRV1B71ZJT": {
+    "01M8QT8NZ93B3RRK0CD7KHVH5K": {
       "type": "junction",
       "title": "Switchboard",
       "data": {
@@ -299,7 +299,7 @@
         "element_type": "junction"
       }
     },
-    "01M7YQJW6S4X6TRGFC2VDQC27T": {
+    "01M8QT8NZ9KVRMWRPMR1B3T8SW": {
       "type": "battery",
       "title": "Battery",
       "data": {
@@ -370,7 +370,7 @@
         }
       }
     },
-    "01M7YQJW6SX66T0JQ0V0ZJ2RQT": {
+    "01M8QT8NZ97660BNBZGZJ31KR1": {
       "type": "solar",
       "title": "Solar",
       "data": {
@@ -428,7 +428,7 @@
         }
       }
     },
-    "01M7YQJW6S2K95V964SWQSPWR5": {
+    "01M8QT8NZ9MXT6AW5G9D3WC9C0": {
       "type": "load",
       "title": "Load",
       "data": {
@@ -450,7 +450,7 @@
         }
       }
     },
-    "01M7YQJW75RJC94YKV6VHJHNFQ": {
+    "01M8QT8NZN8WV7QTQ2AA2E7SDY": {
       "type": "network",
       "title": "System",
       "data": {
