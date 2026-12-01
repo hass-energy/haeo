@@ -701,7 +701,7 @@ def add_deferrable_load(
     page.wait_for_dialog(_dialog_title(et))
 
     page.fill_textbox(_name_label(et), name)
-    page.select_combobox(_connection_label(et), connection)
+    page.select_connection(_connection_label(et), connection)
 
     # Fields in form order: schedule and pricing are expanded, power is collapsed
     fields: dict[str, FieldInput] = {CONF_WINDOW_CALENDAR: window_calendar}
