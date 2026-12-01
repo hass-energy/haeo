@@ -1,0 +1,137 @@
+{
+  "expect": {
+    "data": {
+      "connection": {
+        "type": "connection_target",
+        "value": "Switchboard"
+      },
+      "power": {
+        "max_power": {
+          "type": "constant",
+          "value": 1.5
+        }
+      },
+      "schedule": {
+        "energy_meter": {
+          "type": "entity",
+          "value": ["sensor.pool_pump_plug_energy"]
+        },
+        "window_calendar": {
+          "type": "entity",
+          "value": ["calendar.pool_pump_schedule"]
+        }
+      }
+    },
+    "element_type": "deferrable_load",
+    "kind": "add",
+    "title": "Pool pump"
+  },
+  "goal": "Your pool pump needs about 6 kWh of running each day, any time between 10am and midnight, and draws up to 1.5 kW. Your \"Pool pump schedule\" calendar already has an event for each day's run, and the pump is plugged into a smart plug that measures its energy. Add it to HAEO as \"Pool pump\" on the switchboard, so it runs when power is cheapest and doesn't run again for energy it has already used today.",
+  "id": "add_deferrable_load",
+  "participants": ["Grid", "Inverter", "Switchboard", "Battery", "Solar", "Load"],
+  "scenario": "scenario6",
+  "states": [
+    {
+      "attributes": {
+        "all_day": false,
+        "description": "",
+        "end_time": "2026-04-19 23:59:00",
+        "friendly_name": "Pool pump schedule",
+        "haeo_events": [
+          {
+            "description": "",
+            "end": "2026-04-19T23:59:00+10:00",
+            "location": null,
+            "start": "2026-04-19T10:00:00+10:00",
+            "summary": "Pool pump 6 kWh"
+          },
+          {
+            "description": "",
+            "end": "2026-04-20T23:59:00+10:00",
+            "location": null,
+            "start": "2026-04-20T10:00:00+10:00",
+            "summary": "Pool pump 6 kWh"
+          },
+          {
+            "description": "",
+            "end": "2026-04-21T23:59:00+10:00",
+            "location": null,
+            "start": "2026-04-21T10:00:00+10:00",
+            "summary": "Pool pump 6 kWh"
+          },
+          {
+            "description": "",
+            "end": "2026-04-22T23:59:00+10:00",
+            "location": null,
+            "start": "2026-04-22T10:00:00+10:00",
+            "summary": "Pool pump 6 kWh"
+          },
+          {
+            "description": "",
+            "end": "2026-04-23T23:59:00+10:00",
+            "location": null,
+            "start": "2026-04-23T10:00:00+10:00",
+            "summary": "Pool pump 6 kWh"
+          },
+          {
+            "description": "",
+            "end": "2026-04-24T23:59:00+10:00",
+            "location": null,
+            "start": "2026-04-24T10:00:00+10:00",
+            "summary": "Pool pump 6 kWh"
+          }
+        ],
+        "location": "",
+        "message": "Pool pump 6 kWh",
+        "start_time": "2026-04-19 10:00:00",
+        "supported_features": 7
+      },
+      "context": {
+        "id": "01KPJ0000000000000000POOL1",
+        "parent_id": null,
+        "user_id": null
+      },
+      "entity_id": "calendar.pool_pump_schedule",
+      "last_changed": "2026-04-19T11:58:43.155722+00:00",
+      "last_reported": "2026-04-19T11:58:43.155722+00:00",
+      "last_updated": "2026-04-19T11:58:43.155722+00:00",
+      "state": "on"
+    },
+    {
+      "attributes": {
+        "device_class": "energy",
+        "friendly_name": "Pool pump plug Energy",
+        "state_class": "total_increasing",
+        "unit_of_measurement": "kWh"
+      },
+      "context": {
+        "id": "01KPJ0000000000000000POOL1",
+        "parent_id": null,
+        "user_id": null
+      },
+      "entity_id": "sensor.pool_pump_plug_energy",
+      "last_changed": "2026-04-19T11:58:43.155722+00:00",
+      "last_reported": "2026-04-19T11:58:43.155722+00:00",
+      "last_updated": "2026-04-19T11:58:43.155722+00:00",
+      "state": "412.3"
+    },
+    {
+      "attributes": {
+        "device_class": "power",
+        "friendly_name": "Pool pump plug Power",
+        "state_class": "measurement",
+        "unit_of_measurement": "kW"
+      },
+      "context": {
+        "id": "01KPJ0000000000000000POOL1",
+        "parent_id": null,
+        "user_id": null
+      },
+      "entity_id": "sensor.pool_pump_plug_power",
+      "last_changed": "2026-04-19T11:58:43.155722+00:00",
+      "last_reported": "2026-04-19T11:58:43.155722+00:00",
+      "last_updated": "2026-04-19T11:58:43.155722+00:00",
+      "state": "1.48"
+    }
+  ]
+}

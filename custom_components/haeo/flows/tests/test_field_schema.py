@@ -18,7 +18,7 @@ from custom_components.haeo.core.schema import (
     as_none_value,
 )
 from custom_components.haeo.core.schema.elements import ElementType
-from custom_components.haeo.core.schema.field_hints import CalendarFieldHint
+from custom_components.haeo.core.schema.field_hints import CalendarFieldHint, MeterFieldHint
 from custom_components.haeo.elements import get_input_fields
 from custom_components.haeo.elements.input_fields import (
     AnyInputFieldInfo,
@@ -225,6 +225,37 @@ def test_build_input_selector_previews_a_field_feeding_one_time_series(
     selector = build_input_selector(field, kinds=["entity"], entities=None, context=NO_FORECASTS)
 
     assert selector.config.get("preview") == expected
+
+
+def test_build_input_field_entries_previews_a_calendar_fields_windows_with_its_meter() -> None:
+    """A calendar field previews its windows in its unit, with the section's field metering them."""
+    meter = InputFieldInfo(
+        field_name="energy_meter",
+        entity_description=NumberEntityDescription(key="energy_meter"),
+        output_type=OutputType.ENERGY,
+        meter=MeterFieldHint(since="window_calendar"),
+    )
+
+    entries = build_input_field_entries(
+        {"window_calendar": _calendar_field(), "energy_meter": meter},
+        field_schema={"window_calendar": REQUIRED, "energy_meter": OPTIONAL},
+        inclusion_map={},
+        context=NO_FORECASTS,
+    )
+
+    assert entries["window_calendar"][1].config.get("windows") == {
+        "output_type": "energy",
+        "unit": "kWh",
+        "meter_field": "energy_meter",
+    }
+    assert "windows" not in entries["energy_meter"][1].config
+
+
+def test_build_input_selector_previews_a_calendar_fields_windows_without_a_meter() -> None:
+    """A calendar field without a meter previews its windows alone."""
+    selector = build_input_selector(_calendar_field(), kinds=["entity"], entities=None, context=NO_FORECASTS)
+
+    assert selector.config.get("windows") == {"output_type": "energy", "unit": "kWh", "meter_field": None}
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,7 @@
 """Tests for HAEO's websocket commands."""
 
-from datetime import datetime
+import asyncio
+from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
@@ -26,10 +27,12 @@ from custom_components.haeo.websocket import (
     FRONTEND_PATH,
     INPUT_PREVIEW,
     SUBSCRIBE_FRONTEND,
+    WINDOW_PREVIEW,
     ws_buffer_preview,
     ws_entity_previews,
     ws_input_preview,
     ws_subscribe_frontend,
+    ws_window_preview,
 )
 
 TIMES = (1_000_000.0, 1_001_800.0, 1_003_600.0)
@@ -300,3 +303,138 @@ def test_entity_previews_need_a_hub(hass: HomeAssistant) -> None:
     ws_entity_previews(hass, connection, {"id": 1, "type": ENTITY_PREVIEWS, "entry_id": "missing"})
 
     assert connection.send_error.call_args.args[:2] == (1, "not_found")
+
+
+def _event(start: float, end: float, summary: str) -> dict[str, object]:
+    """Return a calendar event as injected into a calendar's state."""
+    return {
+        "start": datetime.fromtimestamp(start, UTC).isoformat(),
+        "end": datetime.fromtimestamp(end, UTC).isoformat(),
+        "summary": summary,
+        "location": None,
+        "description": None,
+    }
+
+
+def _set_pump(hass: HomeAssistant, meter_unit: str = "kWh") -> None:
+    """Add a calendar with a window open at the horizon start, one without an amount, and one after the horizon.
+
+    The meter's totals say it rose 1.5 since the open window began.
+    """
+    hass.states.async_set(
+        "calendar.pool_pump",
+        "on",
+        {
+            "haeo_events": [
+                _event(TIMES[2] + 600, TIMES[2] + 1200, "Pump 9 kWh"),
+                _event(TIMES[0] - 600, TIMES[0] + 1800, "Pump 2 kWh"),
+                _event(TIMES[0] + 2000, TIMES[0] + 3000, "Pump"),
+            ]
+        },
+    )
+    hass.states.async_set(
+        "sensor.pump_energy",
+        "11.5",
+        {
+            "unit_of_measurement": meter_unit,
+            "state_class": "total_increasing",
+            "haeo_meter_totals": [[TIMES[0] - 900, 10.0], [TIMES[0], 11.5]],
+        },
+    )
+
+
+async def _window_preview(hass: HomeAssistant, meter_ids: list[str], entry_id: str = "hub") -> Mock:
+    """Run the window preview command as an admin and return the connection it answered on."""
+    connection = Mock(user=Mock(is_admin=True))
+    msg = {
+        "id": 1,
+        "type": WINDOW_PREVIEW,
+        "entry_id": entry_id,
+        "entity_ids": ["calendar.pool_pump"],
+        "output_type": OutputType.ENERGY,
+        "meter_ids": meter_ids,
+    }
+    ws_window_preview(hass, connection, msg)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    return connection
+
+
+@pytest.mark.usefixtures("hub")
+async def test_window_preview_reads_each_event_on_the_horizon_and_what_the_meters_counted(hass: HomeAssistant) -> None:
+    """Events on the horizon come in order with their values, with the meters' rise since the open window began."""
+    _set_pump(hass)
+
+    connection = await _window_preview(hass, ["sensor.pump_energy"])
+
+    connection.send_result.assert_called_once_with(
+        1,
+        {
+            "start": TIMES[0],
+            "end": TIMES[-1],
+            "events": [
+                {
+                    "start": TIMES[0] - 600,
+                    "end": TIMES[0] + 1800,
+                    "summary": "Pump 2 kWh",
+                    "value": 2.0,
+                    "text": "Pump 2 kWh",
+                },
+                {"start": TIMES[0] + 2000, "end": TIMES[0] + 3000, "summary": "Pump", "value": None, "text": None},
+            ],
+            "done": 1.5,
+            "days": [],
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    ("meter_ids", "meter_unit"),
+    [
+        pytest.param([], "kWh", id="no_meters"),
+        pytest.param(["sensor.pump_energy"], "kW", id="meter_not_in_energy"),
+    ],
+)
+@pytest.mark.usefixtures("hub")
+async def test_window_preview_counts_nothing_without_meters_it_can_read(
+    hass: HomeAssistant, meter_ids: list[str], meter_unit: str
+) -> None:
+    """Without meters, or with a meter in a unit the field cannot use, the windows come without a count."""
+    _set_pump(hass, meter_unit)
+
+    connection = await _window_preview(hass, meter_ids)
+
+    result = connection.send_result.call_args.args[1]
+    assert result["done"] is None
+    assert len(result["events"]) == 2
+
+
+@pytest.mark.usefixtures("hub")
+async def test_window_preview_reports_calendars_that_do_not_answer(hass: HomeAssistant) -> None:
+    """A calendar that does not answer in time is an error rather than an empty calendar."""
+
+    async def never(*_args: object) -> None:
+        await asyncio.Event().wait()
+
+    with (
+        patch("custom_components.haeo.websocket.async_fetch_calendar_events", never),
+        patch("custom_components.haeo.websocket.WINDOW_PREVIEW_TIMEOUT", 0.01),
+    ):
+        connection = await _window_preview(hass, [])
+
+    connection.send_result.assert_not_called()
+    assert connection.send_error.call_args.args[:2] == (1, "not_found")
+
+
+async def test_window_preview_needs_a_loaded_hub(hass: HomeAssistant) -> None:
+    """A missing hub has no horizon to preview."""
+    connection = await _window_preview(hass, [], entry_id="missing")
+
+    assert connection.send_error.call_args.args[:2] == (1, "not_found")
+
+
+def test_window_preview_is_for_admins(hass: HomeAssistant) -> None:
+    """Only an admin may preview a calendar field, as only an admin can configure one."""
+    connection = Mock(user=Mock(is_admin=False))
+
+    with pytest.raises(Unauthorized):
+        ws_window_preview(hass, connection, {"id": 1, "type": WINDOW_PREVIEW})

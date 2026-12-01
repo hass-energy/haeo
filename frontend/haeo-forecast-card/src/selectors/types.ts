@@ -16,6 +16,8 @@ export interface SelectorHass {
   states: Record<string, EntityStateLike | undefined>;
   /** The user's language, which numbers are formatted in. */
   language?: string;
+  /** Home Assistant's time zone, which times are shown in. */
+  config?: { time_zone?: string };
   /** Call a websocket command, as Home Assistant's frontend does. */
   callWS?: <T>(message: Record<string, unknown>) => Promise<T>;
   connection?: SubscribingConnection;

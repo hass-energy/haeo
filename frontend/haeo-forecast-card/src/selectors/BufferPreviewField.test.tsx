@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BufferPreviewField, summary } from "./BufferPreviewField";
 import type { BufferPreviewResult } from "./BufferPreviewField";
-import { BufferPreviewSelectorField, formData } from "./buffer-preview-selector";
+import { BufferPreviewSelectorField } from "./buffer-preview-selector";
 import type { SelectorHass } from "./types";
 
 const HOUR = 3600;
@@ -174,18 +174,5 @@ describe("BufferPreviewSelectorField", () => {
       replaces: "Outage",
       buffer: { name: "Outage", kind: "reserve" },
     });
-  });
-});
-
-describe("formData", () => {
-  it("reads the outermost form around an element, through shadow roots", () => {
-    const outer = Object.assign(document.createElement("ha-form"), { data: { name: "Outage" } });
-    const inner = Object.assign(document.createElement("ha-form"), { data: { window: 12 } });
-    const field = document.createElement("div");
-    outer.attachShadow({ mode: "open" }).append(inner);
-    inner.attachShadow({ mode: "open" }).append(field);
-
-    expect(formData(field)).toEqual({ name: "Outage" });
-    expect(formData(document.createElement("div"))).toBeNull();
   });
 });

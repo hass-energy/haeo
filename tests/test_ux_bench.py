@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import subprocess
 
 from homeassistant.util.json import JsonValueType
@@ -16,6 +17,7 @@ from tools.ux_bench.scoring import Subentries, Subentry, evaluate
 from tools.ux_bench.tasks import TASKS_DIR, Task, hub_config, load_tasks, world_states
 
 ALL_TASKS = load_tasks()
+ENTITY_ID = re.compile(r"[a-z_]+\.[a-z0-9_]+")
 
 
 @pytest.mark.parametrize(
@@ -87,7 +89,7 @@ def test_world_has_every_entity_the_task_expects(task: Task) -> None:
             return set().union(*(expected_entities(item) for item in value.values()))
         if isinstance(value, list):
             return set().union(*(expected_entities(item) for item in value))
-        return {value} if isinstance(value, str) and value.startswith("sensor.") else set()
+        return {value} if isinstance(value, str) and ENTITY_ID.fullmatch(value) else set()
 
     assert expected_entities(task["expect"]["data"]) <= entity_ids
 

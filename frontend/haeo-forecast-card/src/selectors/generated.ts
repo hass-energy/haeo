@@ -85,6 +85,7 @@ export interface InputSelectorConfig {
   reads_forecasts: boolean;
   entities?: string[];
   preview?: InputPreviewConfig;
+  windows?: WindowPreviewConfig;
   min?: number;
   max?: number;
   step?: number;
@@ -132,6 +133,13 @@ export interface SurfacedRule {
   target: string[] | null;
 }
 
+/** How a calendar field previews its windows: the `haeo/window_preview` command's arguments. */
+export interface WindowPreviewConfig {
+  output_type: string;
+  unit: string;
+  meter_field: string | null;
+}
+
 /** Each HAEO selector's type, with the config the integration sends it. */
 export interface SelectorConfigs {
   haeo_buffer_preview: BufferPreviewSelectorConfig;
@@ -168,11 +176,17 @@ export interface SelectorStrings {
   "input.options.fixed": never;
   "input.options.fixed_value": "value";
   "input.options.forecast": never;
+  "input.options.no_windows": "hours";
   "input.options.off": never;
   "input.options.on": never;
   "input.options.preview": "hours" | "max" | "min" | "now";
   "input.options.remove": "name";
   "input.options.search": "label";
+  "input.options.window": "end" | "start" | "value";
+  "input.options.window_done": "done" | "end" | "start" | "value";
+  "input.options.window_no_value": "end" | "start" | "summary";
+  "input.options.window_unreadable": "end" | "start" | "text";
+  "input.options.windows": "hours";
   "policy_rules.options.add_endpoint": "end";
   "policy_rules.options.add_rule": never;
   "policy_rules.options.any": never;

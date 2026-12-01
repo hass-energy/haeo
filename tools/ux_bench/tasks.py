@@ -41,6 +41,8 @@ class Task(TypedDict):
 
     ``advanced`` runs the task on a hub in advanced mode, which exposes raw
     model elements such as junctions, nodes and connections.
+    ``states`` adds entity states the scenario does not have, such as a
+    calendar or meter the goal refers to.
     """
 
     id: str
@@ -50,6 +52,7 @@ class Task(TypedDict):
     participants: list[str]
     expect: Expectation
     advanced: NotRequired[bool]
+    states: NotRequired[list[dict[str, JsonValueType]]]
 
 
 def is_task(value: JsonValueType) -> TypeGuard[Task]:
@@ -66,6 +69,7 @@ def is_task(value: JsonValueType) -> TypeGuard[Task]:
         and expect.get("kind") in ("add", "edit")
         and isinstance(expect.get("element_type"), str)
         and isinstance(expect.get("data"), dict)
+        and isinstance(value.get("states", []), list)
     )
 
 
@@ -105,13 +109,13 @@ def world_environment(task: Task) -> dict[str, JsonValueType]:
 
 
 def world_states(task: Task) -> list[dict[str, JsonValueType]]:
-    """Return the entity states of the task's scenario."""
+    """Return the entity states of the task's scenario, with the task's own added."""
     path = _scenario(task) / "inputs.json"
     loaded = _read_json(path)
     if not isinstance(loaded, list):
         msg = f"{path} must hold a list of states"
         raise TypeError(msg)
-    return [_object(raw, f"a state in {path}") for raw in loaded]
+    return [_object(raw, f"a state in {path}") for raw in loaded] + task.get("states", [])
 
 
 def hub_config(task: Task) -> dict[str, JsonValueType]:

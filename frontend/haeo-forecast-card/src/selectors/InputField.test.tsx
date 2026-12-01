@@ -451,6 +451,37 @@ describe("InputField", () => {
     expect(callWS).toHaveBeenCalledWith(expect.objectContaining({ type: "haeo/input_preview", entry_id: "hub" }));
     expect(container.querySelector(".preview-plot")).not.toBeNull();
   });
+
+  it("shows a calendar field's windows, with what the section's meter field counted", async () => {
+    const callWS = vi.fn().mockResolvedValue({ start: 0, end: 7200, events: [], done: null, days: [] });
+    const section = Object.assign(document.createElement("ha-form"), {
+      data: { energy_meter: { type: "entity", value: ["sensor.load"] } },
+    });
+    const host = document.createElement("div");
+    section.attachShadow({ mode: "open" }).append(host);
+    show({
+      hass: { ...hass, callWS: callWS as NonNullable<SelectorHass["callWS"]> },
+      config: {
+        ...numberConfig,
+        domains: ["calendar"],
+        entities: ["calendar.pool_pump"],
+        windows: { output_type: "energy", unit: "kWh", meter_field: "energy_meter" },
+      },
+      value: { type: "entity", value: ["calendar.pool_pump"] },
+      host,
+    });
+    await actAsync(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    expect(callWS).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "haeo/window_preview",
+        entity_ids: ["calendar.pool_pump"],
+        meter_ids: ["sensor.load"],
+      })
+    );
+    expect(container.querySelector(".windows")).not.toBeNull();
+  });
 });
 
 describe("the input selector element", () => {

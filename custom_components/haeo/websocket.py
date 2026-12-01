@@ -1,9 +1,10 @@
 """Websocket commands the frontend calls."""
 
+import asyncio
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
-from typing import TYPE_CHECKING, Any  # noqa: TID251  # websocket messages are JSON dicts
+from typing import TYPE_CHECKING, Any, Final  # noqa: TID251  # websocket messages are JSON dicts
 
 from homeassistant.components import websocket_api
 from homeassistant.components.websocket_api.connection import ActiveConnection
@@ -20,12 +21,22 @@ import numpy as np
 import voluptuous as vol
 
 from custom_components.haeo.core.adapters.buffer_preview import buffer_config, preview_buffer, unused_name
+from custom_components.haeo.core.annotated_state import AnnotatedStateMachine, CalendarStateMachine
 from custom_components.haeo.core.const import CONF_NAME
+from custom_components.haeo.core.data.loader.calendar import (
+    CalendarEventData,
+    event_previews,
+    load_calendar_events,
+    open_window_start,
+)
 from custom_components.haeo.core.data.loader.config_loader import load_element_config, load_fused_sensors
+from custom_components.haeo.core.data.loader.meter import resolve_meter
 from custom_components.haeo.core.data.util.input_values import InputError, enforce_non_negative
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.flows.entity_metadata import extract_entity_metadata
+from custom_components.haeo.inputs.calendar_loader import async_fetch_calendar_events
 from custom_components.haeo.inputs.ha_state_machine import HomeAssistantStateMachine
+from custom_components.haeo.inputs.meter_history import MeterHistory
 
 from .const import DOMAIN
 
@@ -33,6 +44,7 @@ if TYPE_CHECKING:
     from . import HaeoConfigEntry
 
 INPUT_PREVIEW = f"{DOMAIN}/input_preview"
+WINDOW_PREVIEW = f"{DOMAIN}/window_preview"
 BUFFER_PREVIEW = f"{DOMAIN}/buffer_preview"
 SUBSCRIBE_FRONTEND = f"{DOMAIN}/subscribe_frontend"
 ENTITY_PREVIEWS = f"{DOMAIN}/entity_previews"
@@ -45,6 +57,7 @@ FRONTEND_PATH: HassKey[str] = HassKey(f"{DOMAIN}_frontend_path")
 def async_register_websocket_commands(hass: HomeAssistant) -> None:
     """Register HAEO's websocket commands."""
     websocket_api.async_register_command(hass, ws_input_preview)
+    websocket_api.async_register_command(hass, ws_window_preview)
     websocket_api.async_register_command(hass, ws_buffer_preview)
     websocket_api.async_register_command(hass, ws_subscribe_frontend)
     websocket_api.async_register_command(hass, ws_entity_previews)
@@ -196,6 +209,77 @@ def ws_input_preview(hass: HomeAssistant, connection: ActiveConnection, msg: dic
     connection.send_result(msg["id"], {"times": list(times), "values": values, "days": _midnights(times)})
 
 
+# Longest a window preview waits for its calendars' events and its meters' recorded totals
+WINDOW_PREVIEW_TIMEOUT: Final = 10
+
+
+@require_admin
+@websocket_command(
+    {
+        vol.Required("type"): WINDOW_PREVIEW,
+        vol.Required("entry_id"): str,
+        vol.Required("entity_ids"): cv.entity_ids,
+        vol.Required("output_type"): vol.Coerce(OutputType),
+        vol.Optional("meter_ids", default=list): cv.entity_ids,
+    }
+)
+@async_response
+async def ws_window_preview(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Return the events a calendar field's calendars hold on the hub's horizon, with the value read from each.
+
+    Calendars are read as their inputs read them: their events are fetched,
+    and a calendar state that already carries events, as a replayed one does,
+    keeps them. ``done`` is how much the meters rose since the window open at
+    the horizon start began, as the meter input reads it, or None without
+    meters or when they cannot be read.
+    """
+    entry: HaeoConfigEntry | None = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or entry.state is not ConfigEntryState.LOADED or not entry.runtime_data:
+        connection.send_error(msg["id"], ERR_NOT_FOUND, "HAEO hub is not loaded")
+        return
+    times = entry.runtime_data.horizon_manager.get_forecast_timestamps()
+    calendar_ids: list[str] = msg["entity_ids"]
+    meter_ids: list[str] = msg["meter_ids"]
+    output_type: OutputType = msg["output_type"]
+    start, end = (datetime.fromtimestamp(time, tz=UTC) for time in (times[0], times[-1]))
+    try:
+        async with asyncio.timeout(WINDOW_PREVIEW_TIMEOUT):
+            fetched = await asyncio.gather(
+                *(async_fetch_calendar_events(hass, entity_id, start, end) for entity_id in calendar_ids)
+            )
+            calendars = CalendarStateMachine(
+                HomeAssistantStateMachine(hass), dict(zip(calendar_ids, fetched, strict=True))
+            )
+            events: list[CalendarEventData] = [
+                event
+                for entity_id in calendar_ids
+                for event in load_calendar_events(calendars.get(entity_id), calendars.time_zone) or []
+            ]
+            meters = MeterHistory(hass, meter_ids)
+            await meters.async_load()
+    except TimeoutError:
+        connection.send_error(msg["id"], ERR_NOT_FOUND, "The calendars or meters did not answer in time")
+        return
+    done: float | None = None
+    if meter_ids:
+        opened = open_window_start(events, start)
+        read = AnnotatedStateMachine(calendars, meters.attributes(dict.fromkeys(meter_ids, opened)))
+        try:
+            done = resolve_meter([*meter_ids, *calendar_ids], output_type, read, times)
+        except InputError:
+            done = None
+    connection.send_result(
+        msg["id"],
+        {
+            "start": times[0],
+            "end": times[-1],
+            "events": event_previews(events, output_type, times[0], times[-1]),
+            "done": done,
+            "days": _midnights(times),
+        },
+    )
+
+
 def _midnights(times: Sequence[float]) -> list[float]:
     """Return the local midnights after the horizon starts and before it ends."""
     day = dt_util.start_of_local_day(dt_util.as_local(dt_util.utc_from_timestamp(times[0])))
@@ -207,4 +291,4 @@ def _midnights(times: Sequence[float]) -> list[float]:
         midnights.append(day.timestamp())
 
 
-__all__ = ["BUFFER_PREVIEW", "INPUT_PREVIEW", "async_register_websocket_commands"]
+__all__ = ["BUFFER_PREVIEW", "INPUT_PREVIEW", "WINDOW_PREVIEW", "async_register_websocket_commands"]

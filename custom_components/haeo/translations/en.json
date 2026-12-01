@@ -853,11 +853,17 @@
         "fixed": "Fixed value",
         "fixed_value": "Fixed value {value}",
         "forecast": "Forecast",
+        "no_windows": "No windows over the next {hours} hours",
         "off": "Off",
         "on": "On",
         "preview": "Combined: now {now}, then {min} to {max} over the next {hours} hours",
         "remove": "Remove {name}",
-        "search": "{label}: search entities or enter a value"
+        "search": "{label}: search entities or enter a value",
+        "window": "{value}, {start} to {end}",
+        "window_done": "{done} of {value} so far, {start} to {end}",
+        "window_no_value": "No amount in \"{summary}\", {start} to {end}",
+        "window_unreadable": "Can't read an amount from \"{text}\", {start} to {end}",
+        "windows": "Windows over the next {hours} hours"
       }
     },
     "policy_rules": {
