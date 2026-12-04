@@ -9,6 +9,7 @@ compile_policies() pipeline in policy_compilation.py.
 from collections.abc import Mapping
 from typing import Final, Literal
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.policy_compilation import CompiledPolicyRule
 from custom_components.haeo.core.const import ConnectivityLevel
 from custom_components.haeo.core.model import ModelElementConfig, ModelOutputName, ModelOutputValue
@@ -68,6 +69,7 @@ class PolicyAdapter:
     can_source: bool = False
     can_sink: bool = False
     switchboard: bool = False
+    side: BusKind | None = None
     device_names: frozenset[PolicyDeviceName] = POLICY_DEVICE_NAMES
     buffer_roles: frozenset[BufferRole] = frozenset()
 

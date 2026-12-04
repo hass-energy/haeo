@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from typing import Final, Literal
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.output_utils import expect_output_data
 from custom_components.haeo.core.const import ConnectivityLevel
 from custom_components.haeo.core.model import ModelElementConfig, ModelOutputName, ModelOutputValue
@@ -34,6 +35,7 @@ class JunctionAdapter:
     can_source: bool = False
     can_sink: bool = False
     switchboard: bool = True
+    side: BusKind | None = None
     device_names: frozenset[JunctionDeviceName] = JUNCTION_DEVICE_NAMES
     buffer_roles: frozenset[BufferRole] = frozenset()
 

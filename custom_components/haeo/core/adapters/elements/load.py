@@ -6,6 +6,7 @@ from typing import Final, Literal
 
 import numpy as np
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.output_utils import (
     connection_power,
     expect_output_data,
@@ -84,6 +85,7 @@ class LoadAdapter:
     can_source: bool = False
     can_sink: bool = True
     switchboard: bool = False
+    side: BusKind | None = "ac"
     device_names: frozenset[LoadDeviceName] = LOAD_DEVICE_NAMES
     buffer_roles: frozenset[BufferRole] = frozenset({CONF_LOADS})
 

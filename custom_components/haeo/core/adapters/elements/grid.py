@@ -7,6 +7,7 @@ from typing import Final, Literal
 import numpy as np
 from numpy.typing import NDArray
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.output_utils import connection_power, power_limit_shadow_price
 from custom_components.haeo.core.const import ConnectivityLevel
 from custom_components.haeo.core.model import ModelElementConfig, ModelOutputName, ModelOutputValue
@@ -71,6 +72,7 @@ class GridAdapter:
     can_source: bool = True
     can_sink: bool = True
     switchboard: bool = False
+    side: BusKind | None = "ac"
     device_names: frozenset[GridDeviceName] = GRID_DEVICE_NAMES
     buffer_roles: frozenset[BufferRole] = frozenset()
 

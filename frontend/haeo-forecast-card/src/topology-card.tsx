@@ -1,4 +1,5 @@
 import { buildHubConfigForm } from "./config-form";
+import { watchFrontendVersion } from "./frontend-version";
 import { discoverHaeoHubEntryId } from "./hub-selection";
 import { registerCardElement } from "./register-card-element";
 import type { HassLike } from "./series";
@@ -54,6 +55,7 @@ export class HaeoTopologyCard extends HTMLElement {
 
   set hass(hass: HassLike | null) {
     this._hass = hass;
+    watchFrontendVersion(hass);
     if (this.controller) {
       this.controller.setHass(hass);
     } else {

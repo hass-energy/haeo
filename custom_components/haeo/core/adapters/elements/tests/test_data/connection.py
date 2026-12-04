@@ -17,27 +17,22 @@ MINIMAL = ConnectionConfigData(
     element_type=ElementType.CONNECTION,
     name="conn_min",
     endpoints={"source": as_connection_target("s"), "target": as_connection_target("t")},
-    power_limits={},
-    efficiency={},
-    pricing={},
+    segments=[],
 )
 
 CREATE_CASES: list[CreateCase] = [
     {
-        "description": "Connection with all optional fields",
+        "description": "Connection with segments, in the order listed, a repeated type numbered",
         "data": ConnectionConfigData(
             element_type=ElementType.CONNECTION,
             name="conn",
             endpoints={"source": as_connection_target("s"), "target": as_connection_target("t")},
-            power_limits={
-                "max_power_source_target": np.array([4.0]),
-            },
-            efficiency={
-                "efficiency_source_target": np.array([0.95]),
-            },
-            pricing={
-                "price_source_target": np.array([0.1]),
-            },
+            segments=[
+                {"segment_type": "efficiency", "efficiency": np.array([0.95])},
+                {"segment_type": "power_limit", "max_power": np.array([4.0])},
+                {"segment_type": "pricing", "price": np.array([0.1])},
+                {"segment_type": "power_limit", "max_power": np.array([3.0])},
+            ],
         ),
         "model": [
             {
@@ -46,80 +41,16 @@ CREATE_CASES: list[CreateCase] = [
                 "source": "s",
                 "target": "t",
                 "segments": {
+                    "efficiency": {"segment_type": "efficiency", "efficiency": [0.95]},
                     "power_limit": {"segment_type": "power_limit", "max_power": [4.0]},
                     "pricing": {"segment_type": "pricing", "price": [0.1]},
-                    "efficiency": {"segment_type": "efficiency", "efficiency": [0.95]},
+                    "power_limit_2": {"segment_type": "power_limit", "max_power": [3.0]},
                 },
             },
         ],
     },
     {
-        "description": "Cooling connection takes its efficiency times its power from the target",
-        "data": ConnectionConfigData(
-            element_type=ElementType.CONNECTION,
-            name="cooler",
-            endpoints={"source": as_connection_target("ac"), "target": as_connection_target("room")},
-            power_limits={},
-            efficiency={"efficiency_source_target": np.array([3.0]), "draws_from_target": True},
-            pricing={},
-        ),
-        "model": [
-            {
-                "element_type": MODEL_ELEMENT_TYPE_CONNECTION,
-                "name": "cooler",
-                "source": "ac",
-                "target": "room",
-                "segments": {
-                    "power_limit": {"segment_type": "power_limit", "max_power": None},
-                    "pricing": {"segment_type": "pricing", "price": None},
-                    "efficiency": {"segment_type": "efficiency", "efficiency": [-3.0]},
-                },
-            },
-        ],
-    },
-    {
-        "description": "Conductances set and cap the flow by the temperature difference to the target temperature",
-        "data": ConnectionConfigData(
-            element_type=ElementType.CONNECTION,
-            name="coil",
-            endpoints={"source": as_connection_target("tank"), "target": as_connection_target("tap")},
-            power_limits={},
-            efficiency={},
-            pricing={},
-            level={
-                "conductance": np.array([0.1]),
-                "max_conductance": np.array([0.5]),
-                "target_temperature": np.array([15.0]),
-            },
-        ),
-        "model": [
-            {
-                "element_type": MODEL_ELEMENT_TYPE_CONNECTION,
-                "name": "coil",
-                "source": "tank",
-                "target": "tap",
-                "segments": {
-                    "power_limit": {"segment_type": "power_limit", "max_power": None},
-                    "pricing": {"segment_type": "pricing", "price": None},
-                    "efficiency": {"segment_type": "efficiency", "efficiency": None},
-                    "conduction": {
-                        "segment_type": "conduction",
-                        "conductance": [0.1],
-                        "source_level": None,
-                        "target_level": [15.0],
-                    },
-                    "level_limit": {
-                        "segment_type": "level_limit",
-                        "conductance": [0.5],
-                        "source_level": None,
-                        "target_level": [15.0],
-                    },
-                },
-            },
-        ],
-    },
-    {
-        "description": "Connection with minimal fields",
+        "description": "Connection with no segments",
         "data": MINIMAL,
         "model": [
             {
@@ -127,11 +58,7 @@ CREATE_CASES: list[CreateCase] = [
                 "name": "conn_min",
                 "source": "s",
                 "target": "t",
-                "segments": {
-                    "power_limit": {"segment_type": "power_limit", "max_power": None},
-                    "pricing": {"segment_type": "pricing", "price": None},
-                    "efficiency": {"segment_type": "efficiency", "efficiency": None},
-                },
+                "segments": {},
             },
         ],
     },

@@ -71,14 +71,8 @@ Divide it by 24 and by that difference: 1.2 kWh/day at 45 °C above ambient is 0
 | **Ambient temperature** | 20                      |
 | **Heat loss**           | 0.0011                  |
 
-Connect the heater with a [connection](connection.md) from the switchboard to the tank, with its power limit and an efficiency of 100% for an element or the heat pump's COP, such as 350%.
+Connect the heater with a [connection](connection.md) from the switchboard to the tank, with a limit segment and an efficiency segment of 100% for an element or the heat pump's COP, such as 350%.
 Connect a [load](load.md) to the tank with your hot water use forecast in kW of heat.
-
-### Hot water through a coil
-
-When mains water is heated by passing through a coil in the tank, the coil delivers less as the tank cools toward the inlet temperature.
-Add a [junction](junction.md) for the tap and connect the hot water load to it.
-Then connect the tank to the tap with a [connection](connection.md#level-driven-flow) whose **Maximum conductance** is the coil's rating in kW/°C and whose **Target temperature** is the cold inlet temperature.
 
 ### Room with an air conditioner
 
@@ -93,9 +87,9 @@ Then connect the tank to the tap with a [connection](connection.md#level-driven-
 | **Ambient temperature** | sensor.outdoor_temperature |
 | **Heat loss**           | 0.15                       |
 
-Heat it with a connection from the air conditioner's supply to the room with the heating COP as its efficiency.
-Cool it with a second connection with the cooling efficiency and **Takes energy from the target** turned on.
-Rooms that share walls exchange heat through a connection between them with a [conductance](connection.md#level-driven-flow).
+Heat it with a connection from the air conditioner's supply to the room with the heating COP as an efficiency segment.
+Cool it with a second connection with the cooling COP as an extraction segment.
+Rooms that share walls exchange heat through a connection between them with a conduction segment.
 
 ## Sensors created
 

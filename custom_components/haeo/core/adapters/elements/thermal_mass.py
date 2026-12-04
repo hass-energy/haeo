@@ -12,6 +12,7 @@ from typing import Final, Literal
 
 import numpy as np
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.output_utils import connection_power, expect_output_data
 from custom_components.haeo.core.const import ConnectivityLevel
 from custom_components.haeo.core.model import ModelElementConfig, ModelOutputName, ModelOutputValue
@@ -69,6 +70,7 @@ class ThermalMassAdapter:
     can_source: bool = True
     can_sink: bool = True
     switchboard: bool = False
+    side: BusKind | None = None
     device_names: frozenset[ThermalMassDeviceName] = THERMAL_MASS_DEVICE_NAMES
     buffer_roles: frozenset[BufferRole] = frozenset()
 

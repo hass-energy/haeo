@@ -10,7 +10,7 @@ from custom_components.haeo.core.model import Network
 from custom_components.haeo.core.model.elements import Battery, Connection
 from custom_components.haeo.core.schema import as_connection_target
 from custom_components.haeo.core.schema.elements import ElementConfigData, ElementType
-from custom_components.haeo.core.schema.elements.connection import ConnectionConfigData
+from custom_components.haeo.core.schema.elements.connection import ConnectionConfigData, SegmentData
 from custom_components.haeo.core.schema.elements.grid import GridConfigData
 from custom_components.haeo.core.schema.elements.junction import JunctionConfigData
 from custom_components.haeo.core.schema.elements.load import LoadConfigData
@@ -43,19 +43,23 @@ def _connection(
     *,
     max_power: float | None = None,
     efficiency: float | None = None,
-    draws_from_target: bool = False,
+    extraction: float | None = None,
     conductance: float | None = None,
 ) -> ConnectionConfigData:
+    segments: list[SegmentData] = []
+    if max_power is not None:
+        segments.append({"segment_type": "power_limit", "max_power": np.full(24, max_power)})
+    if efficiency is not None:
+        segments.append({"segment_type": "efficiency", "efficiency": np.full(24, efficiency)})
+    if extraction is not None:
+        segments.append({"segment_type": "extraction", "extraction": np.full(24, extraction)})
+    if conductance is not None:
+        segments.append({"segment_type": "conduction", "conductance": np.full(24, conductance)})
     return ConnectionConfigData(
         element_type=ElementType.CONNECTION,
         name=name,
         endpoints={"source": as_connection_target(source), "target": as_connection_target(target)},
-        power_limits={} if max_power is None else {"max_power_source_target": np.full(24, max_power)},
-        pricing={},
-        efficiency={}
-        if efficiency is None
-        else {"efficiency_source_target": np.full(24, efficiency), "draws_from_target": draws_from_target},
-        level={} if conductance is None else {"conductance": np.full(24, conductance)},
+        segments=segments,
     )
 
 
@@ -159,7 +163,7 @@ def test_rooms_precool_before_the_peak_without_heating_and_cooling_at_once() -> 
                 min_temperature=21.0,
                 max_temperature=25.0,
             ),
-            _connection(f"cool {room}", "ac", room, max_power=1.2, efficiency=3.0, draws_from_target=True),
+            _connection(f"cool {room}", "ac", room, max_power=1.2, extraction=3.0),
             _connection(f"heat {room}", "ac", room, max_power=1.2, efficiency=3.5),
         ]
     network = _optimize(participants)

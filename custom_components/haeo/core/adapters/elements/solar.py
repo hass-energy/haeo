@@ -6,6 +6,7 @@ from typing import Final, Literal
 
 import numpy as np
 
+from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.output_utils import (
     connection_power,
     expect_output_data,
@@ -57,6 +58,7 @@ class SolarAdapter:
     can_source: bool = True
     can_sink: bool = False
     switchboard: bool = False
+    side: BusKind | None = "dc"
     device_names: frozenset[SolarDeviceName] = SOLAR_DEVICE_NAMES
     buffer_roles: frozenset[BufferRole] = frozenset({CONF_GENERATION})
 
