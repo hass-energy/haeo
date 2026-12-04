@@ -193,6 +193,15 @@ export const SELECTOR_STYLES = `
   font: inherit; color: var(--secondary-text-color); cursor: pointer;
 }
 .rule-add { align-self: flex-start; }
+.zone-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 12px; }
+.walls { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.wall-grid { border-collapse: separate; border-spacing: 6px; }
+.wall-grid th { font-size: 0.875rem; font-weight: 500; text-align: left; color: var(--secondary-text-color); }
+.wall-grid thead th { text-align: center; }
+.wall-cell { min-width: 64px; text-align: center; vertical-align: middle; }
+.wall-none { background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); border-radius: 8px; }
+.wall { display: flex; align-items: center; gap: 2px; }
+.wall .field { flex: 1; min-width: 160px; }
 
 .buffer-preview svg { display: block; width: 100%; height: 110px; overflow: visible; }
 .buffer-zone { fill: color-mix(in srgb, var(--warning-color, #ff9800) 10%, transparent); stroke: none; }

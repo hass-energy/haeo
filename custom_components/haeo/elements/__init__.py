@@ -47,6 +47,11 @@ from custom_components.haeo.core.adapters.elements.battery_section import (
     BatterySectionOutputName,
 )
 from custom_components.haeo.core.adapters.elements.buffer import BUFFER_OUTPUT_NAMES, BufferDeviceName, BufferOutputName
+from custom_components.haeo.core.adapters.elements.climate import (
+    CLIMATE_OUTPUT_NAMES,
+    ClimateDeviceName,
+    ClimateOutputName,
+)
 from custom_components.haeo.core.adapters.elements.connection import (
     CONNECTION_OUTPUT_NAMES,
     ConnectionDeviceName,
@@ -108,6 +113,7 @@ type ElementOutputName = (
     | NodeOutputName
     | JunctionOutputName
     | SolarOutputName
+    | ClimateOutputName
     | ThermalMassOutputName
     | BufferOutputName
     | NetworkOutputName
@@ -125,6 +131,7 @@ ELEMENT_OUTPUT_NAMES: Final[frozenset[ElementOutputName]] = frozenset(
     | NODE_OUTPUT_NAMES
     | JUNCTION_OUTPUT_NAMES
     | SOLAR_OUTPUT_NAMES
+    | CLIMATE_OUTPUT_NAMES
     | THERMAL_MASS_OUTPUT_NAMES
     | BUFFER_OUTPUT_NAMES
     | NETWORK_OUTPUT_NAMES
@@ -142,6 +149,7 @@ type ElementDeviceName = (
     | NodeDeviceName
     | JunctionDeviceName
     | SolarDeviceName
+    | ClimateDeviceName
     | ThermalMassDeviceName
     | PolicyDeviceName
     | BufferDeviceName

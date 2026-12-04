@@ -33,6 +33,7 @@ from custom_components.haeo.const import (
 from custom_components.haeo.coordinator import HaeoDataUpdateCoordinator
 from custom_components.haeo.core.adapters.registry import ELEMENT_TYPES, is_element_type
 from custom_components.haeo.core.const import CONF_ADVANCED_MODE
+from custom_components.haeo.core.schema.item_id import find_list_item, split_item_device_name
 from custom_components.haeo.elements import ELEMENT_DEVICE_NAMES_BY_TYPE
 from custom_components.haeo.flows import HUB_SECTION_ADVANCED
 from custom_components.haeo.flows.hub import async_network_subentry, async_switchboard_subentry
@@ -531,13 +532,16 @@ async def async_remove_config_entry_device(
         element = parse_element_unique_id(config_entry.entry_id, identifier)
         if element is None or element.subentry_id not in config_entry.subentries:
             continue
-        allowed_device_names = ELEMENT_DEVICE_NAMES_BY_TYPE.get(
-            config_entry.subentries[element.subentry_id].subentry_type
-        )
+        subentry = config_entry.subentries[element.subentry_id]
+        allowed_device_names = ELEMENT_DEVICE_NAMES_BY_TYPE.get(subentry.subentry_type)
         # Keep devices of unknown subentry types to avoid accidental removal, and
-        # devices still created for their subentry
+        # devices still created for their subentry, including those of list items it still has
         if allowed_device_names is None or element.key in allowed_device_names:
             return False
+        if (item_device := split_item_device_name(element.key)) is not None:
+            kind, item_id = item_device
+            if kind in allowed_device_names and find_list_item(subentry.data, item_id) is not None:
+                return False
 
     # If device has no HAEO identifiers, it's not managed by us - keep it
     if not has_haeo_identifier:

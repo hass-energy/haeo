@@ -11,6 +11,7 @@ from custom_components.haeo.core.schema.elements.battery_section import (
     BatterySectionConfigSchema,
 )
 from custom_components.haeo.core.schema.elements.buffer import BufferConfigData, BufferConfigSchema
+from custom_components.haeo.core.schema.elements.climate import ClimateConfigData, ClimateConfigSchema
 from custom_components.haeo.core.schema.elements.connection import ConnectionConfigData, ConnectionConfigSchema
 from custom_components.haeo.core.schema.elements.deferrable_load import (
     DeferrableLoadConfigData,
@@ -43,6 +44,7 @@ ElementConfigSchema = (
     | PolicyConfigSchema
     | BufferConfigSchema
     | ConnectionConfigSchema
+    | ClimateConfigSchema
 )
 
 ElementConfigData = (
@@ -60,6 +62,7 @@ ElementConfigData = (
     | PolicyConfigData
     | BufferConfigData
     | ConnectionConfigData
+    | ClimateConfigData
 )
 
 ELEMENT_CONFIG_SCHEMAS: Final[dict[ElementType, type]] = {
@@ -76,6 +79,7 @@ ELEMENT_CONFIG_SCHEMAS: Final[dict[ElementType, type]] = {
     ElementType.NODE: NodeConfigSchema,
     ElementType.POLICY: PolicyConfigSchema,
     ElementType.SOLAR: SolarConfigSchema,
+    ElementType.CLIMATE: ClimateConfigSchema,
     ElementType.THERMAL_MASS: ThermalMassConfigSchema,
 }
 

@@ -229,6 +229,48 @@
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
     },
+    "climate": {
+      "flow_title": "Climate system",
+      "entry_type": "Climate system",
+      "initiate_flow": { "user": "Climate system", "reconfigure": "Climate system" },
+      "step": {
+        "user": {
+          "title": "Climate system configuration",
+          "description": "Configure a heat pump or air conditioner and the zones it heats and cools",
+          "data": { "connection": "Connection", "layout": "Zones", "name": "Climate system name" },
+          "sections": {
+            "outdoor": {
+              "data": { "comfort_cost": "Comfort cost", "outdoor_temperature": "Outdoor temperature" },
+              "data_description": {
+                "comfort_cost": "Cost per hour of each kWh of heat a zone is outside its comfort band"
+              },
+              "name": "Outdoors"
+            },
+            "unit": {
+              "data": { "cooling_cop": "Cooling COP", "heating_cop": "Heating COP", "max_power": "Max power" },
+              "data_description": {
+                "cooling_cop": "Heat removed per kW drawn when cooling; leave empty if it cannot cool",
+                "heating_cop": "Heat delivered per kW drawn when heating; leave empty if it cannot heat",
+                "max_power": "The most power the outdoor unit draws"
+              },
+              "name": "Unit"
+            }
+          }
+        }
+      },
+      "error": {
+        "invalid_endpoint": "This element applies its own prices, forecasts, and limits on its own connection, so it cannot be connected to directly. Choose the element it is connected to instead.",
+        "missing_name": "Name is required",
+        "name_exists": "A device with this name already exists",
+        "required": "Choose an entity or enter a value for every required field in this section",
+        "wall_exists": "Two zones share one wall at most",
+        "wall_value_required": "Set the conductance of every wall",
+        "zone_name_problem": "Give every zone and wall its own name",
+        "zone_required": "Add at least one zone",
+        "zone_value_required": "Set the temperature, heat capacity, heat loss, and indoor unit output of every zone"
+      },
+      "abort": { "reconfigure_successful": "Configuration updated successfully" }
+    },
     "connection": {
       "flow_title": "Connection",
       "entry_type": "Connection",
@@ -594,6 +636,8 @@
     "battery": { "name": "{name}" },
     "battery_section": { "name": "{name}" },
     "buffer": { "name": "{name}" },
+    "climate": { "name": "{name}" },
+    "climate_zone": { "name": "{name}" },
     "connection": { "name": "{name}" },
     "deferrable_load": { "name": "{name}" },
     "ev": { "name": "{name}" },
@@ -626,6 +670,19 @@
       "buffer_level": { "name": "Base level" },
       "buffer_shortfall_cost": { "name": "Shortfall cost" },
       "buffer_window": { "name": "Window" },
+      "climate_comfort_cost": { "name": "Comfort cost" },
+      "climate_conductance": { "name": "{item_name} conductance" },
+      "climate_cooling_cop": { "name": "Cooling COP" },
+      "climate_fresh_air": { "name": "{item_name} fresh air" },
+      "climate_heat_capacity": { "name": "{item_name} heat capacity" },
+      "climate_heat_loss": { "name": "{item_name} heat loss" },
+      "climate_heating_cop": { "name": "Heating COP" },
+      "climate_max_output": { "name": "{item_name} indoor unit output" },
+      "climate_max_power": { "name": "Max power" },
+      "climate_max_temperature": { "name": "{item_name} maximum temperature" },
+      "climate_min_temperature": { "name": "{item_name} minimum temperature" },
+      "climate_outdoor_temperature": { "name": "Outdoor temperature" },
+      "climate_temperature": { "name": "{item_name} temperature" },
       "connection_conductance": { "name": "{item_name} conductance" },
       "connection_efficiency": { "name": "{item_name} efficiency" },
       "connection_extraction": { "name": "{item_name} extraction" },
@@ -695,6 +752,9 @@
       "buffer_energy_required": { "name": "Required energy" },
       "buffer_energy_shortfall": { "name": "Energy shortfall" },
       "buffer_state_of_charge": { "name": "Buffer state of charge" },
+      "climate_power": { "name": "Power" },
+      "climate_zone_heat": { "name": "Heat" },
+      "climate_zone_temperature": { "name": "Temperature" },
       "connection_power": { "name": "{source} to {target} power" },
       "deferrable_load_energy_delivered": { "name": "Energy delivered" },
       "deferrable_load_energy_overage": { "name": "Energy overage" },
@@ -884,6 +944,25 @@
         "summary_headroom": "Making room for the generation over the window takes up to {held}% of the batteries' space. With this buffer they charge as high as {plan}%, against {now}% in the plan now.",
         "summary_reserve": "Covering the loads over the window takes up to {held}% of the batteries' charge. With this buffer they go as low as {plan}%, against {now}% in the plan now.",
         "with_buffer": "With this buffer"
+      }
+    },
+    "climate_zones": {
+      "options": {
+        "add_wall": "Add a wall between {zone} and {other}",
+        "add_zone": "Add zone",
+        "fresh_air": "Fresh air",
+        "heat_capacity": "Heat capacity",
+        "heat_loss": "Heat loss",
+        "max_output": "Indoor unit output",
+        "max_temperature": "Maximum temperature",
+        "min_temperature": "Minimum temperature",
+        "new_zone": "Zone",
+        "remove_wall": "Remove {wall}",
+        "remove_zone": "Remove {zone}",
+        "temperature": "Temperature",
+        "wall_conductance": "{wall} conductance",
+        "walls": "Shared walls",
+        "zone_name": "{zone} name"
       }
     },
     "connection": { "options": { "ac_bus": "{name}, AC", "bus": "{name}", "dc_bus": "{name}, DC" } },

@@ -12,6 +12,7 @@ from custom_components.haeo.core.adapters import BusKind
 from custom_components.haeo.core.adapters.elements.battery import adapter as battery_adapter
 from custom_components.haeo.core.adapters.elements.battery_section import adapter as battery_section_adapter
 from custom_components.haeo.core.adapters.elements.buffer import adapter as buffer_adapter
+from custom_components.haeo.core.adapters.elements.climate import adapter as climate_adapter
 from custom_components.haeo.core.adapters.elements.connection import adapter as connection_adapter
 from custom_components.haeo.core.adapters.elements.deferrable_load import adapter as deferrable_load_adapter
 from custom_components.haeo.core.adapters.elements.ev import adapter as ev_adapter
@@ -119,6 +120,7 @@ ELEMENT_TYPES: dict[ElementType, ElementAdapter] = {
     ElementType.LOAD: load_adapter,
     ElementType.INVERTER: inverter_adapter,
     ElementType.SOLAR: solar_adapter,
+    ElementType.CLIMATE: climate_adapter,
     ElementType.THERMAL_MASS: thermal_mass_adapter,
     ElementType.BATTERY: battery_adapter,
     ElementType.DEFERRABLE_LOAD: deferrable_load_adapter,

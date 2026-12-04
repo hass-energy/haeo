@@ -9,6 +9,7 @@ class ElementType(StrEnum):
     BATTERY = "battery"
     BATTERY_SECTION = "battery_section"
     BUFFER = "buffer"
+    CLIMATE = "climate"
     CONNECTION = "connection"
     DEFERRABLE_LOAD = "deferrable_load"
     EV = "ev"

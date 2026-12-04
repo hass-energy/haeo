@@ -352,7 +352,7 @@ async def test_element_flow_rejects_endpoint_that_is_never_connected(
 ) -> None:
     """Connecting to an element that is never a connection endpoint is rejected."""
     endpoint = _add_participant_subentry(hass, hub_entry, "Endpoint", NEVER_ENDPOINT_TYPE)
-    user_input = deepcopy(element_test_data[element_type].valid[0].config)
+    user_input = deepcopy(element_test_data[element_type].valid[0].submission)
     user_input[CONF_CONNECTION] = endpoint.title
 
     flow = _create_flow(hass, hub_entry, element_type)
@@ -372,7 +372,7 @@ async def test_element_flow_requires_a_value_for_required_inputs(
     element_test_data: dict[ElementType, ElementTestData],
 ) -> None:
     """Leaving a required input without a value reports an error on its section."""
-    user_input = deepcopy(element_test_data[element_type].valid[0].config)
+    user_input = deepcopy(element_test_data[element_type].valid[0].submission)
     _prepare_flow_context(hass, hub_entry, element_type, user_input)
     user_input[section] = {**user_input[section], field_name: None}
 

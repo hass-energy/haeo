@@ -180,6 +180,7 @@ def get_element_flow_classes() -> dict[ElementType, type]:
     from custom_components.haeo.flows.elements.battery import BatterySubentryFlowHandler  # noqa: PLC0415
     from custom_components.haeo.flows.elements.battery_section import BatterySectionSubentryFlowHandler  # noqa: PLC0415
     from custom_components.haeo.flows.elements.buffer import BufferSubentryFlowHandler  # noqa: PLC0415
+    from custom_components.haeo.flows.elements.climate import ClimateSubentryFlowHandler  # noqa: PLC0415
     from custom_components.haeo.flows.elements.connection import ConnectionSubentryFlowHandler  # noqa: PLC0415
     from custom_components.haeo.flows.elements.deferrable_load import DeferrableLoadSubentryFlowHandler  # noqa: PLC0415
     from custom_components.haeo.flows.elements.ev import EvSubentryFlowHandler  # noqa: PLC0415
@@ -206,5 +207,6 @@ def get_element_flow_classes() -> dict[ElementType, type]:
         ElementType.NODE: NodeSubentryFlowHandler,
         ElementType.POLICY: PolicySubentryFlowHandler,
         ElementType.SOLAR: SolarSubentryFlowHandler,
+        ElementType.CLIMATE: ClimateSubentryFlowHandler,
         ElementType.THERMAL_MASS: ThermalMassSubentryFlowHandler,
     }

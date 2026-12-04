@@ -9,6 +9,40 @@ export interface BufferPreviewSelectorConfig {
 
 export type BusKind = "ac" | "dc";
 
+/** A wall as the element reports it and HAEO stores it: the two zones it joins, by identifier. */
+export interface ClimateWallValue {
+  id: string;
+  name: string;
+  zones: string[];
+  conductance: SchemaValue;
+}
+
+/** A zone as the element reports it and HAEO stores it, with one value for each zone field. */
+export interface ClimateZoneValue {
+  id: string;
+  name: string;
+  temperature: SchemaValue;
+  heat_capacity: SchemaValue;
+  heat_loss: SchemaValue;
+  max_output: SchemaValue;
+  min_temperature: SchemaValue;
+  max_temperature: SchemaValue;
+  fresh_air: SchemaValue;
+}
+
+/** A climate system's zones and walls, as the element reports them and HAEO stores them. */
+export interface ClimateZones {
+  zones: ClimateZoneValue[];
+  walls: ClimateWallValue[];
+}
+
+/** What the zones element offers: each zone field's input, which of them a zone needs, and a wall's input. */
+export interface ClimateZonesSelectorConfig {
+  zone_fields: Record<string, InputSelectorConfig>;
+  required_zone_fields: string[];
+  wall: InputSelectorConfig;
+}
+
 /** An element already connected to a target. */
 export interface ConnectedElement {
   name: string;
@@ -135,6 +169,7 @@ export interface SurfacedRule {
 /** Each HAEO selector's type, with the config the integration sends it. */
 export interface SelectorConfigs {
   haeo_buffer_preview: BufferPreviewSelectorConfig;
+  haeo_climate_zones: ClimateZonesSelectorConfig;
   haeo_connection: ConnectionSelectorConfig;
   haeo_connection_path: ConnectionPathSelectorConfig;
   haeo_input: InputSelectorConfig;
@@ -148,6 +183,21 @@ export interface SelectorStrings {
   "buffer_preview.options.with_buffer": never;
   "buffer_preview.options.summary_reserve": "held" | "plan" | "now";
   "buffer_preview.options.summary_headroom": "held" | "plan" | "now";
+  "climate_zones.options.temperature": never;
+  "climate_zones.options.min_temperature": never;
+  "climate_zones.options.max_temperature": never;
+  "climate_zones.options.heat_capacity": never;
+  "climate_zones.options.heat_loss": never;
+  "climate_zones.options.max_output": never;
+  "climate_zones.options.fresh_air": never;
+  "climate_zones.options.add_wall": "zone" | "other";
+  "climate_zones.options.add_zone": never;
+  "climate_zones.options.new_zone": never;
+  "climate_zones.options.remove_wall": "wall";
+  "climate_zones.options.remove_zone": "zone";
+  "climate_zones.options.wall_conductance": "wall";
+  "climate_zones.options.walls": never;
+  "climate_zones.options.zone_name": "zone";
   "connection.options.ac_bus": "name";
   "connection.options.bus": "name";
   "connection.options.dc_bus": "name";

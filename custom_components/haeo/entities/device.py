@@ -12,6 +12,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceEntry
 
 from custom_components.haeo.const import DOMAIN, ELEMENT_TYPE_NETWORK
+from custom_components.haeo.core.const import CONF_NAME
+from custom_components.haeo.core.schema.item_id import find_list_item, split_item_device_name
 from custom_components.haeo.unique_id import element_unique_id
 
 if TYPE_CHECKING:
@@ -56,14 +58,28 @@ def get_or_create_element_device(
 
     """
     device_registry = dr.async_get(hass)
+    translation_key, name = _device_translation(subentry, device_name)
 
     return device_registry.async_get_or_create(
         identifiers={build_device_identifier(config_entry, subentry, device_name)},
         config_entry_id=config_entry.entry_id,
         config_subentry_id=subentry.subentry_id,
-        translation_key=device_name,
-        translation_placeholders={"name": subentry.title},
+        translation_key=translation_key,
+        translation_placeholders={"name": name},
     )
+
+
+def _device_translation(subentry: ConfigSubentry, device_name: str) -> tuple[str, str]:
+    """Return a device's translation key and the name it shows.
+
+    A device standing for one of the element's list items is named by its kind and
+    shows the item's name; any other device shows the element's name.
+    """
+    if (item_device := split_item_device_name(device_name)) is not None:
+        kind, item_id = item_device
+        item = find_list_item(subentry.data, item_id)
+        return kind, str(item[CONF_NAME]) if item is not None else subentry.title
+    return device_name, subentry.title
 
 
 def get_or_create_network_device(
