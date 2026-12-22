@@ -1,6 +1,7 @@
 """Utilities for validating adapter output mappings."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import overload
 
 from custom_components.haeo.core.model import ModelOutputName, ModelOutputValue
@@ -47,11 +48,19 @@ def connection_power(
 
 def power_limit_shadow_price(
     connection_outputs: Mapping[ModelOutputName, ModelOutputValue] | None,
+    *,
+    limits: str,
 ) -> OutputData | None:
-    """Return the shadow price of a connection's power limit segment, or None when it has none."""
+    """Return the shadow price of a connection's power limit segment, or None when it has none.
+
+    ``limits`` names the power output the limit holds, on the same device.
+    """
     segments = connection_outputs.get(CONNECTION_SEGMENTS) if connection_outputs is not None else None
     power_limit = segments.get("power_limit") if isinstance(segments, Mapping) else None
-    return expect_output_data(power_limit.get("power_limit")) if isinstance(power_limit, Mapping) else None
+    if not isinstance(power_limit, Mapping):
+        return None
+    shadow = expect_output_data(power_limit.get("power_limit"))
+    return replace(shadow, limits=limits) if shadow is not None else None
 
 
 __all__ = ["connection_power", "expect_output_data", "power_limit_shadow_price"]

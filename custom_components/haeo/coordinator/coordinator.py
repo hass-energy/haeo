@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 import logging
 import time
@@ -10,9 +10,10 @@ from typing import TYPE_CHECKING, Literal, TypedDict
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import STATE_ON, EntityCategory, UnitOfTime
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Context, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import EventStateChangedData, async_call_later, async_track_state_change_event
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -47,7 +48,22 @@ from custom_components.haeo.core.const import (
 from custom_components.haeo.core.context import OptimizationContext
 from custom_components.haeo.core.data.loader.config_loader import load_element_config_from_values
 from custom_components.haeo.core.data.loader.extractors.haeo import InterpolationMode
+from custom_components.haeo.core.explain import (
+    Decision,
+    ExplanationNames,
+    PlanExplanation,
+    PlanInputs,
+    TextFormat,
+    decision,
+    explain,
+    participant_name,
+    plan_inputs,
+    render_plan,
+    render_reasons,
+    revision,
+)
 from custom_components.haeo.core.model import ModelOutputName, Network, OutputData, OutputType, SolverError
+from custom_components.haeo.core.model.const import SHADOW_PRICE_TYPES
 from custom_components.haeo.core.model.infeasibility import InfeasibleError, RowLabel, listing
 from custom_components.haeo.core.model.topology import serialize_topology
 from custom_components.haeo.core.schema.elements import ElementConfigData, ElementConfigSchema
@@ -79,6 +95,7 @@ from custom_components.haeo.repairs import (
     sync_mixed_price_currencies_issue,
 )
 from custom_components.haeo.services import async_save_diagnostics
+from custom_components.haeo.text_format import async_get_text_format
 from custom_components.haeo.util import network_subentry
 
 from .network import evaluate_network_connectivity
@@ -90,6 +107,8 @@ if TYPE_CHECKING:
     from custom_components.haeo.input_stores import InputStoreKey
 
 _LOGGER = logging.getLogger(__name__)
+# What each plan does and why, one line per optimization, enabled on its own
+_PLAN_LOGGER = logging.getLogger("custom_components.haeo.plan")
 
 # How long optimizations must keep failing before HAEO raises a repair issue, so a
 # brief failure, such as an input that is unavailable for a moment, does not raise one
@@ -118,6 +137,20 @@ class ForecastPoint(TypedDict):
 
 
 @dataclass(frozen=True, slots=True)
+class PlanReport:
+    """A plan that decided differently, to report in the logbook.
+
+    ``context`` is the context of the optimize action that started its
+    optimization, or None when an input change started it. ``reasons`` is why
+    the plan does it, when it has reasons.
+    """
+
+    data: Mapping[str, object]
+    context: Context | None
+    reasons: Mapping[str, object] | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class CoordinatorOutput:
     """Processed output ready for Home Assistant entities."""
 
@@ -143,10 +176,11 @@ DEVICE_CLASS_MAP: dict[OutputType, SensorDeviceClass] = {
     OutputType.POWER_FLOW: SensorDeviceClass.POWER,
     OutputType.POWER_LIMIT: SensorDeviceClass.POWER,
     OutputType.ENERGY: SensorDeviceClass.ENERGY,
+    OutputType.SHORTFALL: SensorDeviceClass.ENERGY,
     OutputType.STATE_OF_CHARGE: SensorDeviceClass.BATTERY,
     OutputType.COST: SensorDeviceClass.MONETARY,
     OutputType.PRICE: SensorDeviceClass.MONETARY,
-    OutputType.SHADOW_PRICE: SensorDeviceClass.MONETARY,
+    **dict.fromkeys(SHADOW_PRICE_TYPES, SensorDeviceClass.MONETARY),
     OutputType.DURATION: SensorDeviceClass.DURATION,
     OutputType.STATUS: SensorDeviceClass.ENUM,
 }
@@ -319,6 +353,7 @@ def build_optimization_context(
 
 
 type SubentryDevices = dict[ElementDeviceName, dict[ElementOutputName | NetworkOutputName, CoordinatorOutput]]
+type ElementOutputs = dict[str, Mapping[ElementDeviceName, Mapping[ElementOutputName, OutputData]]]
 
 
 @dataclass(slots=True)
@@ -375,6 +410,15 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         self._element_updaters: dict[str, ElementUpdater] = {}
         # The network's outputs are keyed by its subentry's title, which its sensors look them up by
         self._network_subentry_title = network_subentry(config_entry).title
+        # What the last reported plan decided, so a plan that decides the same is not reported again
+        self._plan_decision: Decision | None = None
+        # What the last reported plan was made with, to say what differs when a plan revises it
+        self._plan_inputs: PlanInputs | None = None
+        # The latest plan that decided differently, until the status sensor reports it
+        self._plan_report: PlanReport | None = None
+        # The context of the optimize action that requested the next optimization, and of the running one
+        self._action_context: Context | None = None
+        self._run_context: Context | None = None
         self.topology: dict[str, JsonValueType] = {}  # Serialized topology for frontend
 
         # Snapshot the participant structure (which elements exist and the shape
@@ -587,7 +631,7 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             raise RuntimeError(msg)
         return switch.is_on or False
 
-    async def async_run_optimization(self, *, immediate: bool = True) -> None:
+    async def async_run_optimization(self, *, immediate: bool = True, context: Context | None = None) -> None:
         """Return once the next optimization to start has finished, whatever the auto-optimize setting.
 
         An optimization already scheduled is that next one. Otherwise this requests
@@ -595,12 +639,16 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         debounce window has passed. While forecast inputs are still loading for a
         new horizon, it waits for them to load.
 
+        ``context`` is the context of the call that asked for it, which the logbook
+        shows as the cause of a plan it reports.
+
         Raises:
             HomeAssistantError: When that optimization fails.
 
         """
         result: asyncio.Future[None] = self.hass.loop.create_future()
         self._result_waiters.append(result)
+        self._action_context = context
         try:
             self._request_optimization(immediate=immediate)
             await result
@@ -639,6 +687,7 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             self._rerun_wanted = False
             self._skip_debounce = False
             waiters, self._result_waiters = self._result_waiters, []
+            self._run_context, self._action_context = self._action_context, None
             await super().async_refresh()
         finally:
             self._optimization_lock.release()
@@ -925,10 +974,14 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         _LOGGER.debug("Optimization completed successfully with cost: %s", cost)
         await self._report_relaxations(network, context, started_at, forecast_timestamps)
 
+        currency_sym = detect_currency_symbol(context.source_states, fallback_currency=self.hass.config.currency)
+        element_outputs = _element_outputs(network, context, loaded_configs)
+        await self._explain_plan(network, element_outputs, loaded_configs, forecast_timestamps, currency_sym)
+
         return CoordinatorData(
             context=context,
             outputs=self._build_outputs(
-                network, context, loaded_configs, cost, end_time - start_time, forecast_timestamps
+                element_outputs, cost, end_time - start_time, forecast_timestamps, currency_sym
             ),
             started_at=started_at,
             completed_at=dt_util.utc_from_timestamp(end_time).astimezone(),
@@ -1081,17 +1134,106 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             diagnostics,
         )
 
-    def _build_outputs(
+    async def _explain_plan(
         self,
         network: Network,
-        context: OptimizationContext,
+        element_outputs: ElementOutputs,
         loaded_configs: Mapping[str, ElementConfigData],
+        forecast_timestamps: Sequence[float],
+        currency_sym: str,
+    ) -> None:
+        """Log what the plan does now and why, and keep it to report when it decides differently.
+
+        A decision that has already ended, as when the horizon still starts in a
+        past period, is not kept: the next plan reports what applies now. A plan
+        that decides differently before the end of the last reported plan's range
+        revises it, and says what differs from it.
+        """
+        explanation = explain(
+            network, element_outputs, loaded_configs, forecast_timestamps, currency_sym, previous=self._plan_decision
+        )
+        plan_decision = decision(explanation)
+        changed = plan_decision != self._plan_decision and explanation.end > dt_util.utcnow()
+        if changed:
+            inputs = plan_inputs(explanation, element_outputs, loaded_configs, forecast_timestamps)
+            if self._plan_inputs is not None:
+                explanation = replace(explanation, revises=revision(self._plan_inputs, inputs))
+            self._plan_decision = plan_decision
+            self._plan_inputs = inputs
+        if _PLAN_LOGGER.isEnabledFor(logging.DEBUG):
+            plan, reasons = await self._render_plan(explanation, "en", TextFormat(dt_util.get_default_time_zone()))
+            _PLAN_LOGGER.debug("%s", plan if reasons is None else f"{plan}\n{reasons}")
+        if changed:
+            plan, reasons = await self._render_plan(
+                explanation, self.hass.config.language, await async_get_text_format(self.hass)
+            )
+            self._plan_report = PlanReport(
+                {"message": plan, **asdict(explanation)},
+                self._run_context,
+                None
+                if reasons is None
+                else {
+                    "message": reasons,
+                    "start": explanation.start,
+                    "end": explanation.end,
+                    "unit": explanation.unit,
+                    "reasons": [asdict(reason) for reason in explanation.reasons],
+                },
+            )
+
+    @property
+    def input_source_entity_ids(self) -> frozenset[str]:
+        """Return the entities HAEO's inputs read their values from."""
+        return frozenset(
+            entity_id for store in self._runtime_data.input_stores.values() for entity_id in store.source_entity_ids
+        )
+
+    def take_plan_report(self) -> PlanReport | None:
+        """Return the plan that decided differently since the last call, or None when there is none.
+
+        The status sensor reports it, so the report belongs to that entity even
+        when the plan was made before the sensor was added.
+        """
+        report, self._plan_report = self._plan_report, None
+        return report
+
+    async def _render_plan(
+        self, explanation: PlanExplanation, language: str, text_format: TextFormat
+    ) -> tuple[str, str | None]:
+        """Return the plan as text in a language, and its reasons, or None when it has none."""
+        names = await self._explanation_names(language)
+        return render_plan(explanation, names, text_format), render_reasons(explanation, names, text_format)
+
+    async def _explanation_names(self, language: str) -> ExplanationNames:
+        """Return the translations a plan's text is made from, in a language."""
+        prefix = f"component.{DOMAIN}"
+        common = await async_get_translations(self.hass, language, "common", integrations=[DOMAIN])
+        entity = await async_get_translations(self.hass, language, "entity", integrations=[DOMAIN])
+        subentries = await async_get_translations(self.hass, language, "config_subentries", integrations=[DOMAIN])
+        subentry_prefix = f"{prefix}.config_subentries."
+        return ExplanationNames(
+            common={key.removeprefix(f"{prefix}.common."): value for key, value in common.items()},
+            sensor_names=_entity_names(entity, f"{prefix}.entity.sensor."),
+            input_names={
+                **_entity_names(entity, f"{prefix}.entity.number."),
+                **_entity_names(entity, f"{prefix}.entity.switch."),
+            },
+            element_types={
+                key.removeprefix(subentry_prefix).removesuffix(".entry_type"): value
+                for key, value in subentries.items()
+                if key.startswith(subentry_prefix) and key.endswith(".entry_type")
+            },
+        )
+
+    def _build_outputs(
+        self,
+        element_outputs: ElementOutputs,
         cost: float,
         duration: float,
         forecast_timestamps: Sequence[float],
+        currency_sym: str,
     ) -> dict[str, SubentryDevices]:
         """Build the outputs of a plan, keyed by element, device, and output name."""
-        currency_sym = detect_currency_symbol(context.source_states, fallback_currency=self.hass.config.currency)
         network_output_data: dict[NetworkOutputName, OutputData] = {
             OUTPUT_NAME_OPTIMIZATION_COST: OutputData(type=OutputType.COST, unit="$", values=(cost,)),
             OUTPUT_NAME_OPTIMIZATION_DURATION: OutputData(
@@ -1108,34 +1250,8 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             }
         }
 
-        model_outputs: dict[str, Mapping[ModelOutputName, OutputData]] = {
-            element_name: element.outputs() for element_name, element in network.elements.items()
-        }
         forecast_times = forecast_datetimes(forecast_timestamps)
-
-        # Each element's adapter turns model outputs into the outputs of its devices,
-        # of which an element may have several (e.g., battery regions)
-        for element_name, element_config in context.participants.items():
-            element_type = element_config[CONF_ELEMENT_TYPE]
-            try:
-                adapter_outputs: Mapping[ElementDeviceName, Mapping[ElementOutputName, OutputData]] = ELEMENT_TYPES[
-                    element_type
-                ].outputs(
-                    name=element_name,
-                    model_outputs=model_outputs,
-                    config=loaded_configs[element_name],
-                    periods=network.periods,
-                )
-            except KeyError:
-                _LOGGER.exception(
-                    "Failed to get outputs for config element %r (type=%r): missing model element. "
-                    "Available model elements: %s",
-                    element_name,
-                    element_type,
-                    list(model_outputs.keys()),
-                )
-                raise
-
+        for element_name, adapter_outputs in element_outputs.items():
             subentry_devices: SubentryDevices = {
                 device_name: {
                     output_name: build_coordinator_output(
@@ -1151,10 +1267,46 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         return outputs
 
 
-def _participant_name(model_element: str, participants: Collection[str]) -> str:
-    """Return the configured element a model element belongs to, such as ``Grid`` for ``Grid:import``."""
-    owners = [name for name in participants if model_element == name or model_element.startswith(f"{name}:")]
-    return max(owners, key=len, default=model_element)
+def _entity_names(translations: Mapping[str, str], prefix: str) -> dict[str, str]:
+    """Return the names of the entities of one platform by translation key."""
+    return {
+        key.removeprefix(prefix).removesuffix(".name"): value
+        for key, value in translations.items()
+        if key.startswith(prefix) and key.endswith(".name")
+    }
+
+
+def _element_outputs(
+    network: Network, context: OptimizationContext, loaded_configs: Mapping[str, ElementConfigData]
+) -> ElementOutputs:
+    """Return each element's outputs, keyed by device and output name, from the solved network.
+
+    Each element's adapter turns model outputs into the outputs of its devices,
+    of which an element may have several (e.g., battery regions).
+    """
+    model_outputs: dict[str, Mapping[ModelOutputName, OutputData]] = {
+        element_name: element.outputs() for element_name, element in network.elements.items()
+    }
+    element_outputs: ElementOutputs = {}
+    for element_name, element_config in context.participants.items():
+        element_type = element_config[CONF_ELEMENT_TYPE]
+        try:
+            element_outputs[element_name] = ELEMENT_TYPES[element_type].outputs(
+                name=element_name,
+                model_outputs=model_outputs,
+                config=loaded_configs[element_name],
+                periods=network.periods,
+            )
+        except KeyError:
+            _LOGGER.exception(
+                "Failed to get outputs for config element %r (type=%r): missing model element. "
+                "Available model elements: %s",
+                element_name,
+                element_type,
+                list(model_outputs.keys()),
+            )
+            raise
+    return element_outputs
 
 
 def _plan_start(forecast_timestamps: Sequence[float]) -> str:
@@ -1164,7 +1316,7 @@ def _plan_start(forecast_timestamps: Sequence[float]) -> str:
 
 def _element_names(rows: Sequence[RowLabel], participants: Collection[str]) -> str:
     """Return the configured elements some constraint rows belong to, in the order they first appear."""
-    return ", ".join(dict.fromkeys(_participant_name(row.element, participants) for row in rows))
+    return ", ".join(dict.fromkeys(participant_name(row.element, participants) for row in rows))
 
 
 def _minutes_into_plan(rows: Sequence[RowLabel], forecast_timestamps: Sequence[float]) -> str:

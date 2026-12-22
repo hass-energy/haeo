@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from custom_components.haeo.core.model import Network
+from custom_components.haeo.core.model.const import SHADOW_PRICE_TYPES
 from custom_components.haeo.core.model.elements.battery import Battery, BatteryElementConfig
 from custom_components.haeo.core.model.elements.node import Node
 from custom_components.haeo.core.model.linear import LinearArray, total
@@ -139,7 +140,7 @@ def test_element_outputs(case: ElementTestCase, solver: Solver) -> None:
 
         # For shadow prices, compare absolute values to handle solver-dependent sign conventions
         # and dual degeneracy (different solvers may distribute duals across binding constraints)
-        if output["type"] == "shadow_price":
+        if output["type"] in SHADOW_PRICE_TYPES:
             actual_abs = tuple(abs(v) for v in output["values"])
             expected_abs = tuple(abs(v) for v in expected["values"])
             assert actual_abs == pytest.approx(expected_abs, rel=1e-6, abs=1e-6), (

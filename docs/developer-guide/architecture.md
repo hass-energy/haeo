@@ -79,6 +79,9 @@ The `core/` package holds everything with no Home Assistant dependency, which im
 - **`core/model/`**: The LP model.
     `Network` aggregates element constraints and costs, `solver.py` wraps HiGHS, `linear.py` holds the array expressions, and `infeasibility.py` names conflicting constraints and relaxes them when allowed.
     See the [Energy models guide](energy-models.md).
+- **`core/explain/`**: Explains a solved plan.
+    `analysis.py` reads what the plan does and why from the solved network as typed data, `revision.py` finds what differs from the plan before it, and `render.py` turns both into text with translated labels.
+    See [what the entries show](../user-guide/data-updates.md#see-what-the-plan-does-and-why).
 - **`core/state.py`**, **`core/annotated_state.py`**, **`core/context.py`**: The state machine protocol the loaders read through, state machines that add calendar events and meter totals to entity states, and the `OptimizationContext` snapshot each optimization records for diagnostics.
 
 ### Integration
@@ -95,6 +98,8 @@ The `core/` package holds everything with no Home Assistant dependency, which im
 - **`number.py`, `switch.py`, `sensor.py`, `entities/`**: The entity platforms and their entity classes, including the optimization status sensor (`entities/haeo_status.py`) and the horizon sensor.
 - **`repairs.py`**: Creates and dismisses repair issues, such as unavailable inputs, a disconnected network, and failed, infeasible, or relaxed optimizations.
 - **`services.py`**: The `haeo.optimize` and `haeo.save_diagnostics` actions.
+- **`logbook.py`**: Describes the events of a changed plan and its reasons for the Logbook.
+- **`text_format.py`**: Reads the owner's number and time format for text HAEO writes itself.
 - **`diagnostics/`**: Diagnostics export, including the inputs an optimization used so it can be replayed.
 - **`migrations/`**: Config entry migrations, which apply the transforms in `core/schema/migrations/`.
     The diagnostics CLI replays older exports through the same transforms, such as `migrate_participants`, so both migrate a config alike.

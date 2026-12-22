@@ -17,6 +17,11 @@ CONF_RECORD_FORECASTS: Final = "record_forecasts"
 
 ELEMENT_TYPE_NETWORK: Final = "network"
 
+# Fired after an optimization whose plan decides differently from the last one reported
+EVENT_PLAN_CHANGED: Final = "haeo_plan_changed"
+# Fired before it with why the plan does what it does, when it has reasons
+EVENT_PLAN_REASONS: Final = "haeo_plan_reasons"
+
 # Static frontend resources
 #
 # Each Lovelace card is served as its own fully self-contained bundle and

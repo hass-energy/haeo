@@ -7,6 +7,7 @@ import numpy as np
 from numpy.typing import NDArray
 import pytest
 
+from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.model.element import Element
 from custom_components.haeo.core.model.elements.battery import Battery
 from custom_components.haeo.core.model.linear import LinearArray, Rows
@@ -384,7 +385,7 @@ def test_constraint_free_row_stays_in_lp_and_binds_later() -> None:
     class TestElement(Element[str]):
         limit = TrackedParam[float | None]()
 
-        @constraint(output=True)
+        @constraint(output=OutputType.LIMIT_SHADOW_PRICE)
         def my_constraint(self) -> Rows:
             return x.free() if self.limit is None else x <= self.limit
 
@@ -530,7 +531,7 @@ def test_reactive_workflow() -> None:
 
 
 def test_constraint_without_output_flag() -> None:
-    """Test that constraints without output=True don't return OutputData from get_output()."""
+    """Test that constraints without an output type don't return OutputData from get_output()."""
     h = Solver()
     h.setOptionValue("output_flag", False)
 
@@ -546,13 +547,13 @@ def test_constraint_without_output_flag() -> None:
     # Trigger constraint creation
     battery.constraints()
 
-    # Get outputs - should not include constraints without output=True
+    # Get outputs - should not include constraints without an output type
     outputs = battery.outputs()
 
-    # Battery has @constraint decorators without output=False (energy_balance)
-    # These should not appear in outputs because output=False
+    # Battery has @constraint decorators without an output type (energy_balance)
+    # These should not appear in outputs
     assert "energy_balance" not in outputs
 
-    # But should include constraints with output=True
+    # But should include constraints with an output type
     assert "battery_soc_max" in outputs
     assert "battery_soc_min" in outputs

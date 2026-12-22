@@ -138,8 +138,8 @@ class LoadAdapter:
         }
 
         # Shadow price from power_limit segment (if present)
-        if (shadow := power_limit_shadow_price(connection)) is not None:
-            load_outputs[LOAD_FORECAST_LIMIT_PRICE] = shadow
+        if (shadow := power_limit_shadow_price(connection, limits=LOAD_POWER)) is not None:
+            load_outputs[LOAD_FORECAST_LIMIT_PRICE] = replace(shadow, type=OutputType.FORECAST_SHADOW_PRICE)
 
         # Cumulative + rolling-24h statistics. Marginal cost uses the source-node
         # power-balance shadow price ($/kWh) so that cost = energy * price is in $.

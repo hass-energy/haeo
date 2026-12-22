@@ -6,6 +6,7 @@ import numpy as np
 from numpy.typing import NDArray
 import pytest
 
+from custom_components.haeo.core.model.const import SHADOW_PRICE_TYPES
 from custom_components.haeo.core.model.element import Element
 from custom_components.haeo.core.model.elements.connection import Connection
 from custom_components.haeo.core.model.elements.segments.power_limit import PowerLimitSegment
@@ -100,7 +101,7 @@ def _assert_outputs_match(actual: ExpectedOutputFixture, expected: ExpectedOutpu
         assert _is_expected_output(actual)
         assert actual["type"] == expected["type"]
         assert actual["unit"] == expected["unit"]
-        tol = (2e-4, 2e-4) if expected["type"] == "shadow_price" else (1e-9, 1e-9)
+        tol = (2e-4, 2e-4) if expected["type"] in SHADOW_PRICE_TYPES else (1e-9, 1e-9)
         assert actual["values"] == pytest.approx(expected["values"], rel=tol[0], abs=tol[1])
         return
 

@@ -181,12 +181,14 @@ class GridAdapter:
         )
 
         # Output the shadow prices from power_limit segments on each connection
-        shadow_price_mappings: tuple[tuple[Mapping[ModelOutputName, ModelOutputValue] | None, GridOutputName], ...] = (
-            (export_conn, GRID_POWER_MAX_EXPORT_PRICE),
-            (import_conn, GRID_POWER_MAX_IMPORT_PRICE),
+        shadow_price_mappings: tuple[
+            tuple[Mapping[ModelOutputName, ModelOutputValue] | None, GridOutputName, GridOutputName], ...
+        ] = (
+            (export_conn, GRID_POWER_MAX_EXPORT_PRICE, GRID_POWER_EXPORT),
+            (import_conn, GRID_POWER_MAX_IMPORT_PRICE, GRID_POWER_IMPORT),
         )
-        for conn, output_name in shadow_price_mappings:
-            if (shadow := power_limit_shadow_price(conn)) is not None:
+        for conn, output_name, limited in shadow_price_mappings:
+            if (shadow := power_limit_shadow_price(conn, limits=limited)) is not None:
                 grid_outputs[output_name] = shadow
 
         return {GRID_DEVICE_GRID: grid_outputs}
