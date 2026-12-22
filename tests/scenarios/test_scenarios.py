@@ -5,14 +5,18 @@ import logging
 from pathlib import Path
 
 from freezegun import freeze_time
+from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID
 from homeassistant.core import Event, HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import EventStateChangedData, async_track_state_change_event
 import pytest
+from pytest_homeassistant_custom_component.common import async_capture_events
 from syrupy.assertion import SnapshotAssertion
 
-from custom_components.haeo.const import OUTPUT_NAME_OPTIMIZATION_STATUS
+from custom_components.haeo.const import EVENT_PLAN_CHANGED, EVENT_PLAN_REASONS, OUTPUT_NAME_OPTIMIZATION_STATUS
+from custom_components.haeo.entities.device import get_or_create_network_device
 from custom_components.haeo.sensor_utils import get_output_sensors
+from custom_components.haeo.util import network_subentry
 from tests.scenarios.conftest import ScenarioData
 from tests.scenarios.visualization import visualize_scenario_results
 from tools.sim_hass import setup_haeo_entry
@@ -74,6 +78,9 @@ async def test_scenarios(
             assert isinstance(state, str)
             hass.states.async_set(entity_id, state, attributes if isinstance(attributes, dict) else {})
         await hass.async_block_till_done()
+
+        plans = async_capture_events(hass, EVENT_PLAN_CHANGED)
+        reasons = async_capture_events(hass, EVENT_PLAN_REASONS)
 
         # Create hub config entry and add to hass
         scenario_config = scenario_data["config"]
@@ -157,3 +164,10 @@ async def test_scenarios(
         # Compare actual outputs with expected outputs using snapshot
         _LOGGER.info("Comparing %d actual outputs with expected outputs", len(output_sensors))
         assert output_sensors == snapshot
+
+        # The first plan is reported on the network's device and its status sensor
+        network = get_or_create_network_device(hass, mock_config_entry, network_subentry(mock_config_entry))
+        assert [plan.data[ATTR_DEVICE_ID] for plan in plans] == [network.id]
+        assert [plan.data[ATTR_ENTITY_ID] for plan in plans] == [status_entity_entry.entity_id]
+        assert plans[0].data["message"].startswith("Plan [")
+        assert [reason.data["message"][:7] for reason in reasons] == ["Reason "]

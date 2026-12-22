@@ -1,8 +1,8 @@
 """Test that model element output methods match OUTPUT_NAMES declarations.
 
 This ensures that:
-1. Every name in *_OUTPUT_NAMES has a corresponding @output or @constraint(output=True) method
-2. Every @output/@constraint(output=True) method has its name in *_OUTPUT_NAMES
+1. Every name in *_OUTPUT_NAMES has a corresponding @output or @constraint(output=...) method
+2. Every @output/@constraint(output=...) method has its name in *_OUTPUT_NAMES
 
 This prevents drift between declared outputs and implemented methods.
 """
@@ -16,24 +16,24 @@ from custom_components.haeo.core.model.reactive import OutputMethod, ReactiveCon
 
 
 def get_output_methods(cls: type) -> set[str]:
-    """Get all @output/@constraint(output=True) names available on a class (including inherited)."""
+    """Get all @output/@constraint(output=...) names available on a class (including inherited)."""
     output_names = set()
     for name in dir(cls):
         attr = getattr(cls, name, None)
         if isinstance(attr, OutputMethod):
             output_names.add(attr.output_name)
-        elif isinstance(attr, ReactiveConstraint) and attr.output:
+        elif isinstance(attr, ReactiveConstraint) and attr.output is not None:
             output_names.add(name)
     return output_names
 
 
 def get_own_output_methods(cls: type) -> set[str]:
-    """Get @output/@constraint(output=True) names defined directly on this class (not inherited)."""
+    """Get @output/@constraint(output=...) names defined directly on this class (not inherited)."""
     output_names = set()
     for name, attr in cls.__dict__.items():
         if isinstance(attr, OutputMethod):
             output_names.add(attr.output_name)
-        elif isinstance(attr, ReactiveConstraint) and attr.output:
+        elif isinstance(attr, ReactiveConstraint) and attr.output is not None:
             output_names.add(name)
     return output_names
 

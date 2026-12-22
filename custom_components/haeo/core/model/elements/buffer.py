@@ -440,7 +440,7 @@ class Buffer(Element[BufferOutputName]):
     def buffer_energy_shortfall(self) -> OutputData:
         """Output: stored energy the batteries fall short of the buffer at each boundary."""
         shortfall = np.asarray(self.extract_values(self._shortfall), dtype=float)
-        return OutputData(type=OutputType.ENERGY, unit="kWh", values=tuple(shortfall.tolist()))
+        return OutputData(type=OutputType.SHORTFALL, unit="kWh", values=tuple(shortfall.tolist()))
 
     @output
     def buffer_state_of_charge(self) -> OutputData:

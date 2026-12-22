@@ -399,7 +399,7 @@ async def test_optimize_service_success(
     immediate: bool | None,
     expected: bool,
 ) -> None:
-    """The optimize service optimizes at once, or through the debounce window when not immediate."""
+    """The optimize service optimizes at once, or through the debounce window when not immediate, for its caller."""
     await async_setup(hass, {})
 
     # Mock the entry state as loaded
@@ -414,9 +414,10 @@ async def test_optimize_service_success(
     data: dict[str, object] = {"config_entry": mock_hub_entry.entry_id}
     if immediate is not None:
         data["immediate"] = immediate
-    await hass.services.async_call(DOMAIN, "optimize", data, blocking=True)
+    context = Context()
+    await hass.services.async_call(DOMAIN, "optimize", data, blocking=True, context=context)
 
-    mock_coordinator.async_run_optimization.assert_awaited_once_with(immediate=expected)
+    mock_coordinator.async_run_optimization.assert_awaited_once_with(immediate=expected, context=context)
 
 
 @pytest.mark.parametrize(

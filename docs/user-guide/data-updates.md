@@ -77,6 +77,109 @@ logger:
 - Result processing steps
 - Error details and stack traces
 
+### See what the plan does and why
+
+Each time an element starts or stops a flow in the plan, such as the battery going from idle to charging, HAEO adds two entries to the **Logbook**, in the language of your Home Assistant server: a **Plan** entry with what the plan has each element do, and a **Reason** entry with why.
+After Home Assistant starts, the first plan always adds them.
+The entries belong to the optimization status sensor, so filtering the Logbook by HAEO, its network device, or that sensor shows them.
+Their details show what started the optimization: the latest change to an input, a new period of the horizon, or the optimize action.
+HAEO plans and does not control anything itself, so what your system really does can differ from the entries.
+For example, a battery that charges from the grid before the price rises:
+
+```text
+Plan [16:00-18:00] Battery: idle → charging 46.2 kW (23% → 79%), [18:00-21:00] discharging | Grid: importing 47.2 kW | Load: 1.0 kW
+Reason [16:00-18:00] Grid → Battery: price 0.192 $/kWh, limit 46.2 kW | Grid → Load: price 0.190 $/kWh | Battery → Load: +0.004 $/kWh | Solar → Battery: [22:00-Wed 04:00] forecast 97.0 kWh | Battery: value 0.192 $/kWh, [21:00-22:00] 0.054 $/kWh
+```
+
+The plan charges the battery because a kWh delivered into it costs 0.192, no more than it is worth there.
+The grid serves the load, because energy from the battery would cost 0.004 more.
+From 21:00 a stored kWh is worth much less, as solar charges the battery soon after.
+
+#### How to read an entry
+
+Every entry has the same form: a word, the time it covers, and then each element or flow with its details.
+Numbers and times follow the number and time format in the profile of the Home Assistant owner, for every user, as an entry is written once.
+The log always shows a decimal point and 24 hours.
+
+| Sign           | Meaning                                                                              |
+| -------------- | ------------------------------------------------------------------------------------ |
+| `[ ]`          | A time: first the one the entry covers, later ones for what applies then.            |
+| `[Mon 00:00+]` | From then on, for as long as the plan reaches or beyond it.                          |
+| `\|`           | The next element or flow.                                                            |
+| `→`            | From one to the other: from grid to battery, from 23% to 79%, from idle to charging. |
+| `( )`          | What belongs together, such as `(23% → 79%)` or `(Solar + Battery)`.                 |
+| `~`            | The lowest to the highest in that time.                                              |
+| `+0.004`       | How much more an option costs that the plan does not use.                            |
+
+#### What the plan does
+
+The entry covers the time from now until an element starts or stops a flow.
+
+- The power is the one planned now, and the state of charge is the one at the start and the end of that time.
+- An arrow before the power shows what the last reported plan had the element do, not what it was really doing.
+- A battery that does not discharge now shows when it next does.
+- Elements of one type that only produce, following a forecast, show as one under the type's name with their power added together, such as two solar arrays as **Solar**.
+
+#### Why it does it
+
+- **price**: what a kWh costs where the arrow points, with all losses and [policy prices](../walkthroughs/power-policies.md) on the way.
+    Energy from a battery starts at what it is worth there.
+    Solar is free, so it has no price.
+- **value**: what a kWh brings in.
+    For a battery, it is what a kWh kept in it is worth, followed by the time that next changes.
+    When it holds until the plan ends, the [salvage value](elements/battery.md#salvage-value) follows.
+    For energy sold to the grid, it is what the grid pays, less policy prices.
+- **+** in front of a price: what an option the plan does not use costs more.
+    For a load, that is compared with the energy it does use.
+    For an idle battery, `Grid → Battery` compares charging with what the energy is worth.
+    A minus means the option would cost less, but a limit keeps the plan from using more of it.
+- **limit**: a limit that holds now, at the flow it holds back.
+    A limit that does not belong to a single flow shows at its element with its name, such as `Battery: Max discharge power 19.2 kW`, and a state of charge limit as `Battery: limit 5%`.
+- **forecast**: when solar next charges the battery, and all the solar expected in that time.
+    A wrong solar forecast is a common cause of a plan that looks odd, so compare it with what you expect.
+- **unused**: solar the plan has no use for.
+- **shortage**: what an element gets less than it needs.
+
+Without policies, HAEO does not track where energy comes from.
+Elements that produce at the same time then show together, such as `(Solar + Battery) → Load`, at the price of the one that is not free.
+
+#### When the plan changes early
+
+An entry's time ends where that plan expects the next change.
+When a new plan decides differently before then, its entry is a **Revision** instead of a **Plan**, with what was planned after each value that differs:
+
+```text
+Revision [18:00-21:00] Battery: idle → discharging 1.2 kW (62% → 45%), planned 65% | Grid: importing → idle | Load: 1.2 kW, planned 0.8 kW
+```
+
+- **What it compares**: every input of every element, such as forecasts, prices, limits, and switches, and the state of charge with the one planned for now.
+    An input the plan does not show has its name, such as `Import price 0.423 €/kWh, planned 0.223 €/kWh`.
+- **Now first**: when nothing differs now, it shows each input that differs later, at the time it differs most.
+- **Only what you would see**: a difference too small to change the shown number, such as 0.43 and 0.44 kW, does not count.
+    When nothing visible differs, nothing shows as planned; two options can cost so nearly the same that the plan tips either way.
+- **No cause**: it says what differs, not which difference changed the plan.
+- **What HAEO can see**: it compares what its inputs say.
+    A load that the load input does not follow, such as an appliance it does not measure, shows only as a lower state of charge.
+- Amounts that the plan starts from, such as a charge level input or a meter reading, and calendar events placed at a period boundary are not compared.
+
+After Home Assistant starts or HAEO reloads, there is no earlier plan to compare with, so the first entry is a Plan.
+
+#### In the log and in automations
+
+To get the lines for every optimization, enable debug logging for the plan only:
+
+```yaml
+# configuration.yaml
+logger:
+  logs:
+    custom_components.haeo.plan: debug
+```
+
+Automations can react to the `haeo_plan_changed` event.
+Its data holds the rendered `message`, the `entity_id` of the optimization status sensor, the `device_id` of the network device, and the same explanation as typed fields.
+Its `revises` field holds what differs from the plan it revises, and is empty for a plan that revises none.
+The reasons fire the `haeo_plan_reasons` event just before it, with the same `entity_id` and `device_id`, their rendered `message`, and the range, unit and reasons as typed fields.
+
 ### Check coordinator status
 
 Use developer tools to inspect the system state:

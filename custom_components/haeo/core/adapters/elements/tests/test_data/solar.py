@@ -70,7 +70,7 @@ OUTPUTS_CASES: list[OutputsCase] = [
                 ),
                 connection.CONNECTION_SEGMENTS: {
                     "power_limit": {
-                        "power_limit": OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.02,))
+                        "power_limit": OutputData(type=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh", values=(0.02,))
                     }
                 },
             }
@@ -79,7 +79,9 @@ OUTPUTS_CASES: list[OutputsCase] = [
         "outputs": {
             SOLAR_DEVICE_SOLAR: {
                 SOLAR_POWER: OutputData(type=OutputType.POWER, unit="kW", values=(2.0,), direction="+"),
-                SOLAR_FORECAST_LIMIT: OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.02,)),
+                SOLAR_FORECAST_LIMIT: OutputData(
+                    type=OutputType.FORECAST_SHADOW_PRICE, unit="$/kWh", values=(0.02,), limits=SOLAR_POWER
+                ),
             }
         },
     },
@@ -99,7 +101,7 @@ OUTPUTS_CASES: list[OutputsCase] = [
                 ),
                 connection.CONNECTION_SEGMENTS: {
                     "power_limit": {
-                        "power_limit": OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.0,))
+                        "power_limit": OutputData(type=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh", values=(0.0,))
                     }
                 },
             }
@@ -108,7 +110,9 @@ OUTPUTS_CASES: list[OutputsCase] = [
         "outputs": {
             SOLAR_DEVICE_SOLAR: {
                 SOLAR_POWER: OutputData(type=OutputType.POWER, unit="kW", values=(1.5,), direction="+"),
-                SOLAR_FORECAST_LIMIT: OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.0,)),
+                SOLAR_FORECAST_LIMIT: OutputData(
+                    type=OutputType.FORECAST_SHADOW_PRICE, unit="$/kWh", values=(0.0,), limits=SOLAR_POWER
+                ),
             }
         },
     },

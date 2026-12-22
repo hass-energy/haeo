@@ -111,8 +111,8 @@ class SolarAdapter:
         }
 
         # Shadow price from power_limit segment (if present)
-        if (shadow := power_limit_shadow_price(connection)) is not None:
-            solar_outputs[SOLAR_FORECAST_LIMIT] = shadow
+        if (shadow := power_limit_shadow_price(connection, limits=SOLAR_POWER)) is not None:
+            solar_outputs[SOLAR_FORECAST_LIMIT] = replace(shadow, type=OutputType.FORECAST_SHADOW_PRICE)
 
         return {SOLAR_DEVICE_SOLAR: solar_outputs}
 

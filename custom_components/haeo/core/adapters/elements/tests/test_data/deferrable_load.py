@@ -125,6 +125,10 @@ def _energy(*values: float) -> OutputData:
     return OutputData(type=OutputType.ENERGY, unit="kWh", values=values)
 
 
+def _shortfall(*values: float) -> OutputData:
+    return OutputData(type=OutputType.SHORTFALL, unit="kWh", values=values)
+
+
 OUTPUTS_CASES: list[OutputsCase] = [
     {
         "description": "Deferrable load draws the 4 kWh its window still needs at its 2 kW limit",
@@ -132,7 +136,7 @@ OUTPUTS_CASES: list[OutputsCase] = [
         "model_outputs": {
             "pump": {
                 DEFERRABLE_LOAD_ENERGY_DELIVERED: _energy(2.0, 4.0, 6.0, 6.0, 6.0),
-                DEFERRABLE_LOAD_ENERGY_SHORTFALL: _energy(0.0, 0.0, 0.0, 0.0, 0.0),
+                DEFERRABLE_LOAD_ENERGY_SHORTFALL: _shortfall(0.0, 0.0, 0.0, 0.0, 0.0),
                 DEFERRABLE_LOAD_ENERGY_OVERAGE: _energy(0.0, 0.0, 0.0, 0.0, 0.0),
             },
             "pump:connection": {
@@ -148,7 +152,7 @@ OUTPUTS_CASES: list[OutputsCase] = [
                     type=OutputType.POWER, unit="kW", values=(2.0, 2.0, 0.0, 0.0), direction="-"
                 ),
                 DEFERRABLE_ENERGY_DELIVERED: _energy(2.0, 4.0, 6.0, 6.0, 6.0),
-                DEFERRABLE_ENERGY_SHORTFALL: _energy(0.0, 0.0, 0.0, 0.0, 0.0),
+                DEFERRABLE_ENERGY_SHORTFALL: _shortfall(0.0, 0.0, 0.0, 0.0, 0.0),
                 DEFERRABLE_ENERGY_OVERAGE: _energy(0.0, 0.0, 0.0, 0.0, 0.0),
             }
         },
@@ -159,7 +163,7 @@ OUTPUTS_CASES: list[OutputsCase] = [
         "model_outputs": {
             "pump": {
                 DEFERRABLE_LOAD_ENERGY_DELIVERED: _energy(2.0, 2.0, 2.0, 2.0, 2.0),
-                DEFERRABLE_LOAD_ENERGY_SHORTFALL: _energy(0.0, 0.0, 0.0, 4.0, 0.0),
+                DEFERRABLE_LOAD_ENERGY_SHORTFALL: _shortfall(0.0, 0.0, 0.0, 4.0, 0.0),
                 DEFERRABLE_LOAD_ENERGY_OVERAGE: _energy(0.0, 0.0, 0.0, 0.0, 0.0),
             },
         },
@@ -170,7 +174,7 @@ OUTPUTS_CASES: list[OutputsCase] = [
                     type=OutputType.POWER, unit="kW", values=(0.0, 0.0, 0.0, 0.0), direction="-"
                 ),
                 DEFERRABLE_ENERGY_DELIVERED: _energy(2.0, 2.0, 2.0, 2.0, 2.0),
-                DEFERRABLE_ENERGY_SHORTFALL: _energy(0.0, 0.0, 0.0, 4.0, 0.0),
+                DEFERRABLE_ENERGY_SHORTFALL: _shortfall(0.0, 0.0, 0.0, 4.0, 0.0),
                 DEFERRABLE_ENERGY_OVERAGE: _energy(0.0, 0.0, 0.0, 0.0, 0.0),
             }
         },
