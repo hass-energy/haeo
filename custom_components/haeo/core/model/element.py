@@ -426,20 +426,33 @@ class NetworkElement[OutputNameT: str](Element[OutputNameT]):
             return None
         return rows[: balanced * self.n_periods]
 
+    def energy_values(self) -> dict[int, NDArray[np.float64]]:
+        """Return the value of a kWh of each balanced tag here in each period, from the last solve.
+
+        A tag's value is the dual of its balance row: the cost of withdrawing a kWh
+        of that tag here. An element whose balance does not apply has none.
+        """
+        rows = self.balance_rows()
+        if rows is None:
+            return {}
+        duals = self._solver.row_duals()[rows].reshape(-1, self.n_periods)
+        tags, outbound, inbound = self._tag_sets()
+        balanced = sorted(outbound | inbound) if tags else [0]
+        return dict(zip(balanced, duals, strict=True))
+
     @output(name=ELEMENT_POWER_BALANCE)
     def power_balance_price(self) -> OutputData | None:
         """Return the marginal cost of drawing one more kWh from this element in each period.
 
-        Each balanced tag's dual is the cost of withdrawing a kWh of that tag here.
-        An extra load draws whichever tag is cheapest, so the price is the lowest of them.
+        An extra load draws whichever tag is cheapest, so the price is the lowest of
+        the tags' energy values.
         """
-        rows = self.balance_rows()
-        if rows is None:
+        values = self.energy_values()
+        if not values:
             return None
-        duals = self._solver.row_duals()[rows]
         return OutputData(
-            type=OutputType.SHADOW_PRICE,
+            type=OutputType.ENERGY_SHADOW_PRICE,
             unit="$/kWh",
-            values=tuple(duals.reshape(-1, self.n_periods).min(axis=0).tolist()),
+            values=tuple(np.min(list(values.values()), axis=0).tolist()),
             diagnostic=True,
         )

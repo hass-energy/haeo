@@ -29,7 +29,7 @@ RESERVE = BufferConfigData(
 
 ENERGY_REQUIRED = OutputData(type=OutputType.ENERGY, unit="kWh", values=(2.0, 1.0))
 ENERGY_AVAILABLE = OutputData(type=OutputType.ENERGY, unit="kWh", values=(5.0, 4.0))
-ENERGY_SHORTFALL = OutputData(type=OutputType.ENERGY, unit="kWh", values=(0.0, 0.5))
+ENERGY_SHORTFALL = OutputData(type=OutputType.SHORTFALL, unit="kWh", values=(0.0, 0.5))
 STATE_OF_CHARGE = OutputData(type=OutputType.STATE_OF_CHARGE, unit="%", values=(0.4, 0.3), direction="+")
 
 CREATE_CASES: list[CreateCase] = [

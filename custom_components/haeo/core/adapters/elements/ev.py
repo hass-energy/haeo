@@ -336,15 +336,17 @@ class EvAdapter:
         trip_energy = expect_output_data(trip_outputs[DEFERRABLE_LOAD_ENERGY_DELIVERED])
         ev_outputs[EV_TRIP_ENERGY_DELIVERED] = replace(trip_energy, type=OutputType.ENERGY)
         trip_shortfall = expect_output_data(trip_outputs[DEFERRABLE_LOAD_ENERGY_SHORTFALL])
-        ev_outputs[EV_TRIP_ENERGY_SHORTFALL] = replace(trip_shortfall, type=OutputType.ENERGY)
+        ev_outputs[EV_TRIP_ENERGY_SHORTFALL] = replace(trip_shortfall, type=OutputType.SHORTFALL)
 
         # Shadow prices for the home charge/discharge power limits
-        shadow_mappings: tuple[tuple[EvOutputName, Mapping[ModelOutputName, ModelOutputValue] | None], ...] = (
-            (EV_POWER_MAX_CHARGE_PRICE, charge_conn),
-            (EV_POWER_MAX_DISCHARGE_PRICE, discharge_conn),
+        shadow_mappings: tuple[
+            tuple[EvOutputName, Mapping[ModelOutputName, ModelOutputValue] | None, EvOutputName], ...
+        ] = (
+            (EV_POWER_MAX_CHARGE_PRICE, charge_conn, EV_POWER_CHARGE),
+            (EV_POWER_MAX_DISCHARGE_PRICE, discharge_conn, EV_POWER_DISCHARGE),
         )
-        for output_name, conn in shadow_mappings:
-            if (shadow := power_limit_shadow_price(conn)) is not None:
+        for output_name, conn, limited in shadow_mappings:
+            if (shadow := power_limit_shadow_price(conn, limits=limited)) is not None:
                 ev_outputs[output_name] = shadow
 
         return {EV_DEVICE_EV: ev_outputs}

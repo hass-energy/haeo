@@ -449,7 +449,7 @@ def test_advanced_outputs_are_disabled_by_default(
     """Sensors for advanced outputs ship disabled in the entity registry."""
     output = replace(
         make_output(
-            type_=OutputType.SHADOW_PRICE,
+            type_=OutputType.LIMIT_SHADOW_PRICE,
             unit="$/kWh",
             state=0.0,
             forecast=None,

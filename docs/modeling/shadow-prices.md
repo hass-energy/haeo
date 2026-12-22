@@ -49,6 +49,17 @@ All HAEO shadow-price sensors are reported in **\$/kWh** so they sit on the same
 The LP model formulates both power-balance and power-limit constraints in energy units (kWh) by multiplying by the period duration, so the solver produces \$/kWh duals natively.
 Individual elements document their specific shadow prices, but the interpretation is uniform: the value shows the marginal benefit of relaxing that constraint, per kWh of slack.
 
+Each shadow price has one of four types, which says what its constraint is:
+
+| Type                    | Constraint                                            | Examples                                |
+| ----------------------- | ----------------------------------------------------- | --------------------------------------- |
+| `energy_shadow_price`   | Power balance where power meets                       | Power balance shadow price              |
+| `limit_shadow_price`    | A limit you configure on an element's power or charge | Max import power, Max charge            |
+| `forecast_shadow_price` | A forecast that bounds what an element can do         | Solar and load forecast limit           |
+| `flow_shadow_price`     | How energy moves within an element                    | A battery's energy in flow and out flow |
+
+A limit's shadow price also names the output it limits, which is how the [plan explanation](../user-guide/data-updates.md#see-what-the-plan-does-and-why) shows a limit with the value it holds.
+
 ## Diagnostic visibility
 
 Shadow-price sensors are tagged as `EntityCategory.DIAGNOSTIC`.

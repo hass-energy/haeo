@@ -188,6 +188,8 @@ class Network:
         self.conflicts: tuple[RowLabel, ...] = ()
         # Rows the last plan moved past their bounds, empty unless it was relaxed
         self.relaxations: tuple[Relaxation, ...] = ()
+        # Cost per unit of each column in the last solve's primary objective, without the secondary
+        self.cost_coefficients: NDArray[np.float64] = np.zeros(0)
         self._solver = Solver()
         # Weight the last blended solve settled on, where the next one starts
         self._blend_weight: float | None = None
@@ -333,6 +335,7 @@ class Network:
         n_vars = h.numVariables
         all_col_indices = np.arange(n_vars, dtype=np.int32)
         objectives = Objectives.of(primary, secondary, n_vars)
+        self.cost_coefficients = objectives.cost.costs
 
         self.conflicts = ()
         self.relaxations = ()

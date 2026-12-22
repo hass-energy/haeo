@@ -288,6 +288,28 @@ class Connection[TOutputName: str](Element[TOutputName]):
         """Return the set of tags on this connection."""
         return self._tags
 
+    def tag_prices(self, cost_coefficients: NDArray[np.float64]) -> dict[int, NDArray[np.float64]]:
+        """Return the price of each kWh of each tag entering the connection in each period.
+
+        The price is read from the cost each tag's flow column has in the objective,
+        so it holds every price placed on the flow: the connection's own pricing
+        and any policy price the network applied to it.
+        """
+        return {tag: cost_coefficients[flow.cols[:, 0]] / self.periods for tag, flow in self._power_in.items()}
+
+    def tag_efficiencies(self) -> dict[int, NDArray[np.float64]]:
+        """Return the kWh of each tag leaving the connection for each kWh entering it, in each period."""
+        efficiencies: dict[int, NDArray[np.float64]] = {}
+        for tag, flow in self._power_in.items():
+            leaving = self.power_out[tag]
+            entering = leaving.cols == flow.cols[:, :1]
+            efficiencies[tag] = np.where(entering, leaving.coefs, 0.0).sum(axis=1)
+        return efficiencies
+
+    def tag_power(self) -> dict[int, NDArray[np.float64]]:
+        """Return the power of each tag entering the connection in each period, from the last solve."""
+        return {tag: np.asarray(self.extract_values(flow), dtype=float) for tag, flow in self._power_in.items()}
+
     def power_into_source_for_tag(self, tag: int) -> LinearArray:
         """Power flowing into the source node for a specific tag."""
         return -self._power_in[tag]

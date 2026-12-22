@@ -13,6 +13,7 @@ import numpy as np
 from numpy.typing import NDArray
 from typing_extensions import TypedDict
 
+from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.model.element import Element
 from custom_components.haeo.core.model.linear import Rows
 from custom_components.haeo.core.model.reactive import TrackedParam, constraint
@@ -66,7 +67,7 @@ class PowerLimitSegment(Segment):
         self._fixed = spec.get("fixed", False)
         self.max_power = broadcast_to_sequence(spec.get("max_power"), self._n_periods)
 
-    @constraint(output=True, unit="$/kWh")
+    @constraint(output=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh")
     def power_limit(self) -> Rows:
         """Directional power limit constraint (energy-native).
 

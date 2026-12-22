@@ -46,7 +46,12 @@ from custom_components.haeo.core.model.elements import MODEL_ELEMENT_TYPE_NODE
 from custom_components.haeo.core.model.infeasibility import Relaxation, RowLabel
 from custom_components.haeo.core.schema.elements.connection import CONF_SOURCE, CONF_TARGET, SECTION_ENDPOINTS
 from custom_components.haeo.core.schema.elements.grid import CONF_PRICE_SOURCE_TARGET
-from custom_components.haeo.core.schema.sections import SECTION_EFFICIENCY, SECTION_POWER_LIMITS, SECTION_PRICING
+from custom_components.haeo.core.schema.sections import (
+    CONF_CONNECTION,
+    SECTION_EFFICIENCY,
+    SECTION_POWER_LIMITS,
+    SECTION_PRICING,
+)
 from custom_components.haeo.core.units import currency_symbol
 from custom_components.haeo.repairs import create_optimization_infeasible_issue, create_optimization_relaxed_issue
 
@@ -154,10 +159,11 @@ async def test_async_update_data_returns_outputs(
     # Mock empty outputs for grid
     mock_empty_outputs = MagicMock(return_value={})
 
-    # Create mock loaded configs (use subentry titles as keys)
+    # Loaded configs, keyed by subentry title, hold loaded values; their inputs play no part here
+    loaded_fields = (CONF_ELEMENT_TYPE, CONF_NAME, CONF_CONNECTION)
     mock_loaded_configs = {
-        "Test Battery": mock_battery_subentry.data,
-        "Test Grid": mock_grid_subentry.data,
+        "Test Battery": {key: mock_battery_subentry.data[key] for key in loaded_fields},
+        "Test Grid": {key: mock_grid_subentry.data[key] for key in loaded_fields},
         "Battery to Grid": {
             CONF_ELEMENT_TYPE: "connection",
             CONF_NAME: "Battery to Grid",
@@ -340,7 +346,7 @@ def test_build_coordinator_output_rejects_values_that_do_not_fit_the_forecast_ti
     ("output_data", "currency", "unit", "entity_category"),
     [
         pytest.param(
-            OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.05,), diagnostic=True),
+            OutputData(type=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh", values=(0.05,), diagnostic=True),
             "£",
             "£/kWh",
             EntityCategory.DIAGNOSTIC,

@@ -221,12 +221,14 @@ These sensors appear on the battery device:
 The battery also creates these diagnostic shadow price sensors.
 They are disabled by default; enable them from the entity settings if you want to inspect them.
 
-| Sensor                                       | Unit   | Description                                               |
-| -------------------------------------------- | ------ | --------------------------------------------------------- |
-| `sensor.{name}_soc_min_shadow_price`         | \$/kWh | Value of lowering the min charge                          |
-| `sensor.{name}_soc_max_shadow_price`         | \$/kWh | Value of raising the max charge                           |
-| `sensor.{name}_energy_in_flow_shadow_price`  | \$/kWh | Value of the rule that charged energy cannot be undone    |
-| `sensor.{name}_energy_out_flow_shadow_price` | \$/kWh | Value of the rule that discharged energy cannot be undone |
+| Sensor                                           | Unit   | Description                                               |
+| ------------------------------------------------ | ------ | --------------------------------------------------------- |
+| `sensor.{name}_soc_min_shadow_price`             | \$/kWh | Value of lowering the min charge                          |
+| `sensor.{name}_soc_max_shadow_price`             | \$/kWh | Value of raising the max charge                           |
+| `sensor.{name}_energy_in_flow_shadow_price`      | \$/kWh | Value of the rule that charged energy cannot be undone    |
+| `sensor.{name}_energy_out_flow_shadow_price`     | \$/kWh | Value of the rule that discharged energy cannot be undone |
+| `sensor.{name}_max_charge_power_shadow_price`    | \$/kWh | Value of raising the max charge power                     |
+| `sensor.{name}_max_discharge_power_shadow_price` | \$/kWh | Value of raising the max discharge power                  |
 
 ### Charge power
 

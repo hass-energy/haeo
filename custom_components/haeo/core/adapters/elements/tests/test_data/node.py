@@ -42,13 +42,13 @@ OUTPUTS_CASES: list[OutputsCase] = [
         "data": PASSTHROUGH,
         "model_outputs": {
             "node_main": {
-                ELEMENT_POWER_BALANCE: OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.0,)),
+                ELEMENT_POWER_BALANCE: OutputData(type=OutputType.ENERGY_SHADOW_PRICE, unit="$/kWh", values=(0.0,)),
             }
         },
         "periods": np.array([1.0]),
         "outputs": {
             NODE_DEVICE_NODE: {
-                NODE_POWER_BALANCE: OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.0,)),
+                NODE_POWER_BALANCE: OutputData(type=OutputType.ENERGY_SHADOW_PRICE, unit="$/kWh", values=(0.0,)),
             }
         },
     },

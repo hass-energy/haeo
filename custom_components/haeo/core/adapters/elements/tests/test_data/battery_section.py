@@ -62,16 +62,20 @@ OUTPUTS_CASES: list[OutputsCase] = [
                 ),
                 battery_model.BATTERY_ENERGY_STORED: OutputData(type=OutputType.ENERGY, unit="kWh", values=(5.0, 5.5)),
                 battery_model.BATTERY_POWER_BALANCE: OutputData(
-                    type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.01,)
+                    type=OutputType.ENERGY_SHADOW_PRICE, unit="$/kWh", values=(0.01,)
                 ),
                 battery_model.BATTERY_ENERGY_IN_FLOW: OutputData(
-                    type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.003,)
+                    type=OutputType.FLOW_SHADOW_PRICE, unit="$/kWh", values=(0.003,)
                 ),
                 battery_model.BATTERY_ENERGY_OUT_FLOW: OutputData(
-                    type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.004,)
+                    type=OutputType.FLOW_SHADOW_PRICE, unit="$/kWh", values=(0.004,)
                 ),
-                battery_model.BATTERY_SOC_MAX: OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.005,)),
-                battery_model.BATTERY_SOC_MIN: OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.006,)),
+                battery_model.BATTERY_SOC_MAX: OutputData(
+                    type=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh", values=(0.005,)
+                ),
+                battery_model.BATTERY_SOC_MIN: OutputData(
+                    type=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh", values=(0.006,)
+                ),
             },
         },
         "periods": np.array([1.0]),
@@ -87,13 +91,27 @@ OUTPUTS_CASES: list[OutputsCase] = [
                     type=OutputType.POWER, unit="kW", values=(-0.5,), direction=None
                 ),
                 BATTERY_SECTION_ENERGY_STORED: OutputData(type=OutputType.ENERGY, unit="kWh", values=(5.0, 5.5)),
-                BATTERY_SECTION_POWER_BALANCE: OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.01,)),
-                BATTERY_SECTION_ENERGY_IN_FLOW: OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.003,)),
-                BATTERY_SECTION_ENERGY_OUT_FLOW: OutputData(
-                    type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.004,)
+                BATTERY_SECTION_POWER_BALANCE: OutputData(
+                    type=OutputType.ENERGY_SHADOW_PRICE, unit="$/kWh", values=(0.01,)
                 ),
-                BATTERY_SECTION_SOC_MAX: OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.005,)),
-                BATTERY_SECTION_SOC_MIN: OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.006,)),
+                BATTERY_SECTION_ENERGY_IN_FLOW: OutputData(
+                    type=OutputType.FLOW_SHADOW_PRICE, unit="$/kWh", values=(0.003,)
+                ),
+                BATTERY_SECTION_ENERGY_OUT_FLOW: OutputData(
+                    type=OutputType.FLOW_SHADOW_PRICE, unit="$/kWh", values=(0.004,)
+                ),
+                BATTERY_SECTION_SOC_MAX: OutputData(
+                    type=OutputType.LIMIT_SHADOW_PRICE,
+                    unit="$/kWh",
+                    values=(0.005,),
+                    limits=BATTERY_SECTION_ENERGY_STORED,
+                ),
+                BATTERY_SECTION_SOC_MIN: OutputData(
+                    type=OutputType.LIMIT_SHADOW_PRICE,
+                    unit="$/kWh",
+                    values=(0.006,),
+                    limits=BATTERY_SECTION_ENERGY_STORED,
+                ),
             },
         },
     },

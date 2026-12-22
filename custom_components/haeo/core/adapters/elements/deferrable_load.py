@@ -154,7 +154,7 @@ class DeferrableLoadAdapter:
             DEFERRABLE_LOAD_DEVICE: {
                 DEFERRABLE_POWER: power,
                 DEFERRABLE_ENERGY_DELIVERED: replace(delivered, type=OutputType.ENERGY),
-                DEFERRABLE_ENERGY_SHORTFALL: replace(shortfall, type=OutputType.ENERGY),
+                DEFERRABLE_ENERGY_SHORTFALL: replace(shortfall, type=OutputType.SHORTFALL),
                 DEFERRABLE_ENERGY_OVERAGE: replace(overage, type=OutputType.ENERGY),
             }
         }

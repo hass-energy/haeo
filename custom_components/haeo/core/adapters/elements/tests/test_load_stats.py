@@ -61,7 +61,7 @@ def _outputs_with_dual(
             CONNECTION_POWER: OutputData(type=OutputType.POWER_FLOW, unit="kW", values=power, direction="+"),
         },
         source: {
-            ELEMENT_POWER_BALANCE: OutputData(type=OutputType.SHADOW_PRICE, unit="$/kW", values=dual),
+            ELEMENT_POWER_BALANCE: OutputData(type=OutputType.ENERGY_SHADOW_PRICE, unit="$/kW", values=dual),
         },
     }
 

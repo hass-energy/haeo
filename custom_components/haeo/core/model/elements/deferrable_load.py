@@ -252,7 +252,7 @@ class DeferrableLoad(NetworkElement[DeferrableLoadOutputName]):
         """Constraint: no energy is delivered outside windows."""
         return (1.0 - self.in_window) * self.delivered <= 0.0
 
-    @constraint(output=True, unit="$/kWh")
+    @constraint(output=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh")
     def deferrable_load_requirement(self) -> Rows:
         """Constraint: delivered energy, less overage, plus shortfall reaches the energy due.
 
@@ -343,7 +343,7 @@ class DeferrableLoad(NetworkElement[DeferrableLoadOutputName]):
     @output
     def deferrable_load_energy_shortfall(self) -> OutputData:
         """Output: energy missed at each boundary."""
-        return OutputData(type=OutputType.ENERGY, unit="kWh", values=self._growth_values(self.shortfall))
+        return OutputData(type=OutputType.SHORTFALL, unit="kWh", values=self._growth_values(self.shortfall))
 
     @output
     def deferrable_load_energy_overage(self) -> OutputData:
