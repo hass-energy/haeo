@@ -81,6 +81,7 @@ class FieldHint:
             reads can so feed several inputs, each with its own entity.
         meter: When set, the input reads meters, and the amount they rose
             since a calendar window started loads beside it.
+        sets_horizon: Whether the hub's planning horizon can end where this input's forecast ends.
 
     """
 
@@ -97,6 +98,7 @@ class FieldHint:
     calendar: CalendarFieldHint | None = None
     outputs: Mapping[str, "FieldHint"] | None = None
     meter: MeterFieldHint | None = None
+    sets_horizon: bool = False
 
 
 def calendar_input(output_type: OutputType, projection: CalendarProjection) -> FieldHint:

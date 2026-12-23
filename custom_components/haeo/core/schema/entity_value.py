@@ -1,9 +1,33 @@
 """Schema values for entity-based inputs."""
 
 from collections.abc import Mapping, Sequence
-from typing import Literal, NotRequired, TypedDict, TypeGuard
+from typing import Final, Literal, NotRequired, TypedDict, TypeGuard
 
 VALUE_TYPE_ENTITY = "entity"
+
+type SourceUse = Literal["base", "append", "fill_gaps", "average"]
+
+USE_BASE: Final = "base"
+USE_APPEND: Final = "append"
+USE_FILL_GAPS: Final = "fill_gaps"
+USE_AVERAGE: Final = "average"
+
+
+class SourceAttributes(TypedDict):
+    """How one sensor's attributes are read as a series, and how it combines with the input's other sensors.
+
+    ``time``, ``end``, and ``value`` are Home Assistant templates, rendered
+    for each item of the lists in ``attribute``. ``unit`` is the unit of what
+    ``value`` gives, and ``interpolation`` how it varies between two times.
+    """
+
+    attribute: Sequence[str]
+    time: str
+    end: NotRequired[str]
+    value: str
+    unit: str
+    interpolation: str
+    use_as: SourceUse
 
 
 class EntityValue(TypedDict):
@@ -12,21 +36,33 @@ class EntityValue(TypedDict):
     An on/off input reading entities whose states are words, such as a
     charger reporting ``Charging`` or ``Idle``, lists which states mean on
     and which mean off.
+
+    An input whose series is made from its sensors' attributes says for
+    each sensor how to read them.
     """
 
     type: Literal["entity"]
     value: Sequence[str]
     on_states: NotRequired[Sequence[str]]
     off_states: NotRequired[Sequence[str]]
+    attributes: NotRequired[Mapping[str, SourceAttributes]]
 
 
-def as_entity_value(value: list[str], *, on_states: Sequence[str] = (), off_states: Sequence[str] = ()) -> EntityValue:
-    """Create an entity schema value from entity IDs, with the states that mean on and off when given."""
+def as_entity_value(
+    value: list[str],
+    *,
+    on_states: Sequence[str] = (),
+    off_states: Sequence[str] = (),
+    attributes: Mapping[str, SourceAttributes] | None = None,
+) -> EntityValue:
+    """Create an entity schema value from entity IDs, with how to read their states or attributes when given."""
     entity_value: EntityValue = {"type": VALUE_TYPE_ENTITY, "value": value}
     if on_states:
         entity_value["on_states"] = list(on_states)
     if off_states:
         entity_value["off_states"] = list(off_states)
+    if attributes:
+        entity_value["attributes"] = dict(attributes)
     return entity_value
 
 
@@ -49,7 +85,13 @@ def is_entity_value(value: object) -> TypeGuard[EntityValue]:
 
 
 __all__ = [
+    "USE_APPEND",
+    "USE_AVERAGE",
+    "USE_BASE",
+    "USE_FILL_GAPS",
     "EntityValue",
+    "SourceAttributes",
+    "SourceUse",
     "as_entity_value",
     "is_entity_value",
 ]

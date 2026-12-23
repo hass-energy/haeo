@@ -586,6 +586,7 @@ async def test_async_setup_entry_raises_config_entry_not_ready_on_timeout(
 
     # Create a mock input store that never becomes ready
     class NeverReadyStore:
+        sources = None
         source_entity_ids: ClassVar[list[str]] = ["sensor.limit", "sensor.other"]
         unavailable_sources = ("sensor.limit",)
         sources_without_last_reading = ()
@@ -686,6 +687,7 @@ async def test_first_refresh_continues_when_the_last_input_settles_as_the_wait_t
     """
 
     class SettlesOnCancelStore:
+        sources = None
         source_entity_ids: ClassVar[list[str]] = ["sensor.solar_forecast"]
         unavailable_sources = ()
         error = None
@@ -728,6 +730,7 @@ async def test_setup_reentry_after_timeout_failure(
 
     # Create a mock input store that fails first time, succeeds second time
     class ConditionalReadyStore:
+        sources = None
         source_entity_ids: ClassVar[list[str]] = ["sensor.limit"]
         unavailable_sources = ("sensor.limit",)
         sources_without_last_reading = ()

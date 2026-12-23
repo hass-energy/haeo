@@ -37,9 +37,11 @@ A unique name for your energy hub (for example, "Home Energy System").
 #### Planning horizon
 
 The planning horizon sets how far ahead HAEO plans and how long each period in the plan is.
-Choose **Preset** or **Forecast sensor**.
+A new hub starts with **Preset** or **Forecast sensor**.
+Once you have added a grid or solar, the hub's settings also offer **Follow prices and solar**.
 
 **Preset** plans 2, 3, 5, or 7 days ahead (5 days by default).
+In the hub's settings, the number of days is directly in the list.
 Choose a horizon that matches your forecast coverage.
 Periods start at 1 minute, then grow to 5, 30, and 60 minutes further out.
 Each change in period length lines up with the clock, and the horizon ends exactly the chosen number of days after it starts.
@@ -49,6 +51,31 @@ Distant periods can use coarser resolution since forecasts become less reliable 
 
 HAEO uses [forecast cycling](forecasts-and-sensors.md#forecast-coverage-and-cycling) to extend partial forecast data across the full horizon.
 A 24-hour solar forecast cycles to cover longer horizons with time-of-day alignment preserved.
+
+**Follow prices and solar** plans exactly as far as your own data reaches, so HAEO does not plan on repeated values.
+The settings list the import and export price of every grid and the forecast of every solar element, each with a small graph and the time it ends.
+Check the ones to follow, and the plan stops where the first of them ends.
+The dashed line shows that time, and **Plan length** says how long the plan is.
+
+**Longest plan** is the most days the plan can be, 7 to start with.
+Uncheck the box in front of it for no limit, and the plan goes as far as the checked data reaches.
+A longer plan has more periods, so it takes longer to calculate.
+
+- When new prices arrive, the plan gets longer by itself.
+- Something without an end, such as a fixed price or a sensor with only a current value, cannot be checked.
+- When a sensor has no data for a while, HAEO keeps using the last end it knew until that time has passed.
+- With nothing checked, or nothing that has an end, the plan is as long as the longest plan.
+    Without a limit the plan would go on forever, so the settings ask you to check something or set a longest plan.
+- When everything you follow loses its end later and there is no limit, HAEO plans 7 days until there is an end again.
+
+!!! tip "Check what reaches far enough"
+
+    Day-ahead prices only reach until the end of today or tomorrow.
+    Following only those gives a short plan, which gets shorter until the next prices arrive.
+    Add a price forecast to the price field to plan further ahead.
+
+If you later change a price or forecast that the horizon follows, its field warns you before you save.
+When the new value has no end, HAEO also raises a repair issue that names it, until it has an end again or you choose another horizon.
 
 **Forecast sensor** takes the horizon from a sensor whose `forecast` attribute lists the period boundaries.
 Use it when you want a period layout the presets do not offer, or to plan two hubs on the same horizon.
@@ -135,7 +162,7 @@ Most elements are configured in a single step where you enter:
 
 #### Input fields
 
-Each input field takes a fixed value, one or more entities, or nothing.
+Each input field takes a fixed value, one or more entities, values built from sensors, or nothing.
 Type into the field and pick from the list below it:
 
 - **Fixed value**: Type a number, and the list's first row offers it with the field's unit.
@@ -150,6 +177,9 @@ Type into the field and pick from the list below it:
     A forecast field takes both kinds, such as a consumption forecast and the live consumption sensor.
     Each entity becomes a chip with the same readout, and HAEO [combines them](forecasts-and-sensors.md#multiple-sensors).
     Below the chips of a forecast field, a small plot shows what they combine to over the planning horizon, as HAEO will read them: the value for now on the left, then the combined forecast, with a line at each midnight.
+- **Build from sensors**: The button at the right end of an empty field that changes over time.
+    It takes the values from any sensor's attribute, calculated and combined as you say.
+    See [build from sensors](build-from-sensors.md).
 - **Nothing**: Remove a field's chips with **×**, or Backspace in the empty field, for an optional field you don't need, such as an export limit.
     HAEO leaves that field out of the optimization.
 

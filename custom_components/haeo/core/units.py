@@ -340,6 +340,17 @@ def is_unit(unit: str) -> bool:
     return UnitOfMeasurement.of(unit) is not None or _price_parts(unit) is not None
 
 
+def price_units(currency: str) -> tuple[str, ...]:
+    """Return the units to offer for a price per energy unit in a currency, given by its symbol."""
+    minor = [name for name, major in _MINOR_CURRENCIES.items() if major == currency]
+    energy = UnitOfMeasurement.KILO_WATT_HOUR.value
+    return (
+        f"{currency}/{energy}",
+        *(f"{name}/{energy}" for name in minor),
+        f"{currency}/{UnitOfMeasurement.MEGA_WATT_HOUR.value}",
+    )
+
+
 def price_currency(unit: object) -> str | None:
     """Return the currency a price per energy unit is stated in.
 

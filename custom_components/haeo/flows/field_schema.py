@@ -13,9 +13,15 @@ from homeassistant.data_entry_flow import section
 import voluptuous as vol
 
 from custom_components.haeo.const import DOMAIN
+from custom_components.haeo.core.data.loader.attribute_sources import ENERGY_PER_PERIOD_UNIT
 from custom_components.haeo.core.data.loader.extractors import EntityMetadata
-from custom_components.haeo.core.data.util.field_units import NON_NEGATIVE_OUTPUT_TYPES
-from custom_components.haeo.core.model.const import ON_OFF_OUTPUT_TYPES
+from custom_components.haeo.core.data.util.field_units import (
+    NON_NEGATIVE_OUTPUT_TYPES,
+    field_unit_spec,
+    has_field_unit,
+    source_units,
+)
+from custom_components.haeo.core.model.const import ON_OFF_OUTPUT_TYPES, OutputType
 from custom_components.haeo.core.schema import (
     VALUE_TYPE_CONSTANT,
     VALUE_TYPE_ENTITY,
@@ -27,6 +33,7 @@ from custom_components.haeo.core.schema import (
     is_none_value,
     is_schema_value,
 )
+from custom_components.haeo.core.units import price_currency, price_units
 from custom_components.haeo.elements.input_fields import (
     AnyInputFieldInfo,
     FieldSchemaInfo,
@@ -107,11 +114,15 @@ class SelectorContext:
     """The hub the form configures, whose entities' previews and horizon the fields show."""
     entity_metadata: Sequence[EntityMetadata]
     """The entities a field can offer."""
+    horizon_fields: Collection[str] = ()
+    """The element's fields whose forecasts the hub's planning horizon follows."""
 
 
-def selector_context(entry_id: str, entity_metadata: Sequence[EntityMetadata]) -> SelectorContext:
+def selector_context(
+    entry_id: str, entity_metadata: Sequence[EntityMetadata], *, horizon_fields: Collection[str] = ()
+) -> SelectorContext:
     """Return the context for a form's input selectors."""
-    return SelectorContext(entry_id=entry_id, entity_metadata=entity_metadata)
+    return SelectorContext(entry_id=entry_id, entity_metadata=entity_metadata, horizon_fields=horizon_fields)
 
 
 def reads_forecasts(field_info: AnyInputFieldInfo) -> bool:
@@ -123,10 +134,30 @@ def reads_forecasts(field_info: AnyInputFieldInfo) -> bool:
     return any(input_info.time_series for input_info in inputs)
 
 
-def _non_negative(field_info: AnyInputFieldInfo) -> bool:
+def is_non_negative(field_info: AnyInputFieldInfo) -> bool:
     """Return whether the loader clamps a field's values at zero: a physical quantity, or a minimum of zero or more."""
     minimum = field_info.entity_description.native_min_value if is_number_field_info(field_info) else None
     return field_info.output_type in NON_NEGATIVE_OUTPUT_TYPES or (minimum is not None and minimum >= 0)
+
+
+def attribute_units(field_info: AnyInputFieldInfo) -> list[str]:
+    """Return the units a series made from sensors' attributes can state for a field.
+
+    Returns none for a field that takes no such series: one that does not
+    feed one time series input, or whose values have no unit.
+    """
+    output_type = field_info.output_type
+    if (
+        not reads_forecasts(field_info)
+        or field_info.outputs
+        or not is_number_field_info(field_info)
+        or not has_field_unit(output_type)
+    ):
+        return []
+    if (currency := price_currency(field_info.entity_description.native_unit_of_measurement)) is not None:
+        return list(price_units(currency))
+    per_period = [ENERGY_PER_PERIOD_UNIT] if field_unit_spec(output_type) == field_unit_spec(OutputType.POWER) else []
+    return [*source_units(output_type), *per_period]
 
 
 def build_input_selector(
@@ -158,8 +189,12 @@ def build_input_selector(
         config["preview"] = {
             "output_type": field_info.output_type.value,
             "boundaries": field_info.boundaries,
-            "non_negative": _non_negative(field_info),
+            "non_negative": is_non_negative(field_info),
         }
+    if field_info.field_name in context.horizon_fields:
+        config["sets_horizon"] = True
+    if units := attribute_units(field_info):
+        config["attribute_units"] = units
     if is_number_field_info(field_info):
         description = field_info.entity_description
         if description.native_min_value is not None:
@@ -414,6 +449,7 @@ __all__ = [
     "SectionDefinition",
     "as_mapping",
     "as_str",
+    "attribute_units",
     "build_input_field_entries",
     "build_input_selector",
     "build_section_schema",
@@ -424,6 +460,7 @@ __all__ = [
     "get_input_default",
     "has_input_value",
     "input_kinds",
+    "is_non_negative",
     "is_optional_input",
     "validate_input_fields",
     "validate_sectioned_input_fields",

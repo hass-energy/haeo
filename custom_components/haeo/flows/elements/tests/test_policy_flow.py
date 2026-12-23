@@ -30,6 +30,20 @@ from custom_components.haeo.flows.elements.policy import PolicySubentryFlowHandl
 from custom_components.haeo.flows.policy_rules_selector import PolicyRulesSelector, PolicyRuleValue
 from custom_components.haeo.flows.surfaced_policy import POLICIES_TITLE
 
+WITHOUT_BASE = as_entity_value(
+    ["sensor.items"],
+    attributes={
+        "sensor.items": {
+            "attribute": ["items"],
+            "time": "{{ value.from }}",
+            "value": "{{ value.amount }}",
+            "unit": "€/kWh",
+            "interpolation": "previous",
+            "use_as": "append",
+        }
+    },
+)
+
 
 @pytest.fixture
 def hub_entry(hass: HomeAssistant) -> MockConfigEntry:
@@ -284,6 +298,7 @@ async def test_reconfigure_saves_the_rules_as_edited(
             id="same_pattern",
         ),
         pytest.param([_rule("A", price=as_none_value())], "required", id="no_price"),
+        pytest.param([_rule("A", price=WITHOUT_BASE)], "source_error", id="series_without_a_base"),
         pytest.param([], "no_rules", id="no_first_rule"),
     ],
 )

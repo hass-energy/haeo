@@ -16,7 +16,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from conftest import add_participant
 import custom_components.haeo
-from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_NAME
+from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_HORIZON, CONF_NAME, HUB_SECTION_COMMON
 from custom_components.haeo.core.schema import (
     SchemaValue,
     as_connection_target,
@@ -34,6 +34,8 @@ from custom_components.haeo.core.schema.elements.grid import (
     SECTION_POWER_LIMITS,
     SECTION_PRICING,
 )
+from custom_components.haeo.core.schema.entity_value import SourceAttributes
+from custom_components.haeo.core.schema.horizon_value import HorizonInput, as_horizon_following_value
 from custom_components.haeo.core.schema.sections import CONF_CONNECTION
 from custom_components.haeo.flows.conftest import create_flow, section_selectors, section_suggested_values
 
@@ -121,6 +123,52 @@ async def test_user_step_stores_submitted_prices(
     assert result.get("type") == FlowResultType.CREATE_ENTRY
     data = flow.async_create_entry.call_args.kwargs["data"]
     assert data[SECTION_PRICING] == {CONF_IMPORT_PRICE: price, CONF_EXPORT_PRICE: as_constant_value(0.05)}
+
+
+SOURCE: SourceAttributes = {
+    "attribute": ["items"],
+    "time": "{{ value.from }}",
+    "end": "{{ value.to }}",
+    "value": "{{ value.amount }}",
+    "unit": "€/kWh",
+    "interpolation": "previous",
+    "use_as": "base",
+}
+ITEMS = [{"from": "2026-12-22T10:00:00+00:00", "to": "2026-12-22T11:00:00+00:00", "amount": 0.5}]
+
+
+@pytest.mark.parametrize(
+    ("state", "changes", "errors"),
+    [
+        pytest.param("0", {}, None, id="readable"),
+        pytest.param("0", {"value": "{{ value.missing }}"}, {SECTION_PRICING: "source_error"}, id="wrong_name"),
+        pytest.param("0", {"value": "{{ value.amount"}, {SECTION_PRICING: "source_error"}, id="broken_template"),
+        pytest.param("0", {"unit": "kW"}, {SECTION_PRICING: "source_error"}, id="wrong_unit"),
+        pytest.param("0", {"use_as": "append"}, {SECTION_PRICING: "source_error"}, id="no_base"),
+        # What is not there now can be there later, so it doesn't hold up saving something else
+        pytest.param("unavailable", {}, None, id="unavailable"),
+    ],
+)
+async def test_a_price_made_from_a_sensor_is_checked_when_saving(
+    hass: HomeAssistant,
+    hub_entry: MockConfigEntry,
+    state: str,
+    changes: dict[str, str],
+    errors: dict[str, str] | None,
+) -> None:
+    """A series that cannot be made from its sensors keeps the form open on its section."""
+    hass.states.async_set("sensor.prices", state, {"items": ITEMS})
+    add_participant(hass, hub_entry, "TestNode", node.ELEMENT_TYPE)
+    source: SourceAttributes = {**SOURCE, **changes}  # type: ignore[typeddict-item]  # the cases change text only
+    price = as_entity_value(["sensor.prices"], attributes={"sensor.prices": source})
+
+    flow = create_flow(hass, hub_entry, ELEMENT_TYPE)
+    flow.async_create_entry = Mock(return_value={"type": FlowResultType.CREATE_ENTRY})
+
+    result = await flow.async_step_user(user_input=_grid_input(price, as_constant_value(0.05)))
+
+    assert result.get("errors") == errors
+    assert result.get("type") == (FlowResultType.CREATE_ENTRY if errors is None else FlowResultType.FORM)
 
 
 async def test_untouched_new_grid_form_explains_why_it_is_reshown(
@@ -322,3 +370,22 @@ async def test_reshown_form_keeps_the_submitted_values(
 
     assert form.get("errors") == {CONF_NAME: "name_exists"}
     assert section_suggested_values(form, SECTION_POWER_LIMITS)[CONF_IMPORT_LIMIT] == _LIMIT_VALUES[submitted_kind]
+
+
+async def test_only_the_price_the_horizon_follows_warns_of_a_change(
+    hass: HomeAssistant, hub_entry: MockConfigEntry
+) -> None:
+    """The form says which of its fields the hub's planning horizon follows, so the field can warn."""
+    subentry = _add_grid(hass, hub_entry, as_constant_value(0.25), as_constant_value(0.05))
+    followed: HorizonInput = {"subentry": subentry.subentry_id, "section": SECTION_PRICING, "field": CONF_IMPORT_PRICE}
+    other: HorizonInput = {"subentry": "another", "section": SECTION_PRICING, "field": CONF_EXPORT_PRICE}
+    horizon = as_horizon_following_value([followed, other], longest_days=7)
+    common = {**hub_entry.data[HUB_SECTION_COMMON], CONF_HORIZON: horizon}
+    hass.config_entries.async_update_entry(hub_entry, data={**hub_entry.data, HUB_SECTION_COMMON: common})
+    flow = _reconfigure_flow(hass, hub_entry, subentry)
+
+    result = await flow.async_step_reconfigure(user_input=None)
+
+    selectors = section_selectors(result, SECTION_PRICING)
+    assert selectors[CONF_IMPORT_PRICE].config["sets_horizon"] is True
+    assert "sets_horizon" not in selectors[CONF_EXPORT_PRICE].config

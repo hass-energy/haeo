@@ -1,4 +1,5 @@
 import type { SubscribingConnection } from "../frontend-version";
+import type { HassLocaleSettings } from "../locale-format";
 import type { ConnectionPath, PolicyRuleValue, SegmentType, SelectorStrings } from "./generated";
 import type { ListItem } from "./items";
 
@@ -19,6 +20,11 @@ export interface SelectorHass {
   /** Call a websocket command, as Home Assistant's frontend does. */
   callWS?: <T>(message: Record<string, unknown>) => Promise<T>;
   connection?: SubscribingConnection;
+  /** The user's localization settings. */
+  locale?: HassLocaleSettings;
+  config?: { time_zone?: string };
+  /** The entity registry, as Home Assistant's frontend keeps it. */
+  entities?: Record<string, { entity_id: string; platform?: string } | undefined>;
   localize: (key: string, values?: Record<string, string>) => string;
 }
 

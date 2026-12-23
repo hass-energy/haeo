@@ -47,6 +47,7 @@ from custom_components.haeo.flows.input_selector import InputKind, InputSelector
 
 BASE_DOMAINS = ["haeo", "sensor", "input_number", "number", "switch"]
 
+ENERGY_UNITS = ["Wh", "kWh", "MWh", "GWh"]
 NO_FORECASTS = SelectorContext(entry_id="hub", entity_metadata=[])
 
 REQUIRED = FieldSchemaInfo(value_type=EntityValue | ConstantValue, is_optional=False)
@@ -225,6 +226,34 @@ def test_build_input_selector_previews_a_field_feeding_one_time_series(
     selector = build_input_selector(field, kinds=["entity"], entities=None, context=NO_FORECASTS)
 
     assert selector.config.get("preview") == expected
+
+
+@pytest.mark.parametrize(
+    ("field", "expected"),
+    [
+        pytest.param(replace(POWER, time_series=True), ["W", "kW", "MW", "GW", "kWh per period"], id="power"),
+        pytest.param(
+            replace(
+                POWER,
+                output_type=OutputType.PRICE,
+                time_series=True,
+                entity_description=replace(POWER.entity_description, native_unit_of_measurement="€/kWh"),
+            ),
+            ["€/kWh", "ct/kWh", "€/MWh"],
+            id="price",
+        ),
+        pytest.param(replace(POWER, output_type=OutputType.ENERGY, time_series=True), ENERGY_UNITS, id="energy"),
+        pytest.param(POWER, None, id="scalar"),
+        pytest.param(_calendar_field(), None, id="feeds_several_inputs"),
+    ],
+)
+def test_build_input_selector_offers_the_units_mapped_sensors_can_state(
+    field: AnyInputFieldInfo, expected: list[str] | None
+) -> None:
+    """A field feeding one time series input takes a new series in any unit that converts to its own."""
+    selector = build_input_selector(field, kinds=["entity"], entities=None, context=NO_FORECASTS)
+
+    assert selector.config.get("attribute_units") == expected
 
 
 @pytest.mark.parametrize(

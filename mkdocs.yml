@@ -157,6 +157,7 @@ nav:
       - Installation: user-guide/installation.md
       - Configuration: user-guide/configuration.md
       - Forecasts & Sensors: user-guide/forecasts-and-sensors.md
+      - Build From Sensors: user-guide/build-from-sensors.md
       - Where Values Are Measured: user-guide/measurement-points.md
       - Lovelace Forecast Card: user-guide/lovelace-card.md
       - Historical Load Forecast: user-guide/historical-load-forecast.md

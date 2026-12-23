@@ -37,6 +37,7 @@ from typing import Final
 import numpy as np
 
 from custom_components.haeo.core.annotated_state import AnnotatedState
+from custom_components.haeo.core.data.loader.attribute_sources import keep_reading
 from custom_components.haeo.core.data.loader.config_loader import is_percent_field, resolve_constant, resolve_field
 from custom_components.haeo.core.data.storage import Storage
 from custom_components.haeo.core.data.util.input_values import InputError
@@ -147,6 +148,11 @@ class InputStore:
     def mode(self) -> InputMode:
         """Return the operating mode."""
         return self._mode
+
+    @property
+    def sources(self) -> EntityValue | None:
+        """Return the entity value that drives this store, or None when it is editable."""
+        return self._sources
 
     @property
     def source_entity_ids(self) -> list[str]:
@@ -284,13 +290,6 @@ class InputStore:
         return self._loaded_timestamps
 
     @property
-    def horizon_start(self) -> float | None:
-        """Return the first loaded forecast timestamp, or None."""
-        if self._loaded_timestamps:
-            return self._loaded_timestamps[0]
-        return None
-
-    @property
     def captured_source_states(self) -> dict[str, EntityState]:
         """Source states captured from the last data load.
 
@@ -387,7 +386,7 @@ class InputStore:
         held.
         """
         now = _LostReading(monotonic=time.monotonic(), wall=time.time())
-        states = {eid: sm.get(eid) for eid in self._source_entity_ids}
+        states = {eid: self._kept(sm.get(eid)) for eid in self._source_entity_ids}
         # Plain readings become holdable once the load resolves, so a rejected reading is never held
         readings: dict[str, EntityState] = {}
         for eid, state in states.items():
@@ -474,9 +473,16 @@ class InputStore:
             return False
         now_wall, now_monotonic = time.time(), time.monotonic()
         age = max(0.0, now_wall - reported_at)
-        self._last_readings[entity_id] = state
+        self._last_readings[entity_id] = self._kept(state)
         self._missing_since[entity_id] = _LostReading(monotonic=now_monotonic - age, wall=now_wall - age)
         return True
+
+    def _kept[S: EntityState | None](self, state: S) -> S | EntityState:
+        """Return a source's state with only what this input reads of it, when it reads the sensor's attributes."""
+        if state is None or self._sources is None:
+            return state
+        source = self._sources.get("attributes", {}).get(state.entity_id)
+        return state if source is None else keep_reading(state, source)
 
     def expire_holds(self) -> bool:
         """Mark the held sources whose hold has passed degraded, and return whether any newly were.

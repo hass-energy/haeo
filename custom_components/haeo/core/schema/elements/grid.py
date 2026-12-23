@@ -51,11 +51,13 @@ class GridConfigSchema(ConnectedCommonConfig):
                     output_type=OutputType.PRICE,
                     direction="+",
                     time_series=True,
+                    sets_horizon=True,
                 ),
                 CONF_PRICE_TARGET_SOURCE: FieldHint(
                     output_type=OutputType.PRICE,
                     direction="-",
                     time_series=True,
+                    sets_horizon=True,
                 ),
             }
         ),
