@@ -204,7 +204,7 @@ It reads them with `hass.localize` and fills their placeholders itself, and `Inp
 
 ### Building from sensors
 
-An empty time series field shows a **Build from sensors** button beside its search.
+A field whose hint sets `builds_from_sensors` shows a **Build from sensors** button beside its search while it is empty.
 `AttributeSources` replaces the field's chips with one line per source, and `SourceDialog` holds one source's settings, using Home Assistant's own selectors for the sensor, templates, and choices.
 `ItemBox` offers the names of the first item for the time, end, and value, and stores the picked name as a template, so the integration only knows templates.
 For a template of the user's own, it shows what Home Assistant's `render_template` command gives for the first item.

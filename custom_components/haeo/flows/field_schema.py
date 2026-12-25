@@ -15,12 +15,7 @@ import voluptuous as vol
 from custom_components.haeo.const import DOMAIN
 from custom_components.haeo.core.data.loader.attribute_sources import ENERGY_PER_PERIOD_UNIT
 from custom_components.haeo.core.data.loader.extractors import EntityMetadata
-from custom_components.haeo.core.data.util.field_units import (
-    NON_NEGATIVE_OUTPUT_TYPES,
-    field_unit_spec,
-    has_field_unit,
-    source_units,
-)
+from custom_components.haeo.core.data.util.field_units import NON_NEGATIVE_OUTPUT_TYPES, field_unit_spec, source_units
 from custom_components.haeo.core.model.const import ON_OFF_OUTPUT_TYPES, OutputType
 from custom_components.haeo.core.schema import (
     VALUE_TYPE_CONSTANT,
@@ -143,17 +138,11 @@ def is_non_negative(field_info: AnyInputFieldInfo) -> bool:
 def attribute_units(field_info: AnyInputFieldInfo) -> list[str]:
     """Return the units a series made from sensors' attributes can state for a field.
 
-    Returns none for a field that takes no such series: one that does not
-    feed one time series input, or whose values have no unit.
+    Returns none for a field that is not built from sensors.
     """
-    output_type = field_info.output_type
-    if (
-        not reads_forecasts(field_info)
-        or field_info.outputs
-        or not is_number_field_info(field_info)
-        or not has_field_unit(output_type)
-    ):
+    if not field_info.builds_from_sensors or not is_number_field_info(field_info):
         return []
+    output_type = field_info.output_type
     if (currency := price_currency(field_info.entity_description.native_unit_of_measurement)) is not None:
         return list(price_units(currency))
     per_period = [ENERGY_PER_PERIOD_UNIT] if field_unit_spec(output_type) == field_unit_spec(OutputType.POWER) else []

@@ -209,8 +209,8 @@ class InputSelectorConfig(TypedDict):
     ``entry_id`` with ``haeo/entity_previews``; it reads the rest, and a field
     that does not read forecasts reads every entity, as their current value.
     ``preview`` is set for a field feeding a time series input, and
-    ``attribute_units`` for one of these that takes a series made from the
-    attributes of any sensors: the units their values can be in. With
+    ``attribute_units`` for one of these that can be built from the attributes
+    of any sensors: the units their values can be in. With
     ``sets_horizon`` the hub's planning horizon follows the field's forecast, so
     the element warns when its value changes.
     """

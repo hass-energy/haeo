@@ -483,7 +483,7 @@ See [an input has no reading](troubleshooting.md#an-input-has-no-reading).
 **Possible causes**:
 
 - Sensor doesn't provide forecast attribute
-- Forecast attribute is in an unsupported format; you can still read it with [Build from sensors](build-from-sensors.md)
+- Forecast attribute is in an unsupported format; for prices and solar, you can still read it with [Build from sensors](build-from-sensors.md)
 - Forecast data is empty or malformed
 
 **Solutions**:

@@ -1,10 +1,10 @@
 # Build from sensors
 
-A field can take its values from any sensor that lists them in an attribute, also when HAEO does not recognize the sensor's format.
+A price or solar forecast field can take its values from any sensor that lists them in an attribute, also when HAEO does not recognize the sensor's format.
 You say which attribute holds the list and how to read the time and the value of one item, right in the field.
 You need no template sensor in between.
 
-It works in every field that changes over time, such as solar, load, and prices.
+It works in the fields for the grid's import and export price and the solar forecast.
 
 ## When to use it
 
@@ -18,7 +18,7 @@ Choose **Build from sensors** when you want to:
 
 ## Add a source
 
-1. Click **Build from sensors** at the right end of an empty field.
+1. Click **Build from sensors** at the right end of an empty price or solar forecast field.
     A field that already has values does not show the button; remove them first.
 2. Choose the **Sensor**.
     Any sensor will do, whatever its unit.

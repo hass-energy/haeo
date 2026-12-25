@@ -177,7 +177,7 @@ Type into the field and pick from the list below it:
     A forecast field takes both kinds, such as a consumption forecast and the live consumption sensor.
     Each entity becomes a chip with the same readout, and HAEO [combines them](forecasts-and-sensors.md#multiple-sensors).
     Below the chips of a forecast field, a small plot shows what they combine to over the planning horizon, as HAEO will read them: the value for now on the left, then the combined forecast, with a line at each midnight.
-- **Build from sensors**: The button at the right end of an empty field that changes over time.
+- **Build from sensors**: The button at the right end of an empty import price, export price, or solar forecast.
     It takes the values from any sensor's attribute, calculated and combined as you say.
     See [build from sensors](build-from-sensors.md).
 - **Nothing**: Remove a field's chips with **×**, or Backspace in the empty field, for an optional field you don't need, such as an export limit.

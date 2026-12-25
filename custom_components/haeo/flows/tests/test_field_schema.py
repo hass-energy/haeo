@@ -7,6 +7,7 @@ from homeassistant.components.switch import SwitchEntityDescription
 import pytest
 import voluptuous as vol
 
+from custom_components.haeo.core.adapters.registry import ELEMENT_TYPES
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema import (
     ConstantValue,
@@ -19,7 +20,12 @@ from custom_components.haeo.core.schema import (
 )
 from custom_components.haeo.core.schema.elements import ElementType
 from custom_components.haeo.core.schema.field_hints import CalendarFieldHint
-from custom_components.haeo.elements import get_input_fields
+from custom_components.haeo.core.schema.sections import (
+    CONF_FORECAST,
+    CONF_PRICE_SOURCE_TARGET,
+    CONF_PRICE_TARGET_SOURCE,
+)
+from custom_components.haeo.elements import get_input_fields, get_surfaced_input_fields
 from custom_components.haeo.elements.input_fields import (
     AnyInputFieldInfo,
     FieldSchemaInfo,
@@ -30,6 +36,7 @@ from custom_components.haeo.elements.input_fields import (
 from custom_components.haeo.flows.field_schema import (
     SectionDefinition,
     SelectorContext,
+    attribute_units,
     build_input_field_entries,
     build_input_selector,
     build_section_schema,
@@ -65,6 +72,7 @@ POWER = InputFieldInfo(
     output_type=OutputType.POWER,
     defaults=InputFieldDefaults(mode="value", value=50.0),
 )
+BUILT_POWER = replace(POWER, time_series=True, builds_from_sensors=True)
 PRICE = InputFieldInfo(
     field_name="price",
     entity_description=NumberEntityDescription(key="price"),
@@ -231,29 +239,52 @@ def test_build_input_selector_previews_a_field_feeding_one_time_series(
 @pytest.mark.parametrize(
     ("field", "expected"),
     [
-        pytest.param(replace(POWER, time_series=True), ["W", "kW", "MW", "GW", "kWh per period"], id="power"),
+        pytest.param(
+            BUILT_POWER,
+            ["W", "kW", "MW", "GW", "kWh per period"],
+            id="power",
+        ),
         pytest.param(
             replace(
-                POWER,
+                BUILT_POWER,
                 output_type=OutputType.PRICE,
-                time_series=True,
                 entity_description=replace(POWER.entity_description, native_unit_of_measurement="€/kWh"),
             ),
             ["€/kWh", "ct/kWh", "€/MWh"],
             id="price",
         ),
-        pytest.param(replace(POWER, output_type=OutputType.ENERGY, time_series=True), ENERGY_UNITS, id="energy"),
-        pytest.param(POWER, None, id="scalar"),
-        pytest.param(_calendar_field(), None, id="feeds_several_inputs"),
+        pytest.param(
+            replace(BUILT_POWER, output_type=OutputType.ENERGY),
+            ENERGY_UNITS,
+            id="energy",
+        ),
+        pytest.param(replace(POWER, time_series=True), None, id="not_built_from_sensors"),
     ],
 )
 def test_build_input_selector_offers_the_units_mapped_sensors_can_state(
     field: AnyInputFieldInfo, expected: list[str] | None
 ) -> None:
-    """A field feeding one time series input takes a new series in any unit that converts to its own."""
+    """A field that can be built from sensors takes a new series in any unit that converts to its own."""
     selector = build_input_selector(field, kinds=["entity"], entities=None, context=NO_FORECASTS)
 
     assert selector.config.get("attribute_units") == expected
+
+
+def test_grid_prices_and_solar_forecast_are_built_from_sensors() -> None:
+    """Only the grid's prices and the solar forecast can be built from sensors."""
+    offered = {
+        (element_type, field_name)
+        for element_type in ELEMENT_TYPES
+        for fields in (*get_input_fields(element_type).values(), get_surfaced_input_fields(element_type))
+        for field_name, field in fields.items()
+        if attribute_units(field)
+    }
+
+    assert offered == {
+        (ElementType.GRID, CONF_PRICE_SOURCE_TARGET),
+        (ElementType.GRID, CONF_PRICE_TARGET_SOURCE),
+        (ElementType.SOLAR, CONF_FORECAST),
+    }
 
 
 @pytest.mark.parametrize(
