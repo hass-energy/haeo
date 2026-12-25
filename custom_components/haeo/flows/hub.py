@@ -86,7 +86,7 @@ class HubConfigFlow(ConfigFlow, domain=DOMAIN):
                     user_input[HUB_SECTION_COMMON][CONF_HORIZON],
                     errors,
                     error_key=HUB_SECTION_COMMON,
-                    entry_id=None,
+                    entry=None,
                 )
             if not errors:
                 # Check unique_id to prevent duplicates
@@ -144,7 +144,10 @@ class HubConfigFlow(ConfigFlow, domain=DOMAIN):
                     return self.async_update_and_abort(entry, data=data)
                 return self.async_update_reload_and_abort(entry, data=data)
 
-        data_schema = await async_hub_settings_schema(self.hass, entry)
+        # A form shown again keeps what was filled in
+        data_schema = self.add_suggested_values_to_schema(
+            await async_hub_settings_schema(self.hass, entry, user_input, errors, flow="config"), user_input
+        )
         return self.async_show_form(step_id="reconfigure", data_schema=data_schema, errors=errors)
 
     @staticmethod

@@ -218,6 +218,7 @@ Tomorrow's forecast starts where today's ends, so the two join into one forecast
 If the windows leave a gap between them, such as today and the day after tomorrow, the joined forecast fills the gap by repeating the same way.
 
 Forecasts that should continue one another must meet rather than overlap: two that overlap, even by an hour, each repeat on their own and add up.
+To let one follow the other instead, [combine them as sources](build-from-sensors.md#combine-sources).
 
 ### Visual example: Combining today and tomorrow forecasts
 
@@ -325,6 +326,8 @@ HAEO automatically detects and parses these forecast formats:
 | [Open-Meteo Solar Forecast](https://github.com/rany2/ha-open-meteo-solar-forecast) | `open_meteo_solar_forecast` | Solar generation                | Hourly intervals    |
 
 Format detection is automatic—you don't need to specify the integration type.
+
+For any other sensor that lists its values in an attribute, [build the field from sensors](build-from-sensors.md): you say how to read the list in the field itself, and it needs no template sensor.
 
 ## Creating custom forecast sensors
 
@@ -480,7 +483,7 @@ See [an input has no reading](troubleshooting.md#an-input-has-no-reading).
 **Possible causes**:
 
 - Sensor doesn't provide forecast attribute
-- Forecast attribute is in an unsupported format
+- Forecast attribute is in an unsupported format; for prices and solar, you can still read it with [Build from sensors](build-from-sensors.md)
 - Forecast data is empty or malformed
 
 **Solutions**:

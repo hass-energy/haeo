@@ -65,7 +65,56 @@ export interface EntityValue {
   value: string[];
   on_states?: string[];
   off_states?: string[];
+  attributes?: Record<string, SourceAttributes>;
 }
+
+/** An element's input field whose forecast the planning horizon follows to its end. */
+export interface HorizonInput {
+  subentry: string;
+  section: string;
+  field: string;
+}
+
+/** An input the horizon can follow, with its name for the user and where its forecast ends. */
+export interface HorizonInputOption {
+  input: HorizonInput;
+  label: string;
+  kind: string;
+  end?: number;
+  values?: number[];
+}
+
+/** A preset the element offers, with its translated label. */
+export interface HorizonPresetOption {
+  value: string;
+  label: string;
+}
+
+/** Schema value for a planning horizon preset. */
+export interface HorizonPresetValue {
+  type: "preset";
+  value: string;
+  follows?: HorizonInput[];
+  longest_days?: number;
+}
+
+/** A submitted horizon that cannot be saved, and why, in the user's words. */
+export interface HorizonRejection {
+  value: HorizonValue;
+  error: string;
+}
+
+/** What the horizon element offers. */
+export interface HorizonSelectorConfig {
+  presets: HorizonPresetOption[];
+  inputs: HorizonInputOption[];
+  now: number;
+  following_preset: string;
+  following_days: number;
+  rejected?: HorizonRejection;
+}
+
+export type HorizonValue = HorizonPresetValue | EntityValue;
 
 export type InputKind = "entity" | "constant" | "none";
 
@@ -85,6 +134,8 @@ export interface InputSelectorConfig {
   reads_forecasts: boolean;
   entities?: string[];
   preview?: InputPreviewConfig;
+  attribute_units?: string[];
+  sets_horizon?: boolean;
   min?: number;
   max?: number;
   step?: number;
@@ -124,6 +175,20 @@ export interface SegmentTypeConfig {
   input: InputSelectorConfig;
 }
 
+/** How one sensor's attributes are read as a series, and how it combines with the input's other sensors. */
+export interface SourceAttributes {
+  attribute: string[];
+  time: string;
+  end?: string;
+  value: string;
+  unit: string;
+  interpolation: string;
+  use_as: SourceUse;
+  published?: string;
+}
+
+export type SourceUse = "base" | "append" | "fill_gaps" | "average";
+
 /** A rule pattern an element's own price field stands for: the element on one side, any on the other. */
 export interface SurfacedRule {
   owner: string;
@@ -137,6 +202,7 @@ export interface SelectorConfigs {
   haeo_buffer_preview: BufferPreviewSelectorConfig;
   haeo_connection: ConnectionSelectorConfig;
   haeo_connection_path: ConnectionPathSelectorConfig;
+  haeo_horizon: HorizonSelectorConfig;
   haeo_input: InputSelectorConfig;
   haeo_policy_rules: PolicyRulesSelectorConfig;
 }
@@ -162,17 +228,135 @@ export interface SelectorStrings {
   "connection_path.options.segment_name": "segment";
   "connection_path.options.source": never;
   "connection_path.options.target": never;
+  "horizon.options.days": never;
+  "horizon.options.ends_first": "time";
+  "horizon.options.follow": never;
+  "horizon.options.follow_help": never;
+  "horizon.options.last_known": "time";
+  "horizon.options.length_day": never;
+  "horizon.options.length_days": "count";
+  "horizon.options.length_hour": never;
+  "horizon.options.length_hours": "count";
+  "horizon.options.length_none": never;
+  "horizon.options.limit": never;
+  "horizon.options.longest": never;
+  "horizon.options.longest_empty": "days";
+  "horizon.options.longest_help": never;
+  "horizon.options.no_end_calendar": never;
+  "horizon.options.no_end_current": never;
+  "horizon.options.no_end_empty": never;
+  "horizon.options.no_end_fixed": never;
+  "horizon.options.no_end_unavailable": never;
+  "horizon.options.no_end_limited": never;
+  "horizon.options.no_end_unlimited": never;
+  "horizon.options.no_end_waiting": "days";
+  "horizon.options.no_limit": never;
+  "horizon.options.not_followed": "inputs";
+  "horizon.options.plan_ends": "time";
+  "horizon.options.plan_length": never;
+  "horizon.options.sensor": never;
+  "input.options.about_append": never;
+  "input.options.about_average": never;
+  "input.options.about_base": never;
+  "input.options.about_fill_gaps": never;
+  "input.options.add": never;
   "input.options.add_all": "count";
+  "input.options.add_source": never;
+  "input.options.cancel": never;
+  "input.options.sensor_or_value": never;
   "input.options.current_value": "value";
+  "input.options.edit": "name";
+  "input.options.empty_list": never;
+  "input.options.empty_now": never;
   "input.options.enter_value": "label";
   "input.options.fixed": never;
   "input.options.fixed_value": "value";
   "input.options.forecast": never;
+  "input.options.interpolation_linear": never;
+  "input.options.interpolation_nearest": never;
+  "input.options.interpolation_next": never;
+  "input.options.interpolation_previous": never;
+  "input.options.horizon_changes": never;
+  "input.options.horizon_stops": never;
+  "input.options.item": "item";
+  "input.options.error_source_empty": "attribute";
+  "input.options.error_source_end_before_time": "item";
+  "input.options.error_source_not_a_list": "attribute";
+  "input.options.error_source_not_a_number": "box" | "item" | "result";
+  "input.options.error_source_not_a_time": "box" | "item" | "result";
+  "input.options.error_source_own_entity": "entity";
+  "input.options.error_source_single_time": never;
+  "input.options.error_source_template_failed": "box" | "error" | "item";
+  "input.options.error_source_unavailable": never;
+  "input.options.error_input_unit_incompatible": "expected" | "unit";
+  "input.options.error_many_bases": never;
+  "input.options.error_negative_input_value": "value";
+  "input.options.error_no_base": never;
+  "input.options.error_preview": "error";
+  "input.options.build_from_sensors": never;
   "input.options.off": never;
   "input.options.on": never;
   "input.options.preview": "hours" | "max" | "min" | "now";
+  "input.options.pick_value": never;
+  "input.options.prices_estimated": never;
+  "input.options.prices_published": never;
+  "input.options.published_never": never;
+  "input.options.published_until": "time";
+  "input.options.published_until_estimated": "time";
+  "input.options.reads": "count" | "steps";
   "input.options.remove": "name";
+  "input.options.save": never;
   "input.options.search": "label";
+  "input.options.source_attribute": never;
+  "input.options.source_both": never;
+  "input.options.source_end": never;
+  "input.options.source_estimated": never;
+  "input.options.source_interpolation": never;
+  "input.options.source_sensor": never;
+  "input.options.source_template": never;
+  "input.options.source_time": never;
+  "input.options.source_role": never;
+  "input.options.source_type": never;
+  "input.options.kinds_all": never;
+  "input.options.kinds_by": never;
+  "input.options.kinds_named": "names";
+  "input.options.kinds_one": never;
+  "input.options.mark_as": never;
+  "input.options.source_unit": never;
+  "input.options.source_value": never;
+  "input.options.source_values": never;
+  "input.options.list_and": "items" | "last";
+  "input.options.span": "end" | "start";
+  "input.options.spans_more": "count";
+  "input.options.step_day": never;
+  "input.options.step_hour": never;
+  "input.options.step_hours": "count";
+  "input.options.step_minutes": "count";
+  "input.options.steps_then": "step" | "steps";
+  "input.options.steps_varied": never;
+  "input.options.template": never;
+  "input.options.template_fails": "error";
+  "input.options.template_gives": "result";
+  "input.options.use_append": never;
+  "input.options.use_average": never;
+  "input.options.use_base": never;
+  "input.options.use_fill_gaps": never;
+  "input.options.used_append": "base" | "spans";
+  "input.options.used_average": "base";
+  "input.options.used_fill_gaps": "base" | "spans";
+  "input.options.warning_adds_nothing_append": "base";
+  "input.options.warning_adds_nothing_fill_gaps": "base";
+  "input.options.warning_different_steps_append": "base" | "other" | "step";
+  "input.options.warning_different_steps_average": "base" | "other" | "step";
+  "input.options.warning_different_steps_fill_gaps": "base" | "other" | "step";
+  "input.options.warning_differs_higher": "base" | "difference";
+  "input.options.warning_differs_lower": "base" | "difference";
+  "input.options.warning_fill_without_end": "base";
+  "input.options.warning_hole": "spans";
+  "input.options.warning_never_meets": "base";
+  "input.options.warning_no_end": "time";
+  "input.options.warning_overlap": "base" | "spans";
+  "input.options.warning_past": "time";
   "policy_rules.options.add_endpoint": "end";
   "policy_rules.options.add_rule": never;
   "policy_rules.options.any": never;

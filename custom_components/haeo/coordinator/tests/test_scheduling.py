@@ -563,30 +563,31 @@ def _switch_event(state: str) -> Any:
 @pytest.mark.parametrize(
     ("stores", "aligned"),
     [
-        pytest.param([(True, True, 1000.5)], True, id="aligned_within_a_second"),
-        pytest.param([(True, True, 1002.0)], False, id="misaligned"),
-        pytest.param([(True, True, None)], False, id="not_loaded"),
-        pytest.param([(True, False, 500.0)], True, id="unavailable_store_reports_instead"),
-        pytest.param([(True, True, 1000.0), (False, True, None)], True, id="scalar_inputs_are_neutral"),
+        pytest.param([(True, True, (1000.0, 2000.0))], True, id="aligned"),
+        pytest.param([(True, True, (1060.0, 2000.0))], False, id="starts_later"),
+        pytest.param([(True, True, (1000.0, 2000.0, 3000.0))], False, id="ends_later"),
+        pytest.param([(True, True, ())], False, id="not_loaded"),
+        pytest.param([(True, False, (500.0, 2000.0))], True, id="unavailable_store_reports_instead"),
+        pytest.param([(True, True, (1000.0, 2000.0)), (False, True, ())], True, id="scalar_inputs_are_neutral"),
     ],
 )
 def test_are_inputs_aligned(
     hass: HomeAssistant,
     mock_hub_entry: MockConfigEntry,
     mock_runtime_data: HaeoRuntimeData,
-    stores: list[tuple[bool, bool, float | None]],
+    stores: list[tuple[bool, bool, tuple[float, ...]]],
     aligned: bool,
 ) -> None:
-    """Forecast inputs are aligned when each available one starts with the horizon.
+    """Forecast inputs are aligned when each available one is loaded for the whole horizon.
 
     A store that is unavailable, because it rejected or could not load its source's
     value, keeps its previous horizon, and the optimization reports it instead of
     waiting for an alignment that will not come.
     """
     mock_horizon(mock_runtime_data).get_forecast_timestamps.return_value = (1000.0, 2000.0)
-    for index, (time_series, available, horizon_start) in enumerate(stores):
+    for index, (time_series, available, timestamps) in enumerate(stores):
         mock_runtime_data.input_stores[("Test Battery", (f"field_{index}",))] = MagicMock(
-            time_series=time_series, available=available, horizon_start=horizon_start
+            time_series=time_series, available=available, forecast_timestamps=timestamps
         )
     coordinator = HaeoDataUpdateCoordinator(hass, mock_hub_entry)
 
@@ -805,7 +806,7 @@ async def test_horizon_roll_applies_every_reloaded_input_in_one_optimization(
     }
     live_runtime_data.input_stores = stores
     # Input stores load and subscribe to the horizon before the coordinator, as setup does
-    loader = SourceInputLoader(hass, stores, horizon_manager)
+    loader = SourceInputLoader(hass, "hub", stores, horizon_manager)
     loader.start()
     solves.release.set()
     coordinator = await _initialized_coordinator(hass, mock_hub_entry, solves)

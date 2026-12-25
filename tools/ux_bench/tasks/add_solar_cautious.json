@@ -1,0 +1,48 @@
+{
+  "expect": {
+    "data": {
+      "connection": {
+        "type": "connection_target",
+        "value": "Inverter"
+      },
+      "forecast": {
+        "forecast": {
+          "attributes": {
+            "sensor.solcast_pv_forecast_forecast_today": {
+              "attribute": ["detailedForecast"],
+              "time": {
+                "$includes": "period_start"
+              },
+              "unit": "kW",
+              "use_as": "base",
+              "value": {
+                "$includes": "pv_estimate10"
+              }
+            },
+            "sensor.solcast_pv_forecast_forecast_tomorrow": {
+              "attribute": ["detailedForecast"],
+              "time": {
+                "$includes": "period_start"
+              },
+              "unit": "kW",
+              "use_as": "append",
+              "value": {
+                "$includes": "pv_estimate10"
+              }
+            }
+          },
+          "type": "entity",
+          "value": {
+            "$set": ["sensor.solcast_pv_forecast_forecast_today", "sensor.solcast_pv_forecast_forecast_tomorrow"]
+          }
+        }
+      }
+    },
+    "element_type": "solar",
+    "kind": "add"
+  },
+  "goal": "Your rooftop solar panels feed into your inverter. Add the solar to HAEO. You want it to plan with Solcast's cautious estimate instead of the normal one. Your Solcast sensors for today and tomorrow each hold a detailed list per half hour, in kW, with the cautious number under the name pv_estimate10. Tomorrow's list should follow today's.",
+  "id": "add_solar_cautious",
+  "participants": ["Grid", "Inverter", "Switchboard", "Battery", "Constant Load"],
+  "scenario": "scenario4"
+}

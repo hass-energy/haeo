@@ -147,8 +147,7 @@ class PolicySubentryFlowHandler(ElementSubentryFlow):
             "price": as_none_value(),
         }
 
-    @staticmethod
-    def _validate(rules: Sequence[PolicyRuleValue], errors: dict[str, str]) -> None:
+    def _validate(self, rules: Sequence[PolicyRuleValue], errors: dict[str, str]) -> None:
         """Add an error for the first problem with the rules."""
         if (problem := item_name_problem(rules)) is not None:
             errors[CONF_RULES] = "missing_name" if problem == "required" else "name_exists"
@@ -161,6 +160,8 @@ class PolicySubentryFlowHandler(ElementSubentryFlow):
                 errors[CONF_RULES] = "duplicate_rule"
             elif not has_input_value(rules[index]["price"]):
                 errors[CONF_RULES] = "required"
+            elif self._has_source_error(rules[index]["price"], self._get_price_field_info()):
+                errors[CONF_RULES] = "source_error"
             if errors:
                 return
 

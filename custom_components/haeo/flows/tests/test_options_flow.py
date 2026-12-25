@@ -2,6 +2,8 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+import json
+from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -32,9 +34,15 @@ from custom_components.haeo.core.const import (
     HORIZON_PRESET_5_DAYS,
 )
 from custom_components.haeo.core.schema.entity_value import as_entity_value
-from custom_components.haeo.core.schema.horizon_value import HorizonValue, as_horizon_preset_value
+from custom_components.haeo.core.schema.horizon_value import (
+    HorizonValue,
+    as_horizon_following_value,
+    as_horizon_preset_value,
+)
 from custom_components.haeo.flows import HUB_SECTION_ADVANCED, HUB_SECTION_COMMON
 from custom_components.haeo.migrations import MIGRATION_MINOR_VERSION
+
+TRANSLATIONS = Path(__file__).parents[2] / "translations" / "en.json"
 
 type FlowResultDict = dict[str, object]
 
@@ -61,6 +69,7 @@ def _hub_entry(hass: HomeAssistant, horizon: HorizonValue) -> MockConfigEntry:
     entry.add_to_hass(hass)
     # Marked loaded so saving the settings leaves reloading to the (absent) update listener
     entry.mock_state(hass, ConfigEntryState.LOADED)
+    entry.runtime_data = None
     return entry
 
 
@@ -88,6 +97,17 @@ def _section_schema(result: FlowResultDict, section: str) -> vol.Schema:
 
 def _common_schema(result: FlowResultDict) -> vol.Schema:
     return _section_schema(result, HUB_SECTION_COMMON)
+
+
+def _assert_rejected(result: FlowResultDict, error: str) -> None:
+    """Check the form is shown again with the horizon field given the error to show, in words."""
+    assert result["errors"] == {CONF_HORIZON: error}
+    [(horizon_key, selector)] = _common_schema(result).schema.items()
+    texts = json.loads(TRANSLATIONS.read_text())
+    assert selector.config["rejected"] == {
+        "value": horizon_key.description["suggested_value"],
+        "error": texts["options"]["error"][error],
+    }
 
 
 def _flow_id(result: FlowResultDict) -> str:
@@ -145,14 +165,15 @@ async def _submit(
 
 
 @pytest.mark.parametrize(
-    ("horizon", "expected_default"),
+    "horizon",
     [
-        pytest.param(as_horizon_preset_value(HORIZON_PRESET_3_DAYS), HORIZON_PRESET_3_DAYS, id="preset"),
-        pytest.param(as_entity_value([HORIZON_ENTITY_ID]), HORIZON_ENTITY_ID, id="entity"),
+        pytest.param(as_horizon_preset_value(HORIZON_PRESET_3_DAYS), id="preset"),
+        pytest.param(as_horizon_following_value([], longest_days=14), id="follow"),
+        pytest.param(as_entity_value([HORIZON_ENTITY_ID]), id="entity"),
     ],
 )
 async def test_hub_settings_default_to_current_horizon(
-    hass: HomeAssistant, settings_flow: HubSettingsFlow, horizon: HorizonValue, expected_default: str
+    hass: HomeAssistant, settings_flow: HubSettingsFlow, horizon: HorizonValue
 ) -> None:
     """The hub settings form defaults the horizon to the hub's current horizon."""
     entry = _hub_entry(hass, horizon)
@@ -162,35 +183,28 @@ async def test_hub_settings_default_to_current_horizon(
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == settings_flow.step_id
     schema_keys = {vol_key.schema: vol_key for vol_key in _common_schema(result).schema}
-    assert schema_keys[CONF_HORIZON].default() == expected_default
+    assert schema_keys[CONF_HORIZON].default() == horizon
 
 
 @pytest.mark.parametrize(
-    ("horizon_input", "expected"),
+    "horizon",
     [
-        pytest.param(
-            {"active_choice": "preset", "preset": HORIZON_PRESET_3_DAYS},
-            as_horizon_preset_value(HORIZON_PRESET_3_DAYS),
-            id="preset",
-        ),
-        pytest.param(
-            {"active_choice": "entity", "entity": HORIZON_ENTITY_ID},
-            as_entity_value([HORIZON_ENTITY_ID]),
-            id="entity",
-        ),
+        pytest.param(as_horizon_preset_value(HORIZON_PRESET_3_DAYS), id="preset"),
+        pytest.param(as_horizon_following_value([], longest_days=14), id="follow"),
+        pytest.param(as_entity_value([HORIZON_ENTITY_ID]), id="entity"),
     ],
 )
 async def test_hub_settings_save_horizon_and_advanced_settings(
-    hass: HomeAssistant, settings_flow: HubSettingsFlow, horizon_input: object, expected: HorizonValue
+    hass: HomeAssistant, settings_flow: HubSettingsFlow, horizon: HorizonValue
 ) -> None:
     """Saving the hub settings stores the chosen horizon and the advanced settings."""
     _set_haeo_forecast_sensor(hass)
     entry = _hub_entry(hass, as_horizon_preset_value(HORIZON_PRESET_5_DAYS))
 
-    result = await _submit(hass, settings_flow, entry, horizon_input)
+    result = await _submit(hass, settings_flow, entry, horizon)
 
     assert result["type"] == settings_flow.finished
-    assert entry.data[HUB_SECTION_COMMON] == {CONF_NAME: "Test Hub", CONF_HORIZON: expected}
+    assert entry.data[HUB_SECTION_COMMON] == {CONF_NAME: "Test Hub", CONF_HORIZON: horizon}
     assert entry.data[HUB_SECTION_ADVANCED] == {
         CONF_DEBOUNCE_SECONDS: 5,
         CONF_INPUT_HOLD_SECONDS: 0,
@@ -220,15 +234,35 @@ async def test_hub_settings_default_to_current_input_hold(
     assert schema_keys[CONF_INPUT_HOLD_SECONDS].default() == expected_default
 
 
+async def test_hub_settings_need_a_horizon_sensor(hass: HomeAssistant, settings_flow: HubSettingsFlow) -> None:
+    """Choosing the forecast sensor without picking one shows the form again, as it was filled in."""
+    entry = _hub_entry(hass, as_horizon_preset_value(HORIZON_PRESET_5_DAYS))
+
+    result = await _submit(hass, settings_flow, entry, as_entity_value([]))
+
+    _assert_rejected(result, "horizon_missing")
+    [horizon_key] = _common_schema(result).schema
+    assert horizon_key.description == {"suggested_value": as_entity_value([])}
+
+
+async def test_hub_settings_need_an_end_or_a_limit(hass: HomeAssistant, settings_flow: HubSettingsFlow) -> None:
+    """A plan that follows nothing and has no limit shows the form again with an error."""
+    entry = _hub_entry(hass, as_horizon_preset_value(HORIZON_PRESET_5_DAYS))
+
+    result = await _submit(hass, settings_flow, entry, as_horizon_following_value([], longest_days=None))
+
+    _assert_rejected(result, "horizon_endless")
+
+
 async def test_hub_settings_reject_invalid_horizon_entity(hass: HomeAssistant, settings_flow: HubSettingsFlow) -> None:
     """A horizon entity without a HAEO forecast shows the form again and keeps the old horizon."""
     hass.states.async_set(HORIZON_ENTITY_ID, "12")
     entry = _hub_entry(hass, as_horizon_preset_value(HORIZON_PRESET_5_DAYS))
 
-    result = await _submit(hass, settings_flow, entry, {"active_choice": "entity", "entity": HORIZON_ENTITY_ID})
+    result = await _submit(hass, settings_flow, entry, as_entity_value([HORIZON_ENTITY_ID]))
 
     assert result["type"] == FlowResultType.FORM
-    assert result["errors"] == {HUB_SECTION_COMMON: "horizon_entity_invalid"}
+    _assert_rejected(result, "horizon_entity_invalid")
     assert entry.data[HUB_SECTION_COMMON][CONF_HORIZON] == as_horizon_preset_value(HORIZON_PRESET_5_DAYS)
 
 
@@ -245,10 +279,10 @@ async def test_hub_settings_reject_this_hubs_sensors(
     )
     _set_haeo_forecast_sensor(hass, own_sensor)
 
-    result = await _submit(hass, settings_flow, entry, {"active_choice": "entity", "entity": own_sensor})
+    result = await _submit(hass, settings_flow, entry, as_entity_value([own_sensor]))
 
     assert result["type"] == FlowResultType.FORM
-    assert result["errors"] == {HUB_SECTION_COMMON: "horizon_entity_from_this_hub"}
+    _assert_rejected(result, "horizon_entity_from_this_hub")
 
 
 async def test_hub_settings_accept_another_hubs_horizon_sensor(
@@ -262,7 +296,7 @@ async def test_hub_settings_accept_another_hubs_horizon_sensor(
         {"forecast": [{"time": "2025-01-01T12:00:00+00:00"}, {"time": "2025-01-01T13:00:00+00:00"}]},
     )
 
-    result = await _submit(hass, settings_flow, entry, {"active_choice": "entity", "entity": HORIZON_ENTITY_ID})
+    result = await _submit(hass, settings_flow, entry, as_entity_value([HORIZON_ENTITY_ID]))
 
     assert result["type"] == settings_flow.finished
     assert entry.data[HUB_SECTION_COMMON][CONF_HORIZON] == as_entity_value([HORIZON_ENTITY_ID])
@@ -271,7 +305,7 @@ async def test_hub_settings_accept_another_hubs_horizon_sensor(
 async def test_reconfigure_flow_finishes_with_reconfigure_successful(hass: HomeAssistant) -> None:
     """The reconfigure flow aborts with the reconfigure_successful reason once the settings are saved."""
     entry = _hub_entry(hass, as_horizon_preset_value(HORIZON_PRESET_5_DAYS))
-    result = await _submit(hass, RECONFIGURE_FLOW, entry, {"active_choice": "preset", "preset": HORIZON_PRESET_3_DAYS})
+    result = await _submit(hass, RECONFIGURE_FLOW, entry, as_horizon_preset_value(HORIZON_PRESET_3_DAYS))
 
     assert result["reason"] == "reconfigure_successful"
 
@@ -318,7 +352,7 @@ async def test_reconfigure_reloads_the_hub_once_with_the_new_settings(
 
     monkeypatch.setattr(hass.config_entries, "async_reload", counting_reload)
 
-    result = await _submit(hass, RECONFIGURE_FLOW, entry, {"active_choice": "preset", "preset": HORIZON_PRESET_3_DAYS})
+    result = await _submit(hass, RECONFIGURE_FLOW, entry, as_horizon_preset_value(HORIZON_PRESET_3_DAYS))
     await hass.async_block_till_done()
 
     assert result["reason"] == "reconfigure_successful"

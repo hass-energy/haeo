@@ -131,11 +131,14 @@ class ConnectionSubentryFlowHandler(SectionedElementSubentryFlow):
         segments = [as_mapping(segment) for segment in stored] if isinstance(stored, list) else []
         if (problem := item_name_problem(segments)) is not None:
             errors[CONF_PATH] = "segment_name_required" if problem == "required" else "segment_name_exists"
+        fields = get_list_item_fields(ELEMENT_TYPE, CONF_SEGMENTS)
         for segment in segments:
             segment_type = segment.get(CONF_SEGMENT_TYPE)
             field = next((field for kind, field in SEGMENT_FIELDS.items() if kind == segment_type), None)
             if field is None or not has_input_value(segment.get(field)):
                 errors[CONF_PATH] = "segment_value_required"
+            elif self._has_source_error(segment[field], fields[field]):
+                errors[CONF_PATH] = "source_error"
 
     def _config_fields(
         self, user_input: Mapping[str, object], sections: Mapping[str, Mapping[str, object]]

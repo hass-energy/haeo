@@ -170,6 +170,8 @@ The element reports each value in the form HAEO stores, so the flow saves what i
 | A fixed value | `{"type": "constant", "value": ...}` |
 | Nothing       | `{"type": "none"}`                   |
 
+Entities built from sensors' attributes have an `attributes` key beside `value`, which holds how each sensor is read; `EntityValue` in [`core/schema/entity_value.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/schema/entity_value.py) defines it.
+
 The selector config lists the kinds a field accepts, whether its fixed value is a number or on/off, the number's limits and unit (taken from the field's number entity), and the entities it offers.
 A field offers the entities in its domains, or only the compatible ones that `build_inclusion_map()` lists for a field with a unit, a calendar, or a meter.
 A field feeding a time series `reads_forecasts`, and shows each entity `carries_forecast()` recognizes by a preview of its values from now; a scalar field reads every entity's current value.
@@ -199,6 +201,24 @@ An existing element's field opens with what it stores, and `{"type": "none"}` wh
 
 The element's labels live in `en.json` under `selector.input.options`.
 It reads them with `hass.localize` and fills their placeholders itself, and `InputSelector.translation_strings()` lists each label with those placeholders so the translation tests check them.
+
+### Building from sensors
+
+A field whose hint sets `builds_from_sensors` shows a **Build from sensors** button beside its search while it is empty.
+`AttributeSources` replaces the field's chips with one line per source, and `SourceDialog` holds one source's settings, using Home Assistant's own selectors for the sensor, templates, and choices.
+`ItemBox` offers the names of the first item for the time, end, and value, and stores the picked name as a template, so the integration only knows templates.
+For a template of the user's own, it shows what Home Assistant's `render_template` command gives for the first item.
+Both ask the `haeo/sources_preview` websocket command for a report on the sources, which gives the values read, the errors, and the warnings.
+An error disables the dialog's save button, and `ElementSubentryFlow` refuses one on submit too, except a sensor that only has no reading now.
+[Attribute sources](data-loading.md#attribute-sources) describes how the values are read.
+
+With `sets_horizon`, which the form sets for the fields the hub's planning horizon follows, the element warns when its value changes from what the form opened with.
+
+### Horizon selector
+
+The planning horizon in the hub's settings is a `HorizonSettingsSelector` (selector type `haeo_horizon`), defined in [`flows/horizon_selector.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/flows/horizon_selector.py), with its field in `HorizonField.tsx`.
+Its config holds the presets and every input the horizon can follow, each with its end and values for a small graph as they were when the form opened, so the element needs no commands of its own.
+The form that creates a hub uses Home Assistant's own selectors instead, because HAEO's elements load once a hub exists.
 
 ### Connection selector
 
@@ -239,6 +259,7 @@ The name and connection fields are top-level form fields, so their labels live u
 The Home Assistant frontend only shows errors keyed by `base` or by a top-level form field, not by a field inside a section.
 `validate_sectioned_input_fields()` therefore keys each error by its section, which shows it above that section.
 An error keyed by a field inside a section would re-show the form with no visible message.
+Home Assistant also keeps an error until the next submit, so the hub's settings key a horizon error by its field and give it to the horizon element as `rejected`, which shows it only while that choice stands.
 
 ### Implementation pattern
 

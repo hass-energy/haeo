@@ -137,3 +137,66 @@ def test_call_keeps_the_states_an_entity_value_lists() -> None:
     stored = as_entity_value(["sensor.charger"], on_states=["Charging"], off_states=["Idle"])
 
     assert _selector()({**stored, "value": ["sensor.charger"]}) == stored
+
+
+SOURCE = {
+    "attribute": ["items"],
+    "time": "{{ value.from }}",
+    "value": "{{ value.amount }}",
+    "unit": "EUR/kWh",
+    "interpolation": "previous",
+    "use_as": "base",
+}
+ATTRIBUTES_FIELD = {"attribute_units": ["€/kWh"]}
+
+
+def test_call_keeps_how_sensors_attributes_are_read() -> None:
+    """Sensors come with how to read them, also ones the field does not list, as their own unit does not matter."""
+    data = {
+        "type": "entity",
+        "value": ["sensor.unlisted", "sensor.a"],
+        "attributes": {
+            "sensor.unlisted": SOURCE,
+            "sensor.a": {**SOURCE, "end": "{{ value.to }}", "use_as": "append", "published": "{{ value.final }}"},
+        },
+    }
+
+    assert _selector(**ATTRIBUTES_FIELD)(data) == data
+
+
+def test_a_field_that_takes_no_attributes_reads_none() -> None:
+    """A field reading a sensor's current value keeps to the sensors it lists."""
+    with pytest.raises(vol.Invalid):
+        _selector()({"type": "entity", "value": ["sensor.unlisted"], "attributes": {"sensor.unlisted": SOURCE}})
+
+
+@pytest.mark.parametrize(
+    ("entity_ids", "attributes"),
+    [
+        pytest.param(["sensor.a", "sensor.b"], {"sensor.a": SOURCE}, id="sensor_not_described"),
+        pytest.param(["sensor.a"], {"sensor.a": SOURCE, "sensor.b": {**SOURCE, "use_as": "append"}}, id="not_a_source"),
+        pytest.param(["sensor.a", "sensor.a"], {"sensor.a": SOURCE}, id="sensor_twice"),
+        pytest.param(["calendar.a"], {"calendar.a": SOURCE}, id="not_a_sensor"),
+        *(
+            pytest.param(["sensor.a"], {"sensor.a": {**SOURCE, key: value}}, id=f"{key}_{name}")
+            for key, value, name in [
+                ("attribute", [], "empty"),
+                ("attribute", [""], "blank"),
+                ("time", "", "empty"),
+                ("end", "", "empty"),
+                ("unit", "", "empty"),
+                ("interpolation", "cubic", "unknown"),
+                ("use_as", "add_up", "unknown"),
+                ("extra", "x", "unknown"),
+            ]
+        ),
+        *(
+            pytest.param(["sensor.a"], {"sensor.a": {k: v for k, v in SOURCE.items() if k != key}}, id=f"{key}_missing")
+            for key in SOURCE
+        ),
+    ],
+)
+def test_call_rejects_sources_that_are_not_fully_described(entity_ids: list[str], attributes: object) -> None:
+    """Every sensor is described in full, and only once."""
+    with pytest.raises(vol.Invalid):
+        _selector(**ATTRIBUTES_FIELD)({"type": "entity", "value": entity_ids, "attributes": attributes})

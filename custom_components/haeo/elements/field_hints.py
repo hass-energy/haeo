@@ -220,6 +220,7 @@ def _build_field_info(
             force_required=hint.force_required,
             calendar=hint.calendar,
             meter=hint.meter,
+            builds_from_sensors=hint.builds_from_sensors,
         )
 
     defaults = OUTPUT_TYPE_DEFAULTS[hint.output_type]
@@ -242,4 +243,5 @@ def _build_field_info(
         force_required=hint.force_required,
         calendar=hint.calendar,
         meter=hint.meter,
+        builds_from_sensors=hint.builds_from_sensors,
     )

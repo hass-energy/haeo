@@ -14,6 +14,8 @@ from custom_components.haeo.core.state import EntityState
 # A horizon needs a start and an end boundary
 _MIN_BOUNDARIES = 2
 
+_SECONDS_PER_MINUTE = 60
+
 
 def floor_timestamp(epoch_seconds: float, period_seconds: int) -> float:
     """Round epoch seconds down to the nearest period boundary."""
@@ -234,6 +236,22 @@ def preset_periods_seconds(preset: str, start_time: datetime | None = None) -> l
 
     Args:
         preset: Horizon preset key, such as ``5_days``.
+        start_time: Start time, as for ``aligned_periods_seconds``.
+
+    Returns:
+        List of period durations in seconds.
+
+    """
+    return aligned_periods_seconds(HORIZON_PRESET_DAYS[preset], start_time)
+
+
+def aligned_periods_seconds(days: int, start_time: datetime | None = None) -> list[int]:
+    """Return the period durations in seconds for a number of days.
+
+    Periods are aligned so each tier ends on a boundary of the next.
+
+    Args:
+        days: Number of days the periods cover.
         start_time: Start time for alignment. When None, uses
             ``datetime.now(UTC)``. Pass a timezone-aware datetime in the
             installation local time zone when wall-clock alignment matters
@@ -243,7 +261,7 @@ def preset_periods_seconds(preset: str, start_time: datetime | None = None) -> l
         List of period durations in seconds.
 
     """
-    horizon_minutes = HORIZON_PRESET_DAYS[preset] * 24 * 60
+    horizon_minutes = days * 24 * 60
     min_counts = (5, 6, 4)
     periods_seconds, _ = calculate_aligned_tier_counts(
         start_time=start_time or datetime.now(UTC),
@@ -286,6 +304,23 @@ def forecast_boundaries(state: EntityState, time_zone: tzinfo) -> tuple[float, .
 def periods_seconds_from_boundaries(boundaries: Sequence[float]) -> list[int]:
     """Return the period durations in seconds between consecutive boundaries."""
     return [int(end - start) for start, end in pairwise(boundaries)]
+
+
+def end_periods_at(periods_seconds: Sequence[int], start_time: float, end_time: float) -> list[int]:
+    """Return the periods from start_time cut off at end_time, the last one trimmed to end there.
+
+    The end is rounded down to a whole minute. At least one period is left,
+    whole when the end is before the first minute has passed.
+    """
+    remaining = int(floor_timestamp(end_time - start_time, _SECONDS_PER_MINUTE))
+    if remaining <= 0:
+        return [periods_seconds[0]]
+    kept: list[int] = []
+    for period in periods_seconds:
+        if remaining > 0:
+            kept.append(min(period, remaining))
+            remaining -= period
+    return kept
 
 
 def generate_forecast_timestamps(periods_seconds: Sequence[int], start_time: float | None = None) -> tuple[float, ...]:

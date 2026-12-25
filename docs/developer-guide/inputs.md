@@ -108,6 +108,7 @@ The Home Assistant side of reading inputs lives in [`inputs/`](https://github.co
 - `ha_state_machine.py` adapts Home Assistant's state machine to the `StateMachine` protocol the core loaders read through.
 - `source_loader.py` loads every other store, from its source sensors or its constant.
     Sensors that change together in one pass share one reload.
+- `attribute_reader.py` renders the templates of inputs [built from sensors' attributes](data-loading.md#attribute-sources), for the source loader, the config flow's previews, and historical diagnostics.
 - `hold_expiry.py` marks a store degraded once a reading it holds through a gap outlasts the hold.
 - `recorded_reading.py` looks up a source's last recorded reading, for a source with no reading at startup.
 - `calendar_loader.py` loads stores that read calendars, since a calendar's state carries only its current event.

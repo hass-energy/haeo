@@ -45,7 +45,7 @@
           "common": {
             "data": { "horizon": "Planning horizon" },
             "data_description": {
-              "horizon": "A preset covering 2 to 7 days, or a sensor whose forecast times set the start and end of every period."
+              "horizon": "How far ahead HAEO plans: a number of days, as far as your prices and solar reach, or a sensor whose forecast times set the start and end of every period."
             },
             "name": "Common settings"
           }
@@ -53,8 +53,10 @@
       }
     },
     "error": {
+      "horizon_endless": "The plan has no end. Check a price or solar that has an end, or set a longest plan.",
       "horizon_entity_from_this_hub": "This hub's own sensors depend on its horizon, so they cannot set it.",
       "horizon_entity_invalid": "This sensor does not report a forecast with at least two increasing times.",
+      "horizon_missing": "Choose the sensor the planning horizon comes from.",
       "name_exists": "A system with this name already exists"
     },
     "abort": {
@@ -89,7 +91,7 @@
           "common": {
             "data": { "horizon": "Planning horizon" },
             "data_description": {
-              "horizon": "A preset covering 2 to 7 days, or a sensor whose forecast times set the start and end of every period."
+              "horizon": "How far ahead HAEO plans: a number of days, as far as your prices and solar reach, or a sensor whose forecast times set the start and end of every period."
             },
             "name": "Common settings"
           }
@@ -97,8 +99,10 @@
       }
     },
     "error": {
+      "horizon_endless": "The plan has no end. Check a price or solar that has an end, or set a longest plan.",
       "horizon_entity_from_this_hub": "This hub's own sensors depend on its horizon, so they cannot set it.",
-      "horizon_entity_invalid": "This sensor does not report a forecast with at least two increasing times."
+      "horizon_entity_invalid": "This sensor does not report a forecast with at least two increasing times.",
+      "horizon_missing": "Choose the sensor the planning horizon comes from."
     }
   },
   "config_subentries": {
@@ -156,7 +160,8 @@
         "invalid_endpoint": "This element applies its own prices, forecasts, and limits on its own connection, so it cannot be connected to directly. Choose the element it is connected to instead.",
         "missing_name": "Name is required",
         "name_exists": "A device with this name already exists",
-        "required": "Choose an entity or enter a value for every required field in this section"
+        "required": "Choose an entity or enter a value for every required field in this section",
+        "source_error": "A source here has an error. The field shows what is wrong"
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
     },
@@ -177,7 +182,8 @@
       "error": {
         "missing_name": "Name is required",
         "name_exists": "A device with this name already exists",
-        "required": "Choose an entity or enter a value for every required field in this section"
+        "required": "Choose an entity or enter a value for every required field in this section",
+        "source_error": "A source here has an error. The field shows what is wrong"
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
     },
@@ -225,7 +231,8 @@
         "buffer_storage_required": "Choose at least one battery to hold the buffer",
         "missing_name": "Name is required",
         "name_exists": "A device with this name already exists",
-        "required": "Choose an entity or enter a value for every required field in this section"
+        "required": "Choose an entity or enter a value for every required field in this section",
+        "source_error": "A source here has an error. The field shows what is wrong"
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
     },
@@ -248,7 +255,8 @@
         "required": "Choose an entity or enter a value for every required field in this section",
         "segment_name_exists": "Give each segment its own name",
         "segment_name_required": "Give every segment a name",
-        "segment_value_required": "Choose an entity or enter a value for every segment"
+        "segment_value_required": "Choose an entity or enter a value for every segment",
+        "source_error": "A source here has an error. The field shows what is wrong"
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
     },
@@ -278,7 +286,8 @@
         "invalid_endpoint": "This element applies its own prices, forecasts, and limits on its own connection, so it cannot be connected to directly. Choose the element it is connected to instead.",
         "missing_name": "Name is required",
         "name_exists": "A device with this name already exists",
-        "required": "Choose an entity or enter a value for every required field in this section"
+        "required": "Choose an entity or enter a value for every required field in this section",
+        "source_error": "A source here has an error. The field shows what is wrong"
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
     },
@@ -341,6 +350,7 @@
         "missing_name": "Name is required",
         "name_exists": "A device with this name already exists",
         "required": "Choose an entity or enter a value for every required field in this section",
+        "source_error": "A source here has an error. The field shows what is wrong",
         "states_required": "Choose at least one state"
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
@@ -370,7 +380,8 @@
         "invalid_endpoint": "This element applies its own prices, forecasts, and limits on its own connection, so it cannot be connected to directly. Choose the element it is connected to instead.",
         "missing_name": "Name is required",
         "name_exists": "A device with this name already exists",
-        "required": "Choose an entity or enter a value for every required field in this section"
+        "required": "Choose an entity or enter a value for every required field in this section",
+        "source_error": "A source here has an error. The field shows what is wrong"
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
     },
@@ -405,7 +416,8 @@
         "invalid_endpoint": "This element applies its own prices, forecasts, and limits on its own connection, so it cannot be connected to directly. Choose the element it is connected to instead.",
         "missing_name": "Name is required",
         "name_exists": "A device with this name already exists",
-        "required": "Choose an entity or enter a value for every required field in this section"
+        "required": "Choose an entity or enter a value for every required field in this section",
+        "source_error": "A source here has an error. The field shows what is wrong"
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
     },
@@ -451,6 +463,7 @@
         "missing_name": "Name is required",
         "name_exists": "A device with this name already exists",
         "required": "Choose an entity or enter a value for every required field in this section",
+        "source_error": "A source here has an error. The field shows what is wrong",
         "states_required": "Choose at least one state"
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
@@ -506,6 +519,7 @@
         "name_exists": "Two rules have the same name",
         "no_rules": "Add at least one rule",
         "required": "Choose an entity or enter a value for every rule's price",
+        "source_error": "A source here has an error. The field shows what is wrong",
         "source_target_same": "A rule's source and target cannot be the same elements"
       },
       "abort": { "reconfigure_successful": "Policies updated successfully" }
@@ -535,6 +549,7 @@
         "missing_name": "Name is required",
         "name_exists": "A device with this name already exists",
         "required": "Choose an entity or enter a value for every required field in this section",
+        "source_error": "A source here has an error. The field shows what is wrong",
         "states_required": "Choose at least one state"
       },
       "abort": { "reconfigure_successful": "Configuration updated successfully" }
@@ -732,7 +747,31 @@
     "recorder_not_loaded": {
       "message": "Saving diagnostics for a past time needs Home Assistant's recorder, which is not running. Leave the time out to save the current state."
     },
-    "setup_failed": { "message": "Setup failed: {error}. Home Assistant will retry automatically." }
+    "setup_failed": { "message": "Setup failed: {error}. Home Assistant will retry automatically." },
+    "source_empty": {
+      "message": "Input {field} of {element} has no data: the attribute {attribute} of {source} is empty."
+    },
+    "source_end_before_time": {
+      "message": "Input {field} of {element} cannot read {source}: item {item} ends before or when it starts."
+    },
+    "source_not_a_list": {
+      "message": "Input {field} of {element} cannot read {source}: its attribute {attribute} is not a list or table."
+    },
+    "source_not_a_number": {
+      "message": "Input {field} of {element} cannot read {source}: {template} gives \"{result}\" for item {item}, which is not a number."
+    },
+    "source_not_a_time": {
+      "message": "Input {field} of {element} cannot read {source}: {template} gives \"{result}\" for item {item}, which is not a date and time."
+    },
+    "source_own_entity": {
+      "message": "Input {field} of {element} cannot read {source} with {entity}, which HAEO makes itself."
+    },
+    "source_single_time": {
+      "message": "Input {field} of {element} cannot read {source}: its items have only one time, so fill in when they end."
+    },
+    "source_template_failed": {
+      "message": "Input {field} of {element} cannot read {source}: {template} fails for item {item} with {error}."
+    }
   },
   "issues": {
     "calendar_event_values_ignored": {
@@ -746,6 +785,14 @@
     "disconnected_network": {
       "title": "System has disconnected components",
       "description": "The system has {num_components} disconnected groups of elements that cannot exchange power.\n\nTo fix this issue:\n1. Review the following groups: {component_summary}\n2. Open the HAEO integration configuration options\n3. Add or adjust connections so every element belongs to the same group\n4. Save your changes; this issue will clear automatically once the system is fully connected"
+    },
+    "horizon_input_removed": {
+      "title": "The planning horizon followed an element that is gone",
+      "description": "Your planning horizon followed a price or solar forecast of an element you deleted. HAEO now plans until the first of the others you checked ends, or 7 days ahead when there are none.\n\nTo fix this issue:\n1. Open the HAEO integration configuration options\n2. Check that the planning horizon is what you want\n3. Select Submit\n\nThis message goes away once the settings are saved."
+    },
+    "horizon_inputs_endless": {
+      "title": "The planning horizon can no longer follow some prices or solar",
+      "description": "Your planning horizon follows these, but they no longer have an end:\n\n{inputs}\n\nEach is now a fixed value, a sensor with only a current value, a calendar, or empty. HAEO now plans until the first of the others you checked ends, or 7 days ahead when there are none.\n\nTo fix this issue, do one of these:\n1. Give the field a sensor with values for the coming days again\n2. Open the HAEO integration configuration options and choose another planning horizon\n\nThis message goes away once one of these is done."
     },
     "horizon_tiers_replaced": {
       "title": "{hub_name} now plans {days} days ahead",
@@ -843,21 +890,143 @@
     "frontend": {
       "options": { "reload": "Reload", "updated": "HAEO has been updated. Reload the page to use its new version." }
     },
+    "horizon": {
+      "options": {
+        "days": "days",
+        "ends_first": "{time}, ends first",
+        "follow": "Follow prices and solar",
+        "follow_help": "The plan stops where the first of the checked ones ends.",
+        "last_known": "No data right now, last known end {time}",
+        "length_day": "1 day",
+        "length_days": "{count} days",
+        "length_hour": "1 hour",
+        "length_hours": "{count} hours",
+        "length_none": "No limit",
+        "limit": "Limit the longest plan",
+        "longest": "Longest plan",
+        "longest_empty": "Stays at {days} until you enter a number.",
+        "longest_help": "Uncheck for no limit.",
+        "no_end_calendar": "Calendar, no end",
+        "no_end_current": "Only a current value, no end",
+        "no_end_empty": "Not filled in yet",
+        "no_end_fixed": "Fixed value, no end",
+        "no_end_limited": "There is no end to follow, so the longest plan sets the length.",
+        "no_end_unavailable": "No data right now",
+        "no_end_unlimited": "There is no end to follow. Check a price or solar, or set a longest plan.",
+        "no_end_waiting": "There is no data to follow right now, so HAEO plans {days} until there is.",
+        "no_limit": "No limit. Check to set one.",
+        "not_followed": "The plan can no longer follow {inputs}, because there is no end to follow. It now goes by the others you checked.",
+        "plan_ends": "Plan ends {time}",
+        "plan_length": "Plan length",
+        "sensor": "Forecast sensor"
+      }
+    },
     "horizon_preset": { "options": { "2_days": "2 days", "3_days": "3 days", "5_days": "5 days", "7_days": "7 days" } },
     "horizon_source": { "choices": { "entity": "Forecast sensor", "preset": "Preset" } },
     "input": {
       "options": {
+        "about_append": "Added at the end: only used after the base ends.",
+        "about_average": "The average of the two where both have a value.",
+        "about_base": "Counts wherever it has a value.",
+        "about_fill_gaps": "Used wherever the base has no value: before, in between and after.",
+        "add": "Add",
         "add_all": "Add all {count}",
+        "add_source": "Add source",
+        "build_from_sensors": "Build from sensors",
+        "cancel": "Cancel",
         "current_value": "Current value {value}",
+        "edit": "Edit {name}",
+        "empty_list": "You can already choose an empty list next to another one. Its values join as soon as the sensor has them.",
+        "empty_now": "(empty now)",
         "enter_value": "{label}: enter a value",
+        "error_input_unit_incompatible": "This field needs {expected}, and {unit} does not convert to that.",
+        "error_many_bases": "More than one source is the base. Edit the others and choose what happens with them.",
+        "error_negative_input_value": "This field cannot be negative, but this source gives {value}.",
+        "error_no_base": "No source is the base. Edit the source that should be the base.",
+        "error_preview": "HAEO could not check these sources: {error}",
+        "error_source_empty": "The attribute {attribute} is empty.",
+        "error_source_end_before_time": "Item {item} ends before or when it starts.",
+        "error_source_not_a_list": "The attribute {attribute} is not a list or table.",
+        "error_source_not_a_number": "{box} gives \"{result}\" for item {item}, which is not a number.",
+        "error_source_not_a_time": "{box} gives \"{result}\" for item {item}, which is not a date and time.",
+        "error_source_own_entity": "{entity} belongs to HAEO itself, so it cannot be used here.",
+        "error_source_single_time": "The items have only one time, so fill in when they end.",
+        "error_source_template_failed": "{box} fails for item {item}: {error}",
+        "error_source_unavailable": "The sensor has no reading now.",
         "fixed": "Fixed value",
         "fixed_value": "Fixed value {value}",
         "forecast": "Forecast",
+        "horizon_changes": "Your planning horizon follows this field. After this change, HAEO may plan further ahead or less far.",
+        "horizon_stops": "Your planning horizon follows this field. After this change there is no end to follow, so HAEO may plan much further ahead than your prices or solar reach.",
+        "interpolation_linear": "Goes in a straight line to the next value.",
+        "interpolation_nearest": "Uses the value of the closest time.",
+        "interpolation_next": "Already uses the value of the next time.",
+        "interpolation_previous": "Keeps the value until the next time.",
+        "item": "In a template, value is one item, such as {item}",
+        "kinds_all": "All prices",
+        "kinds_by": "Tell prices apart by",
+        "kinds_named": "This sensor names its prices {names}. Mark each as published (final) or estimated (can still change).",
+        "kinds_one": "This sensor has one kind of price. Mark its prices as published (final) or estimated (can still change).",
+        "list_and": "{items} and {last}",
+        "mark_as": "Mark as",
         "off": "Off",
         "on": "On",
+        "pick_value": "Pick a value",
         "preview": "Combined: now {now}, then {min} to {max} over the next {hours} hours",
+        "prices_estimated": "Estimated",
+        "prices_published": "Published",
+        "published_never": "No published prices from now on, only estimated prices.",
+        "published_until": "Published until {time}.",
+        "published_until_estimated": "Published until {time}, estimated after that.",
+        "reads": "Reads {count} values {steps}.",
         "remove": "Remove {name}",
-        "search": "{label}: search entities or enter a value"
+        "save": "Save",
+        "search": "{label}: search entities or enter a value",
+        "sensor_or_value": "Sensor or value",
+        "source_attribute": "Attribute",
+        "source_both": "published and estimated",
+        "source_end": "End (optional)",
+        "source_estimated": "estimated",
+        "source_interpolation": "Interpolation",
+        "source_role": "Source role",
+        "source_sensor": "Sensor",
+        "source_template": "template",
+        "source_time": "Time",
+        "source_type": "Source type",
+        "source_unit": "Unit",
+        "source_value": "Value",
+        "source_values": "Values",
+        "span": "from {start} to {end}",
+        "spans_more": "{count} more times",
+        "step_day": "every day",
+        "step_hour": "every hour",
+        "step_hours": "every {count} hours",
+        "step_minutes": "every {count} minutes",
+        "steps_then": "{steps}, then {step}",
+        "steps_varied": "at varying steps",
+        "template": "Use a template",
+        "template_fails": "The template fails: {error}",
+        "template_gives": "The first item gives {result}",
+        "use_append": "Append",
+        "use_average": "Average",
+        "use_base": "Base",
+        "use_fill_gaps": "Fill gaps",
+        "used_append": "Used {spans}, after {base}.",
+        "used_average": "Averaged with {base} where both have a value, and used alone where only this one has.",
+        "used_fill_gaps": "Used where {base} has no value: {spans}.",
+        "warning_adds_nothing_append": "This source adds nothing, because it does not go on after {base}.",
+        "warning_adds_nothing_fill_gaps": "This source adds nothing, because {base} already has a value at all its times.",
+        "warning_different_steps_append": "{base} has a value {step}, this source {other}. The steps change where this source takes over.",
+        "warning_different_steps_average": "{base} has a value {step}, this source {other}. One value is averaged with several.",
+        "warning_different_steps_fill_gaps": "{base} has a value {step}, this source {other}. The filled gaps have different steps.",
+        "warning_differs_higher": "Where both have a value, this source is {difference} higher on average than {base}.",
+        "warning_differs_lower": "Where both have a value, this source is {difference} lower on average than {base}.",
+        "warning_fill_without_end": "{base} has no End, so a gap in the middle of it cannot be seen and is not filled.",
+        "warning_hole": "No source has a value {spans}. HAEO goes in a straight line from the value before to the value after.",
+        "warning_never_meets": "This source and {base} never have a value at the same time, so nothing is averaged.",
+        "warning_no_end": "End is empty, so the last value counts until {time}.",
+        "warning_overlap": "This source and {base} both have a value {spans}. The values of {base} are used there.",
+        "warning_past": "Everything this source gives is in the past. It ended on {time}."
       }
     },
     "policy_rules": {

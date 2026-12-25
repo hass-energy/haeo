@@ -15,9 +15,10 @@ from typing import (
 from homeassistant.config_entries import SubentryFlowResult
 import voluptuous as vol
 
-from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_NAME
+from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_HORIZON, CONF_NAME, HUB_SECTION_COMMON
 from custom_components.haeo.core.data.loader.extractors import EntityMetadata
 from custom_components.haeo.core.schema.field_hints import SurfacedPriceHint
+from custom_components.haeo.core.schema.horizon_value import is_horizon_preset_value
 from custom_components.haeo.core.schema.surfaced_policy import get_surfaced_price_hints
 from custom_components.haeo.elements import get_input_field_schema_info, get_surfaced_input_fields
 from custom_components.haeo.elements.input_fields import InputFieldGroups
@@ -168,6 +169,13 @@ class SectionedElementSubentryFlow(ElementSubentryFlow):
             description_placeholders=self.description_placeholders,
         )
 
+    def _horizon_fields(self) -> set[str]:
+        """Return the element's fields whose forecasts the hub's planning horizon follows."""
+        horizon = self._get_entry().data[HUB_SECTION_COMMON][CONF_HORIZON]
+        follows = horizon.get("follows", []) if is_horizon_preset_value(horizon) else []
+        subentry_id = self._get_current_subentry_id()
+        return {followed["field"] for followed in follows if followed["subentry"] == subentry_id}
+
     def _build_schema(
         self,
         input_fields: InputFieldGroups,
@@ -175,7 +183,7 @@ class SectionedElementSubentryFlow(ElementSubentryFlow):
         subentry_data: Mapping[str, object] | None,
     ) -> vol.Schema:
         """Build the form schema: top-level fields, the sectioned inputs, then the trailing fields."""
-        context = selector_context(self._get_entry().entry_id, entity_metadata)
+        context = selector_context(self._get_entry().entry_id, entity_metadata, horizon_fields=self._horizon_fields())
         schema = build_sectioned_input_schema(
             self.sections,
             input_fields,
@@ -228,7 +236,23 @@ class SectionedElementSubentryFlow(ElementSubentryFlow):
                 exclude_fields=self._surfaced_fields(),
             )
         )
+        self._validate_sources(user_input, input_fields, errors)
         return errors if errors else None
+
+    def _validate_sources(
+        self, user_input: Mapping[str, object], input_fields: InputFieldGroups, errors: dict[str, str]
+    ) -> None:
+        """Add an error for each section with a series that cannot be made from its sensors."""
+        surfaced = get_surfaced_input_fields(self.element_type)
+        for section, hints in self._surfaced_hints_by_section().items():
+            input_fields = {
+                **input_fields,
+                section: {**input_fields.get(section, {}), **{name: surfaced[name] for name in hints}},
+            }
+        for section, fields in input_fields.items():
+            values = as_mapping(user_input.get(section))
+            if any(self._has_source_error(values.get(name), info) for name, info in fields.items()):
+                errors[section] = "source_error"
 
     def _build_config(self, user_input: Mapping[str, object]) -> dict[str, object]:
         """Build final config dict from user input."""

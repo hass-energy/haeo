@@ -598,27 +598,6 @@ def test_create_input_store_invalid_config_raises() -> None:
         create_input_store(value=storage.value, storage=storage, hint=hint, get_forecast_timestamps=_timestamps)
 
 
-# --- horizon_start ---
-
-
-def test_horizon_start_time_series_returns_first_timestamp() -> None:
-    """Time-series editable stores expose the first forecast timestamp."""
-    store = _make_store(storage_value=1.0, output_type=OutputType.POWER, time_series=True)
-
-    store.load(FakeStateMachine({}))
-
-    assert store.horizon_start == FORECAST_TIMESTAMPS[0]
-
-
-def test_horizon_start_scalar_returns_none() -> None:
-    """Scalar stores have no loaded timestamps so horizon_start is None."""
-    store = _make_store(storage_value=1.0, output_type=OutputType.ENERGY, time_series=False)
-
-    store.load(FakeStateMachine({}))
-
-    assert store.horizon_start is None
-
-
 # --- Calendar inputs ---
 
 

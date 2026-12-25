@@ -53,6 +53,22 @@ The HorizonManager floors the start to the smallest period and aligns tiers to t
 Presets use the [Home Assistant configured time zone](https://www.home-assistant.io/docs/configuration/customizing/#time-zone) for this alignment.
 Installations with UTC offsets that include half-hour or quarter-hour components therefore keep coarser tiers on local clock hours rather than UTC hours.
 
+### Following inputs
+
+A preset with `follows` ends where the first of the listed inputs' forecasts ends, or after `longest_days` when that is earlier or none of them has an end.
+`longest_days` is missing for a horizon without a limit, and the preset is only for when there is no end either.
+The settings store it with the longest preset, so a version of HAEO that does not know these keys plans that preset.
+Each entry names an input field by its element's subentry, section, and field, so renaming the element changes nothing.
+
+- An input can be followed when its field hint sets `sets_horizon`.
+- `HorizonInputReader` in `custom_components/haeo/horizon_inputs.py` reads the inputs as they are configured, with the templates they give for their sensors' attributes.
+- `read_horizon_input()` in `custom_components/haeo/core/data/loader/horizon_inputs.py` joins the forecasts of an input as the loader does, and returns when the first of those that add up ends, or why there is no end.
+- `end_periods_at()` cuts the periods off at the end and trims the last one to it.
+
+The HorizonManager reads the ends itself rather than from the input stores, because the stores load over the horizon it sets.
+It keeps the last known end of an input without data, and ignores an end that has passed.
+An input that is configured without an end, or whose element is gone, raises a repair issue through `sync_horizon_inputs_issue()`.
+
 ### Entity mode
 
 An entity horizon reads its boundaries from a sensor's `forecast` attribute, in the same format the [horizon sensor](#horizon-sensor) publishes.
@@ -105,6 +121,9 @@ sequenceDiagram
 The manager uses Home Assistant's `async_track_point_in_time()` for timer scheduling.
 It calculates the next period boundary from current time, reschedules after each boundary crossing, and cancels timers during shutdown.
 
+A horizon that follows inputs also subscribes to the entities they read.
+Changes made in one pass share one read, and subscribers hear of it only when the end moved.
+
 An entity horizon has no timer.
 Instead, the manager subscribes to the sensor with `async_track_state_change_event()`, recomputes the horizon on each state change, and notifies subscribers.
 The sensor can change how many periods the horizon has, and the coordinator then rebuilds the network for the new count before its next solve.
@@ -122,9 +141,10 @@ This sensor is diagnostic only and does not participate in optimization.
 ## Alignment with input stores
 
 The input loaders reload each store's forecast for the new boundaries each time the horizon changes.
-Each time-series input store records the `horizon_start` it was loaded for.
+Each time-series input store records the `forecast_timestamps` it was loaded for.
 
-Before optimizing, the coordinator checks that every available time-series store's `horizon_start` matches the first of `get_forecast_timestamps()`.
+Before optimizing, the coordinator checks that every available time-series store's `forecast_timestamps` equal `get_forecast_timestamps()`.
+The whole horizon counts, because it can change its end while its start stays the same.
 Until they match, refreshes are skipped, and the `haeo.optimize` action waits; the stores request another refresh once they have loaded.
 See [Update coordination](coordinator.md) for the refresh rules.
 

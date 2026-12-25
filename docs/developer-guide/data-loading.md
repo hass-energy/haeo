@@ -228,6 +228,29 @@ Each event's value is a number typed with its unit.
 An event whose value the input cannot use, such as a bare number, is ignored, and the calendar input loader raises a repair issue listing those events, so one mistyped event never makes the input unavailable.
 The extracted series is a step function padded with zeros well before and after the events, so it covers the horizon: a calendar is zero outside its events rather than repeating, and it never joins another forecast because its window overlaps theirs.
 
+### Attribute sources
+
+An input's entity value can carry `attributes`, which say for each sensor how to read its attributes: which ones hold a list, templates for the time, end, and value of an item, the unit, the interpolation, and how the source combines with the others.
+Such an input skips format detection.
+
+1. `AttributeReader` in [`inputs/attribute_reader.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/inputs/attribute_reader.py) renders the templates in Home Assistant and injects the resulting items into the sensor's state as a reading, as calendar events are.
+    It drops the sensor's other attributes, so diagnostics hold only what the input reads and replay without rendering a template.
+    A sensor whose own state is `unknown` is still read while one of its lists has items, since a forecast can go on when there is no value for now.
+    It also returns the entities the templates read, so the source loader reloads the store when one of them changes.
+2. [`core/data/loader/attribute_sources.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/data/loader/attribute_sources.py) converts each reading to the input's unit and combines them into one series: the base, then each other source by its rule, in the listed order.
+    The rules are the `RULES` registry in [`core/data/util/series_segments.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/data/util/series_segments.py), which work on periods rather than points, so sources with different steps combine without resampling.
+3. The combined series goes through the same fusing as any other forecast.
+
+A price source can also say which of its values are `published`, with a template that gives `True` for a published item; without one, all of them are.
+The answer is read with each item and carried by the `Segment`, so the rules in `series_segments.py` decide what is published in the combined series.
+A value made from several items or sources is published only when all of them are.
+`published_until()` gives the time of the first estimated value from now, which the input store and the form show.
+The values that reach the optimizer do not depend on it.
+The template is made from what the user marks in the form's timeline, whose sections [`core/data/loader/item_kinds.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/data/loader/item_kinds.py) finds: names on the items whose words split the time in a few stretches.
+
+A template that fails, or gives something that is not a time or a number, is an error that names the box and the item.
+[`core/data/loader/sources_report.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/data/loader/sources_report.py) describes the errors and warnings of a set of sources for the config flow, from the same readings and the same combining step, so the form shows what the loader will do.
+
 ### Parser design
 
 Each parser module has a `Parser` class with two static methods:
@@ -236,6 +259,8 @@ Each parser module has a `Parser` class with two static methods:
 2. **`extract()`**: Parse the forecast into (Unix timestamp, value) points with their unit and device class, which `extract()` in the package converts to base units
 
 ### Adding new formats
+
+A sensor HAEO does not recognize can already be read as an [attribute source](#attribute-sources), so a format needs a parser only when it should work without any settings.
 
 To support a new forecast integration:
 

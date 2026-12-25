@@ -52,7 +52,7 @@ async def test_start_loads_every_store_without_any_entity(hass: HomeAssistant) -
     driven = _store(as_entity_value(["sensor.power"]), manager)
     editable = _store(as_constant_value(4.0), manager)
 
-    SourceInputLoader(hass, {("A", ("driven",)): driven, ("A", ("editable",)): editable}, manager).start()
+    SourceInputLoader(hass, "hub", {("A", ("driven",)): driven, ("A", ("editable",)): editable}, manager).start()
 
     assert driven.is_ready()
     assert driven.value == pytest.approx(2.5)
@@ -66,7 +66,7 @@ async def test_calendar_stores_are_left_to_the_calendar_loader(hass: HomeAssista
     manager = _horizon()
     store = _store(as_entity_value(["calendar.trips"]), manager)
 
-    SourceInputLoader(hass, {("EV", ("away",)): store}, manager).start()
+    SourceInputLoader(hass, "hub", {("EV", ("away",)): store}, manager).start()
 
     assert not store.is_ready()
 
@@ -77,7 +77,7 @@ async def test_source_changes_in_one_pass_share_one_reload(hass: HomeAssistant) 
     hass.states.async_set("sensor.b", "2.0")
     manager = _horizon()
     store = _store(as_entity_value(["sensor.a", "sensor.b"]), manager)
-    SourceInputLoader(hass, {("A", ("power",)): store}, manager).start()
+    SourceInputLoader(hass, "hub", {("A", ("power",)): store}, manager).start()
     listener = Mock()
     store.add_listener(listener)
 
@@ -94,7 +94,7 @@ async def test_unchanged_reload_does_not_notify(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.power", "10.0")
     manager = _horizon()
     store = _store(as_entity_value(["sensor.power"]), manager)
-    SourceInputLoader(hass, {("A", ("power",)): store}, manager).start()
+    SourceInputLoader(hass, "hub", {("A", ("power",)): store}, manager).start()
     listener = Mock()
     store.add_listener(listener)
 
@@ -110,7 +110,7 @@ async def test_horizon_change_reloads_every_store_before_returning(hass: HomeAss
     manager = _horizon()
     driven = _store(as_entity_value(["sensor.power"]), manager, time_series=True)
     editable = _store(as_constant_value(2.0), manager, time_series=True)
-    loader = SourceInputLoader(hass, {("A", ("driven",)): driven, ("A", ("editable",)): editable}, manager)
+    loader = SourceInputLoader(hass, "hub", {("A", ("driven",)): driven, ("A", ("editable",)): editable}, manager)
     loader.start()
 
     manager.get_forecast_timestamps.return_value = (300.0, 600.0, 900.0)
@@ -126,7 +126,7 @@ async def test_cleanup_stops_following_sources(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.power", "1.0")
     manager = _horizon()
     store = _store(as_entity_value(["sensor.power"]), manager)
-    loader = SourceInputLoader(hass, {("A", ("power",)): store}, manager)
+    loader = SourceInputLoader(hass, "hub", {("A", ("power",)): store}, manager)
     loader.start()
 
     hass.states.async_set("sensor.power", "2.0")
