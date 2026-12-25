@@ -242,6 +242,26 @@ async def test_a_sensor_dropping_out_keeps_what_was_read_last(hass: HomeAssistan
     assert resolve_field(_value(), HINT, Mock(get=Mock(return_value=held)), TIMES) == pytest.approx([0.5, 0.8])
 
 
+async def test_a_list_is_read_while_the_sensor_has_no_value_of_its_own(hass: HomeAssistant) -> None:
+    """A sensor can give its list without a value now, such as a price forecast on a day without a known price."""
+    hass.states.async_set(SENSOR, "0.4", {"items": ITEMS})
+    store = _store()
+    _start(hass, store)
+
+    hass.states.async_set(SENSOR, "unknown", {"items": [{**item, "amount": 2} for item in ITEMS]})
+    await hass.async_block_till_done()
+
+    assert store.value == pytest.approx([2, 2])
+    assert store.oldest_held_source is None
+
+    # Without anything in the list there is nothing to read, so what was read last is held
+    hass.states.async_set(SENSOR, "unknown", {"items": []})
+    await hass.async_block_till_done()
+
+    assert store.value == pytest.approx([2, 2])
+    assert store.oldest_held_source is not None
+
+
 @pytest.mark.parametrize(
     ("attributes", "available"),
     [

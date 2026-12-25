@@ -235,6 +235,7 @@ Such an input skips format detection.
 
 1. `AttributeReader` in [`inputs/attribute_reader.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/inputs/attribute_reader.py) renders the templates in Home Assistant and injects the resulting items into the sensor's state as a reading, as calendar events are.
     It drops the sensor's other attributes, so diagnostics hold only what the input reads and replay without rendering a template.
+    A sensor whose own state is `unknown` is still read while one of its lists has items, since a forecast can go on when there is no value for now.
     It also returns the entities the templates read, so the source loader reloads the store when one of them changes.
 2. [`core/data/loader/attribute_sources.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/data/loader/attribute_sources.py) converts each reading to the input's unit and combines them into one series: the base, then each other source by its rule, in the listed order.
     The rules are the `RULES` registry in [`core/data/util/series_segments.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/data/util/series_segments.py), which work on periods rather than points, so sources with different steps combine without resampling.

@@ -199,6 +199,27 @@ def test_sources_preview_says_what_is_wrong_with_a_sensor(
     assert not any(report["kinds"].values())
 
 
+@pytest.mark.parametrize(
+    ("items", "error"),
+    [
+        pytest.param([{"at": TIMES[0], "watts": 1000}, {"at": TIMES[1], "watts": 2000}], None, id="with_a_list"),
+        pytest.param([], "source_unavailable", id="with_an_empty_list"),
+    ],
+)
+@pytest.mark.usefixtures("hub")
+def test_sources_preview_reads_a_list_of_a_sensor_without_a_value(
+    hass: HomeAssistant, items: list[dict[str, object]], error: str | None
+) -> None:
+    """A sensor whose own value is unknown is read when its list is there."""
+    hass.states.async_set("sensor.base", "unknown", {"items": items})
+
+    connection = _sources_preview(hass, {"sensor.base": SOURCE})
+
+    report = connection.send_result.call_args.args[1]["sources"]["sensor.base"]
+    assert report.get("error", {}).get("key") == error
+    assert report["count"] == len(items)
+
+
 def test_sources_preview_needs_a_hub(hass: HomeAssistant) -> None:
     """A missing hub has no series to describe."""
     connection = _sources_preview(hass, {"sensor.base": SOURCE}, "missing")

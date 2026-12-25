@@ -57,13 +57,16 @@ class AttributeReader:
         """Return the states an input reads.
 
         An input that does not say how to read its sensors' attributes reads
-        the states as they are. A sensor without a reading is not read.
+        the states as they are. A sensor without a reading is not read, unless
+        it gives a list the input reads while its own value is unknown.
         """
         readings: dict[str, Mapping[str, object]] = {}
         entities: set[str] = set()
         for entity_id, source in value.get("attributes", {}).items():
             state = states.get(entity_id)
-            if state is not None and state.state not in NO_READING_STATES:
+            if state is not None and (
+                state.state not in NO_READING_STATES or any(state.attributes.get(name) for name in source["attribute"])
+            ):
                 reading = self._read_source(states, state, source, entities)
                 readings[entity_id] = {READINGS_ATTRIBUTE: [reading]}
         return ReadInput(AnnotatedStateMachine(states, readings) if readings else states, frozenset(entities))

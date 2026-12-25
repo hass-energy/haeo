@@ -33,7 +33,7 @@ from custom_components.haeo.core.data.util.series_segments import (
 )
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema.entity_value import USE_BASE, EntityValue, SourceAttributes
-from custom_components.haeo.core.state import EntityState, StateMachine
+from custom_components.haeo.core.state import NO_READING_STATES, EntityState, StateMachine
 from custom_components.haeo.core.units import UnitConversion, UnitOfMeasurement, base_unit_conversion
 
 from .extractors.haeo import InterpolationMode
@@ -262,6 +262,11 @@ def keep_reading(state: EntityState, source: SourceAttributes) -> EntityState:
     return _KeptState(state, source, [] if reading is None else [reading])
 
 
+def has_reading(state: EntityState) -> bool:
+    """Return whether a state has a value of its own, or carries a reading of its attributes."""
+    return state.state not in NO_READING_STATES or bool(_readings(state))
+
+
 def has_error(state: EntityState) -> bool:
     """Return whether a state carries a reading of its attributes that failed."""
     return any("error" in reading for reading in _readings(state))
@@ -476,6 +481,7 @@ __all__ = [
     "combine_sources",
     "find_reading",
     "has_error",
+    "has_reading",
     "held_until",
     "input_readings",
     "input_sources",

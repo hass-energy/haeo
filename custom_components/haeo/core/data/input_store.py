@@ -39,6 +39,7 @@ import numpy as np
 
 from custom_components.haeo.core.annotated_state import AnnotatedState
 from custom_components.haeo.core.data.loader.attribute_sources import (
+    has_reading,
     keep_reading,
     load_published_until,
     tells_published,
@@ -48,7 +49,7 @@ from custom_components.haeo.core.data.storage import Storage
 from custom_components.haeo.core.data.util.input_values import InputError
 from custom_components.haeo.core.schema import EntityValue, is_entity_value
 from custom_components.haeo.core.schema.field_hints import FieldHint
-from custom_components.haeo.core.state import NO_READING_STATES, EntityState, StateMachine
+from custom_components.haeo.core.state import EntityState, StateMachine
 
 type InputValue = bool | float | np.ndarray
 
@@ -407,7 +408,7 @@ class InputStore:
         # Plain readings become holdable once the load resolves, so a rejected reading is never held
         readings: dict[str, EntityState] = {}
         for eid, state in states.items():
-            if state is None or state.state in NO_READING_STATES:
+            if state is None or not has_reading(state):
                 self._missing_since.setdefault(eid, now)
                 continue
             self._missing_since.pop(eid, None)
