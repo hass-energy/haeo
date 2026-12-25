@@ -4,17 +4,19 @@ The input's form shows this while it is filled in. It reads the sensors
 exactly as the loader does, so what it describes is what the optimizer gets.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from itertools import groupby
 from typing import Final, Literal, NotRequired, TypedDict
 
 from custom_components.haeo.core.data.util.input_values import NEGATIVE_TOLERANCE, InputError
 from custom_components.haeo.core.data.util.series_segments import (
     RULES,
+    SAME_TIME,
     Segment,
     Segments,
     holes,
     overlaps,
+    published_until,
     segment_points,
 )
 from custom_components.haeo.core.model.const import OutputType
@@ -26,14 +28,18 @@ from custom_components.haeo.core.schema.entity_value import (
     EntityValue,
 )
 
-from .attribute_sources import AttributeReading, SourceError, input_sources, item_periods, source_segments
+from .attribute_sources import (
+    AttributeReading,
+    SourceError,
+    input_sources,
+    item_periods,
+    source_segments,
+    tells_published,
+)
 from .extractors.haeo import InterpolationMode
 
 # How far two sources' values lie apart on average, as a share of the size of the values, before they count as differing
 _DIFFERENCE_SHARE: Final = 0.05
-
-# Times less than a minute apart are one: sources state a period's end as 11:59:59 as well as 12:00:00
-_SAME_TIME: Final = 60
 
 _DAY: Final = 86400
 # How far the clock changing makes a day longer or shorter
@@ -75,30 +81,37 @@ class ItemStep(TypedDict):
     seconds: float
 
 
+class SeriesPiece(TypedDict):
+    """A stretch of a series that is published or estimated as a whole, and the sensor that gives it."""
+
+    source: str
+    points: list[Point]
+    published: bool
+
+
 class SourceReport(TypedDict):
     """What one sensor gives, in base units, or the error that keeps it from being read."""
 
     error: NotRequired[SourceError]
     count: int
     steps: list[ItemStep]
-    points: list[Point]
+    pieces: list[SeriesPiece]
     used: list[Span]
     warnings: list[SourceWarning]
 
 
-class SeriesPiece(TypedDict):
-    """A stretch of the one series, and the sensor that gives it."""
-
-    source: str
-    points: list[Point]
-
-
 class SourcesReport(TypedDict):
-    """What an input's sensors give and the one series they make, which is empty while a sensor has an error."""
+    """What an input's sensors give and the one series they make, which is empty while a sensor has an error.
+
+    When the input says which values are published, ``published_until`` is until
+    when they are from now on, or None when none is from now on. It is left
+    out when the value now is estimated and later ones are published.
+    """
 
     sources: dict[str, SourceReport]
     pieces: list[SeriesPiece]
     warnings: list[SourceWarning]
+    published_until: NotRequired[float | None]
 
 
 def describe_sources(
@@ -119,21 +132,21 @@ def describe_sources(
     for entity_id in input_sources(value):
         found = _read(readings.get(entity_id), output_type, non_negative=non_negative)
         if isinstance(found, dict):
-            sources[entity_id] = {"error": found, "count": 0, "steps": [], "points": [], "used": [], "warnings": []}
+            sources[entity_id] = {"error": found, "count": 0, "steps": [], "pieces": [], "used": [], "warnings": []}
             continue
         reading = readings[entity_id]
         segments[entity_id] = found
         sources[entity_id] = {
             "count": len(reading["items"]),
             "steps": _steps(reading),
-            "points": list(segment_points(found)),
+            "pieces": _pieces(found, lambda _segment, entity_id=entity_id: entity_id),
             "used": [],
             "warnings": _source_warnings(reading, found, now),
         }
     uses = [source["use_as"] for source in input_sources(value).values()]
     if len(segments) != len(sources) or uses.count(USE_BASE) != 1:
         return {"sources": sources, "pieces": [], "warnings": []}
-    return _describe_combined(value, readings, segments, sources)
+    return _describe_combined(value, readings, segments, sources, now)
 
 
 def _read(
@@ -167,7 +180,7 @@ def _length(start: float, end: float) -> float:
     seconds = end - start
     if abs(seconds - _DAY) <= _CLOCK_CHANGE:
         return _DAY
-    return round(seconds / _SAME_TIME) * _SAME_TIME or seconds
+    return round(seconds / SAME_TIME) * SAME_TIME or seconds
 
 
 def _holds_without_end(reading: AttributeReading) -> bool:
@@ -191,6 +204,7 @@ def _describe_combined(
     readings: Mapping[str, AttributeReading],
     segments: Mapping[str, Segments],
     sources: dict[str, SourceReport],
+    now: float,
 ) -> SourcesReport:
     """Apply each sensor's rule in order, adding to its report when it is used and what may be wrong with that."""
     (base, _), *others = input_sources(value).items()
@@ -220,11 +234,16 @@ def _describe_combined(
         combined = result
 
     unfilled = _unfilled(combined, readings, segments)
-    return {
+    described: SourcesReport = {
         "sources": sources,
-        "pieces": _pieces(combined, sources),
+        "pieces": _pieces(combined, _source_of(sources)),
         "warnings": [{"key": "hole", "spans": unfilled}] if unfilled else [],
     }
+    if tells_published(value):
+        until = published_until(combined, now)
+        if until is not None or not any(segment.published and segment.end > now for segment in combined):
+            described["published_until"] = until
+    return described
 
 
 def _other_step(reading: AttributeReading, used: Sequence[Span], steps: Sequence[float]) -> float | None:
@@ -244,11 +263,11 @@ def _spans(stretches: Iterable[Span]) -> list[Span]:
     """Return stretches in time order with those that follow on from each other joined, leaving out moments."""
     spans: list[Span] = []
     for start, end in stretches:
-        if spans and start - spans[-1][1] < _SAME_TIME:
+        if spans and start - spans[-1][1] < SAME_TIME:
             spans[-1] = (spans[-1][0], end)
         else:
             spans.append((start, end))
-    return [(start, end) for start, end in spans if end - start >= _SAME_TIME]
+    return [(start, end) for start, end in spans if end - start >= SAME_TIME]
 
 
 def _outside(segments: Segments, other: Segments) -> list[Span]:
@@ -286,8 +305,8 @@ def _unfilled(
     return [(start, end) for start, end in _spans(holes(combined)) if end - start > carries_on.get(start, 0)]
 
 
-def _pieces(combined: Segments, sources: Mapping[str, SourceReport]) -> list[SeriesPiece]:
-    """Return the series split by the sensor that gives it, the last one applied where several do."""
+def _source_of(sources: Mapping[str, SourceReport]) -> Callable[[Segment], str]:
+    """Return how to tell which sensor gives a segment of the one series, the last one applied where several do."""
 
     def source_of(segment: Segment) -> str:
         base, *others = sources
@@ -300,16 +319,21 @@ def _pieces(combined: Segments, sources: Mapping[str, SourceReport]) -> list[Ser
             base,
         )
 
+    return source_of
+
+
+def _pieces(series: Segments, source_of: Callable[[Segment], str]) -> list[SeriesPiece]:
+    """Return a series split by the sensor that gives it, and by whether it is published."""
     pieces: list[SeriesPiece] = []
-    for source, segments in groupby(combined, key=source_of):
+    for (source, published), segments in groupby(series, key=lambda segment: (source_of(segment), segment.published)):
         # A hole ends a piece, so nothing is drawn across it
         run: list[Segment] = []
         for segment in segments:
-            if run and segment.start - run[-1].end >= _SAME_TIME:
-                pieces.append({"source": source, "points": list(segment_points(run))})
+            if run and segment.start - run[-1].end >= SAME_TIME:
+                pieces.append({"source": source, "points": list(segment_points(run)), "published": published})
                 run = []
             run.append(segment)
-        pieces.append({"source": source, "points": list(segment_points(run))})
+        pieces.append({"source": source, "points": list(segment_points(run)), "published": published})
     return pieces
 
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import { HaSelector } from "./ha-elements";
 import { Icon } from "./icons";
-import { nameExpression } from "./item-template";
+import { nameExpression, pickedName } from "./item-template";
 import type { ItemName } from "./item-template";
 import type { SelectorHass, Translate } from "./types";
 
@@ -113,7 +113,13 @@ export function ItemBox(props: ItemBoxProps): JSX.Element {
   // The template and the name to come back to after switching between the two
   const lastWritten = useRef<string>();
   const lastPicked = useRef<string>();
-  const picked = names.some((name) => name.template === template);
+  // A name that was picked shows also while no item has it
+  const kept = names.some((name) => name.template === template) ? null : pickedName(template);
+  const options = [
+    ...names.map((name) => ({ value: name.template, label: `${name.name} (${name.example})` })),
+    ...(kept === null ? [] : [{ value: template, label: kept }]),
+  ];
+  const picked = options.some(({ value }) => value === template);
   const usesTemplate = writing || (template !== undefined && !picked);
   const rendered = useRendered(
     hass,
@@ -126,7 +132,7 @@ export function ItemBox(props: ItemBoxProps): JSX.Element {
     setWriting(false);
     lastWritten.current = picked ? undefined : template;
     if (!picked) {
-      onChange(names.some((name) => name.template === lastPicked.current) ? lastPicked.current : undefined);
+      onChange(lastPicked.current);
     }
   };
   const write = (): void => {
@@ -171,29 +177,22 @@ export function ItemBox(props: ItemBoxProps): JSX.Element {
           <HaSelector
             key="names"
             hass={hass}
-            selector={{
-              select: {
-                mode: "dropdown",
-                options: names.map((name) => ({ value: name.template, label: `${name.name} (${name.example})` })),
-              },
-            }}
+            selector={{ select: { mode: "dropdown", options } }}
             label={label}
             value={template}
             // An emptied box has nothing
             onChange={(value) => onChange(typeof value === "string" && value !== "" ? value : undefined)}
           />
         )}
-        {(!usesTemplate || names.length > 0) && (
-          <button
-            type="button"
-            class="path-add item-switch"
-            title={switchLabel}
-            aria-label={`${switchLabel}: ${label}`}
-            onClick={usesTemplate ? pick : write}
-          >
-            <Icon path={usesTemplate ? mdiFormatListBulleted : mdiCodeBraces} />
-          </button>
-        )}
+        <button
+          type="button"
+          class="path-add item-switch"
+          title={switchLabel}
+          aria-label={`${switchLabel}: ${label}`}
+          onClick={usesTemplate ? pick : write}
+        >
+          <Icon path={usesTemplate ? mdiFormatListBulleted : mdiCodeBraces} />
+        </button>
       </div>
       {usesTemplate && (
         <>

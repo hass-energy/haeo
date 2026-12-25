@@ -155,7 +155,10 @@ def test_call_keeps_how_sensors_attributes_are_read() -> None:
     data = {
         "type": "entity",
         "value": ["sensor.unlisted", "sensor.a"],
-        "attributes": {"sensor.unlisted": SOURCE, "sensor.a": {**SOURCE, "end": "{{ value.to }}", "use_as": "append"}},
+        "attributes": {
+            "sensor.unlisted": SOURCE,
+            "sensor.a": {**SOURCE, "end": "{{ value.to }}", "use_as": "append", "published": "{{ value.final }}"},
+        },
     }
 
     assert _selector(**ATTRIBUTES_FIELD)(data) == data

@@ -19,7 +19,7 @@ from custom_components.haeo.core.schema.item_id import CONF_ITEM_ID
 from custom_components.haeo.core.schema.util import get_nested_config_value_by_path
 from custom_components.haeo.elements import InputFieldPath, find_nested_config_path
 from custom_components.haeo.elements.input_fields import InputFieldInfo, list_item_key, list_item_placeholders
-from custom_components.haeo.entities.input_attributes import held_reading_attributes
+from custom_components.haeo.entities.input_attributes import held_reading_attributes, published_attributes
 from custom_components.haeo.entities.plot_metadata import SOURCE_ROLE_KEY, classify_source_role
 from custom_components.haeo.entities.translation_placeholders import build_translation_placeholders
 from custom_components.haeo.sensor_utils import round_sig, snap_noise
@@ -195,6 +195,7 @@ class HaeoInputNumber(NumberEntity):
             extra_attrs["forecast"] = self._build_forecast_attribute(forecast_values)
             if not self._field_info.boundaries:
                 extra_attrs["interpolation_mode"] = InterpolationMode.PREVIOUS
+        extra_attrs.update(published_attributes(self._store))
         extra_attrs.update(held_reading_attributes(self._store))
         self._attr_extra_state_attributes = extra_attrs
 

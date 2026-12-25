@@ -79,7 +79,9 @@ def test_one_sensor_is_the_whole_series() -> None:
     assert source["used"] == [(0, 2 * QUARTER + 2 * HOUR)]
     assert source["warnings"] == []
     assert "error" not in source
-    assert report["pieces"] == [{"source": BASE, "points": source["points"]}]
+    assert report["pieces"] == source["pieces"]
+    assert [(piece["source"], piece["published"]) for piece in report["pieces"]] == [(BASE, True)]
+    assert "published_until" not in report
     assert report["warnings"] == []
 
 
@@ -292,3 +294,40 @@ def test_sensors_without_a_base_are_read_but_not_combined() -> None:
 
     assert [source["count"] for source in report["sources"].values()] == [1, 1]
     assert report["pieces"] == []
+
+
+def _saying(reading: AttributeReading, published: Sequence[bool]) -> AttributeReading:
+    """Return a reading that says of each item whether it is published."""
+    source: SourceAttributes = {**reading["attributes"], "published": "{{ value.sure }}"}
+    items = [(*item, sure) for item, sure in zip(reading["items"], published, strict=True)]
+    return {"attributes": source, "items": items}
+
+
+def test_splits_the_series_where_estimated_values_start() -> None:
+    """Known prices followed by a list with both give published pieces up to the first estimated value."""
+    mixed = _saying(_reading("append", 0, [1.0] * 6), [True] * 4 + [False] * 2)
+    report = _describe({BASE: _reading("base", 0, [1.0] * 3), OTHER: mixed}, now=HOUR)
+
+    assert [(piece["source"], piece["published"], piece["points"][0][0]) for piece in report["pieces"]] == [
+        (BASE, True, 0),
+        (OTHER, True, 3 * HOUR),
+        (OTHER, False, 4 * HOUR),
+    ]
+    assert [piece["published"] for piece in report["sources"][OTHER]["pieces"]] == [True, False]
+    assert report.get("published_until") == 4 * HOUR
+
+
+@pytest.mark.parametrize(
+    ("published", "now", "expected"),
+    [
+        pytest.param([True, True, False], 0, {"published_until": 2 * HOUR}, id="published_now"),
+        pytest.param([False] * 3, 0, {"published_until": None}, id="all_estimated"),
+        pytest.param([True, False, False], HOUR, {"published_until": None}, id="all_estimated_from_now"),
+        pytest.param([False, True, True], 0, {}, id="published_later"),
+    ],
+)
+def test_says_until_when_the_series_is_published(published: list[bool], now: float, expected: dict[str, float]) -> None:
+    """The time is left out when only later values are published."""
+    report = _describe({BASE: _saying(_reading("base", 0, [1.0] * 3), published)}, now=now)
+
+    assert {key: value for key, value in report.items() if key == "published_until"} == expected

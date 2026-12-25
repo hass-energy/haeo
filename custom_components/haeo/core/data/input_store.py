@@ -21,7 +21,8 @@ An ``InputStore`` is the single source of truth for one field's value:
   ``set_value``.
 - Consumers (the coordinator) read the resolved ``value`` and subscribe to
   changes via ``add_listener``. Changes to the readings it holds, which leave
-  the value as it is, are announced to ``add_hold_listener`` instead.
+  the value as it is, are announced to ``add_hold_listener`` instead, as is a
+  change of only until when the value is published.
 """
 
 import asyncio
@@ -37,7 +38,11 @@ from typing import Final
 import numpy as np
 
 from custom_components.haeo.core.annotated_state import AnnotatedState
-from custom_components.haeo.core.data.loader.attribute_sources import keep_reading
+from custom_components.haeo.core.data.loader.attribute_sources import (
+    keep_reading,
+    load_published_until,
+    tells_published,
+)
 from custom_components.haeo.core.data.loader.config_loader import is_percent_field, resolve_constant, resolve_field
 from custom_components.haeo.core.data.storage import Storage
 from custom_components.haeo.core.data.util.input_values import InputError
@@ -126,6 +131,7 @@ class InputStore:
         self._unavailable_sources: tuple[str, ...] = ()
         self._loaded_timestamps: tuple[float, ...] = ()
         self._captured_source_states: dict[str, EntityState] = {}
+        self._published_until: float | None = None
         # Each source's state in the last load that resolved, or as seeded, and when each source without one lost it
         self._last_readings: dict[str, EntityState] = {}
         self._missing_since: dict[str, _LostReading] = {}
@@ -290,6 +296,16 @@ class InputStore:
         return self._loaded_timestamps
 
     @property
+    def tells_published(self) -> bool:
+        """Return whether the sources say which values are published and which are estimated."""
+        return self._sources is not None and tells_published(self._sources)
+
+    @property
+    def published_until(self) -> float | None:
+        """Return until when the value is published, or None when it is not published from the start of the horizon."""
+        return self._published_until
+
+    @property
     def captured_source_states(self) -> dict[str, EntityState]:
         """Source states captured from the last data load.
 
@@ -328,8 +344,9 @@ class InputStore:
         A hold starting or ending leaves the value as it is, so it does not
         notify :meth:`add_listener` listeners and consumers do not re-optimize
         for it. It changes :attr:`oldest_held_source` and
-        :attr:`hold_expires_at`, which these listeners follow. Returns an
-        unsubscribe callable.
+        :attr:`hold_expires_at`, which these listeners follow. They are also
+        told when only :attr:`published_until` changes. Returns an unsubscribe
+        callable.
         """
         return _subscribe(self._hold_listeners, listener)
 
@@ -419,6 +436,12 @@ class InputStore:
                 list(forecast_timestamps),
                 negate=self._negate,
             )
+            start = min(forecast_timestamps, default=now.wall)
+            published_until = (
+                load_published_until(sm, self._sources, output_type=self._hint.output_type, now=start)
+                if self.tells_published
+                else None
+            )
         except InputError as err:
             changed = self._available or not _same_error(self._error, err)
             self._error = err
@@ -455,7 +478,11 @@ class InputStore:
 
         changed = self._commit(resolved, forecast_timestamps)
         self._last_readings.update(readings)
+        published_changed = published_until != self._published_until
+        self._published_until = published_until
         changed = self._set_held_sources({eid: self._missing_since[eid] for eid in held}, now.monotonic) or changed
+        if published_changed:
+            self._notify_hold_listeners()
         self._data_ready.set()
         self._settled.set()
         return changed
@@ -564,9 +591,13 @@ class InputStore:
         self._held_sources = held_sources
         degraded_changed = self._update_degraded_sources(now)
         if held_changed:
-            for listener in list(self._hold_listeners):
-                listener()
+            self._notify_hold_listeners()
         return degraded_changed
+
+    def _notify_hold_listeners(self) -> None:
+        """Tell the listeners of what changes about the value while it stays as it is."""
+        for listener in list(self._hold_listeners):
+            listener()
 
 
 class _HeldStateMachine(StateMachine):

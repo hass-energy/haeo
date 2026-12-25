@@ -224,7 +224,7 @@ export const SELECTOR_STYLES = `
 .source-use, .source-reads, .source-item {
   font-size: 0.8125rem; line-height: 1.4; color: var(--secondary-text-color); overflow-wrap: anywhere;
 }
-.source-use b { font-weight: 500; }
+.source-use b, .source-item b { font-weight: 500; }
 .message {
   padding: 6px 10px; border-radius: 4px; border-left: 3px solid; font-size: 0.8125rem; line-height: 1.4;
   overflow-wrap: anywhere;
@@ -241,6 +241,7 @@ export const SELECTOR_STYLES = `
 .series-line {
   fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke;
 }
+.series-line.estimated { stroke-dasharray: 4 4; }
 .series-axis {
   display: flex; justify-content: space-between; gap: 8px; font-size: 0.75rem; color: var(--secondary-text-color);
   font-variant-numeric: tabular-nums;
@@ -290,7 +291,34 @@ export const SELECTOR_STYLES = `
 }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .dialog-content:focus { outline: none; }
-  .source-form { padding-top: 8px; display: flex; flex-direction: column; gap: 12px; color: var(--primary-text-color); }
+.source-form { padding-top: 8px; display: flex; flex-direction: column; gap: 12px; color: var(--primary-text-color); }
+/* Level with each other, where only one has its label above it */
+.source-sensor { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.source-sensor > * { flex: 1 1 150px; min-width: 0; }
+.source-sensor > :first-child { flex: 2 1 260px; }
+.source-about { padding: 6px 16px 0; }
+.ha-expansion-panel {
+  --expansion-panel-content-padding: 0; --ha-card-border-radius: var(--ha-border-radius-md, 8px);
+}
+.source-values { display: flex; flex-direction: column; gap: 12px; padding: 4px 12px 12px; }
+.source-type { display: flex; flex-direction: column; gap: 6px; font-size: 0.875rem; }
+.timeline { display: flex; flex-wrap: wrap; gap: 8px 4px; margin-top: 4px; }
+.timeline-section { flex: 1 1 0; min-width: 148px; }
+.timeline-kind {
+  /* The section is the field's box, also in older versions of Home Assistant */
+  --ha-color-form-background: transparent; --ha-color-form-background-hover: transparent;
+  --mdc-select-fill-color: transparent; --mdc-select-idle-line-color: transparent;
+  box-sizing: border-box; overflow: hidden; border: 2px solid var(--divider-color); border-radius: 8px;
+}
+.timeline-kind.published {
+  border-color: var(--source-color); background: color-mix(in srgb, var(--source-color) 30%, transparent);
+}
+.timeline-kind.estimated { border-color: var(--source-color); border-style: dashed; }
+.timeline-name { padding: 8px 16px 0; font-weight: 500; overflow-wrap: anywhere; }
+.timeline-times {
+  display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 0.75rem;
+  color: var(--secondary-text-color); font-variant-numeric: tabular-nums;
+}
 .source-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .source-row > * { flex: 1 1 200px; min-width: 0; }
 .source-row > .item-box { flex-basis: 100%; }

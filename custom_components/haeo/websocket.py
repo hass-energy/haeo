@@ -28,7 +28,7 @@ from custom_components.haeo.core.schema import as_entity_value
 from custom_components.haeo.core.schema.entity_value import SourceAttributes
 from custom_components.haeo.flows.entity_metadata import extract_entity_metadata
 from custom_components.haeo.flows.input_selector import ATTRIBUTE_SOURCES_SCHEMA
-from custom_components.haeo.inputs.attribute_reader import preview_sources
+from custom_components.haeo.inputs.attribute_reader import preview_kinds, preview_sources
 from custom_components.haeo.inputs.ha_state_machine import HomeAssistantStateMachine
 
 from .const import DOMAIN
@@ -217,23 +217,19 @@ def ws_sources_preview(hass: HomeAssistant, connection: ActiveConnection, msg: d
     """Describe the series an input makes from its sensors' attributes, as its form has them.
 
     The result says what each sensor gives and when it is used, the one
-    series they make, and the errors and warnings the form shows.
+    series they make, and the errors and warnings the form shows. It also
+    has the names that tell kinds of a sensor's items apart, by sensor.
     """
     entry: HaeoConfigEntry | None = hass.config_entries.async_get_entry(msg["entry_id"])
     if entry is None or entry.domain != DOMAIN:
         connection.send_error(msg["id"], ERR_NOT_FOUND, "HAEO hub not found")
         return
     attributes: dict[str, SourceAttributes] = msg["attributes"]
-    connection.send_result(
-        msg["id"],
-        preview_sources(
-            hass,
-            entry.entry_id,
-            as_entity_value(list(attributes), attributes=attributes),
-            output_type=msg["output_type"],
-            non_negative=msg["non_negative"],
-        ),
+    value = as_entity_value(list(attributes), attributes=attributes)
+    report = preview_sources(
+        hass, entry.entry_id, value, output_type=msg["output_type"], non_negative=msg["non_negative"]
     )
+    connection.send_result(msg["id"], {**report, "kinds": preview_kinds(hass, entry.entry_id, value)})
 
 
 def _midnights(times: Sequence[float]) -> list[float]:

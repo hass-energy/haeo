@@ -19,6 +19,8 @@ class SourceAttributes(TypedDict):
     ``time``, ``end``, and ``value`` are Home Assistant templates, rendered
     for each item of the lists in ``attribute``. ``unit`` is the unit of what
     ``value`` gives, and ``interpolation`` how it varies between two times.
+    ``published`` is a template too, which gives whether an item's value is
+    published rather than estimated; without it every value is published.
     """
 
     attribute: Sequence[str]
@@ -28,6 +30,7 @@ class SourceAttributes(TypedDict):
     unit: str
     interpolation: str
     use_as: SourceUse
+    published: NotRequired[str]
 
 
 class EntityValue(TypedDict):

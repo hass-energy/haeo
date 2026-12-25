@@ -13,6 +13,7 @@ from custom_components.haeo.core.data.util.series_segments import (
     fill_gaps,
     holes,
     overlaps,
+    published_until,
     segment_points,
 )
 
@@ -24,7 +25,7 @@ def _steps(*blocks: tuple[float, float, float]) -> list[Segment]:
 
 def _value_at(segments: Segments, time: float) -> float | None:
     """Return a series's value within a segment, or None where it has none, read independently of the rules."""
-    for start, end, start_value, end_value in segments:
+    for start, end, start_value, end_value, _ in segments:
         if start <= time < end:
             return start_value + (end_value - start_value) * (time - start) / (end - start)
     return None
@@ -119,3 +120,48 @@ def test_points_step_only_where_the_value_does() -> None:
     """A step is two points at one time, and a value that carries on is one."""
     assert segment_points(RAMPS) == [(0, 0), (60, 6), (120, 0), (240, 12)]
     assert segment_points(_steps((0, 10, 1), (10, 20, 2))) == [(0, 1), (10, 1), (10, 2), (20, 2)]
+
+
+def _estimated(segments: Segments) -> list[Segment]:
+    return [segment._replace(published=False) for segment in segments]
+
+
+def _published_at(segments: Segments, time: float) -> bool | None:
+    """Return whether a series is published at a time, or None where it has no value."""
+    return next((segment.published for segment in segments if segment.start <= time < segment.end), None)
+
+
+@pytest.mark.parametrize("published_base", [True, False])
+@pytest.mark.parametrize(("base", "other"), PAIRS)
+def test_rules_keep_which_values_are_published(base: Segments, other: Segments, *, published_base: bool) -> None:
+    """A value stays published or estimated as in its own series, and an average is estimated when either value is."""
+    marked = (base, _estimated(other)) if published_base else (_estimated(base), other)
+
+    for minute in range(270):
+        time = minute + 0.5
+        ours, theirs = (_published_at(series, time) for series in marked)
+        first = theirs if ours is None else ours
+        both = None not in (ours, theirs)
+        assert _published_at(fill_gaps(*marked), time) == first
+        assert _published_at(average(*marked), time) == (False if both else first)
+        assert _published_at(append(*marked), time) == (ours if time < base[-1].end else theirs)
+
+
+@pytest.mark.parametrize(
+    ("segments", "now", "expected"),
+    [
+        pytest.param(HOURS, 30, 180, id="all_published"),
+        pytest.param([*HOURS, *_estimated(LATER)], 30, 180, id="estimated_after_a_hole"),
+        pytest.param(append(HOURS, _estimated(RAMPS)), 30, 180, id="then_estimated"),
+        pytest.param(append(HOURS, _estimated(RAMPS)), 180, None, id="now_estimated"),
+        pytest.param(append(_estimated(_steps((0, 60, 1))), HOURS), 30, None, id="published_only_later"),
+        pytest.param(_steps((0, 60, 1), (120, 180, 2)), 30, 60, id="until_a_hole"),
+        pytest.param(_steps((0, 60, 1), (120, 180, 2)), 90, 180, id="within_a_minute_of_the_next_value"),
+        pytest.param(LATER, 0, None, id="no_value_now"),
+        pytest.param(_steps((0, 3599, 1), (3600, 7200, 2)), 0, 7200, id="ends_a_second_early"),
+        pytest.param(HOURS, 180, None, id="ended"),
+    ],
+)
+def test_published_until(segments: Segments, now: float, expected: float | None) -> None:
+    """A series is published from now until its first estimated value or time without a value."""
+    assert published_until(segments, now) == expected

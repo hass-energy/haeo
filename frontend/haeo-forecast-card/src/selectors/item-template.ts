@@ -1,3 +1,5 @@
+import type { KindValue } from "./sources-report";
+
 /** The longest an example of a name's value is. */
 const MAX_EXAMPLE_LENGTH = 40;
 
@@ -51,6 +53,18 @@ export function nameExpression(name: string): string {
     : `value[${JSON.stringify(name)}]`;
 }
 
+/** The template that gives what an item has for a name. */
+function nameTemplate(name: string): string {
+  return `{{ ${nameExpression(name)} }}`;
+}
+
+/** The name a template of {@link nameTemplate} was made for, or null when it is any other template. */
+export function pickedName(template = ""): string | null {
+  const [, plain, quoted] = /^\{\{ value(?:\.(\w+)|\["([^"\\]*)"\]) \}\}$/.exec(template) ?? [];
+  const name = plain ?? quoted;
+  return name !== undefined && nameTemplate(name) === template ? name : null;
+}
+
 /** The names an item has a single value for, which can be picked without writing a template. */
 export function itemNames(item: unknown): ItemName[] {
   if (typeof item !== "object" || item === null || Array.isArray(item)) {
@@ -60,7 +74,7 @@ export function itemNames(item: unknown): ItemName[] {
     .filter(([, value]) => value !== null && typeof value !== "object")
     .map(([name, value]) => ({
       name,
-      template: `{{ ${nameExpression(name)} }}`,
+      template: nameTemplate(name),
       example: String(value).slice(0, MAX_EXAMPLE_LENGTH),
     }));
 }
@@ -70,4 +84,24 @@ export function firstItemTemplate(entityId: string, attribute: string, isTable: 
   const values = `state_attr(${JSON.stringify(entityId)}, ${JSON.stringify(attribute)})`;
   const item = isTable ? `dict(zip(["time", "value"], (${values}.items() | list)[0]))` : `${values}[0]`;
   return `{% set value = ${item} %}${template}`;
+}
+
+/** The template for a source with only estimated prices. */
+export const ONLY_ESTIMATED = "{{ false }}";
+
+/** The template that makes the items published in which a name has one of the values. Any other item is not. */
+export function publishedTemplate(name: string, values: readonly KindValue[]): string {
+  return values.length === 0
+    ? ONLY_ESTIMATED
+    : `{{ ${nameExpression(name)} | default(none) in ${JSON.stringify(values)} }}`;
+}
+
+/** The name and values a template of {@link publishedTemplate} was made with. */
+export function publishedKinds(template = ""): { name: string; values: KindValue[] } | null {
+  const match = /^\{\{ value(?:\.(\w+)|\["([^"\\]*)"\]) \| default\(none\) in (\[.+\]) \}\}$/.exec(template);
+  if (match === null) {
+    return null;
+  }
+  const [, plain, quoted, values] = match;
+  return { name: (plain ?? quoted)!, values: JSON.parse(values!) as KindValue[] };
 }

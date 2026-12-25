@@ -2,7 +2,7 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SourcesReport, SourceReport } from "./sources-report";
+import type { ItemKinds, SourcesReport, SourceReport } from "./sources-report";
 import { graphGeometry } from "./SeriesGraph";
 import { removeSource } from "./AttributeSources";
 import { InputField } from "./InputField";
@@ -36,11 +36,17 @@ const t: Translate = (key, values) =>
 const described = (more: Partial<SourceReport> = {}): SourceReport => ({
   count: 2,
   steps: [{ start: 0, seconds: 3600 }],
-  points: [
-    [0, 1],
-    [3600, 2],
+  pieces: [
+    {
+      source: "sensor.a",
+      published: true,
+      points: [
+        [3600, 1],
+        [7200, 2],
+      ],
+    },
   ],
-  used: [[0, 3600]],
+  used: [[3600, 7200]],
   warnings: [],
   ...more,
 });
@@ -50,17 +56,20 @@ let onChange: ReturnType<typeof vi.fn<(value: SchemaValue) => void>>;
 let callWS: ReturnType<typeof vi.fn<(message: Record<string, unknown>) => Promise<unknown>>>;
 /** What each sensor of the next preview is described as. */
 let reports: Record<string, SourceReport>;
+/** What the next preview says about the one series they make. */
+let series: Partial<SourcesReport>;
 let formEvents: string[];
 /** The templates Home Assistant renders, what it answers, and those it stopped rendering. */
 let rendered: { template: string; answer: (event: Record<string, unknown>) => void }[];
 let stopped: number;
 let refuse: string | null;
 
-const FORM_EVENTS = ["keydown", "value-changed", "closed", "opened"];
+const FORM_EVENTS = ["keydown", "value-changed", "closed", "opened", "expanded-will-change", "expanded-changed"];
 
 beforeEach(() => {
   vi.useFakeTimers();
   reports = {};
+  series = {};
   formEvents = [];
   rendered = [];
   stopped = 0;
@@ -76,8 +85,10 @@ beforeEach(() => {
     const ids = Object.keys(message["attributes"] as object);
     const report: SourcesReport = {
       sources: Object.fromEntries(ids.map((id) => [id, reports[id] ?? described()])),
-      pieces: [{ source: ids[0] ?? "", points: described().points }],
+      pieces: described().pieces,
       warnings: [],
+      kinds: Object.fromEntries(ids.map((id) => [id, []])),
+      ...series,
     };
     return Promise.resolve(report);
   });
@@ -126,6 +137,8 @@ async function show(
   const hass: SelectorHass = {
     localize: () => "",
     language: "en",
+    locale: { language: "en", time_zone: "server" },
+    config: { time_zone: "UTC" },
     states: {
       "sensor.a": state("sensor.a", "Source A", attributes),
       "sensor.b": state("sensor.b", "Source B"),
@@ -207,6 +220,19 @@ async function fillSource(): Promise<void> {
   await fill("source_interpolation", SOURCE.interpolation);
 }
 
+type Panel = HTMLElement & { header: string; secondary: string; expanded: boolean; noCollapse: boolean };
+
+const panel = (): Panel => container.querySelector<Panel>("ha-expansion-panel")!;
+
+/** Open or close the panel, as Home Assistant reports it. */
+async function toggle(expanded: boolean): Promise<void> {
+  await act(() => {
+    for (const name of ["expanded-will-change", "expanded-changed"]) {
+      panel().dispatchEvent(new CustomEvent(name, { detail: { expanded }, bubbles: true, composed: true }));
+    }
+  });
+}
+
 const messages = (kind: string): (string | null)[] =>
   Array.from(container.querySelectorAll(`.message.${kind}`)).map((message) => message.textContent);
 
@@ -266,7 +292,7 @@ describe("an empty field", () => {
     expect(selectors().map((selector) => selector.label)).toEqual(["source_sensor"]);
 
     await fill("source_sensor", "sensor.a");
-    expect(selectors().map((selector) => selector.label)).not.toContain("source_use_as");
+    expect(selectors().map((selector) => selector.label)).not.toContain("source_role");
     expect(
       selectors()
         .slice(1)
@@ -275,6 +301,8 @@ describe("an empty field", () => {
     expect(button("add").disabled).toBe(true);
     await fillSource();
     expect(onChange).not.toHaveBeenCalled();
+    expect(button("add").disabled).toBe(true);
+    await fill("mark_as", "published");
     await press("add");
 
     expect(onChange).toHaveBeenCalledWith({ type: "entity", value: ["sensor.a"], attributes: { "sensor.a": SOURCE } });
@@ -338,9 +366,10 @@ describe("the dialog of a source", () => {
     await fill("source_sensor", "sensor.b");
     await fillSource();
     expect(button("add").disabled).toBe(true);
-    await fill("source_use_as", "append");
+    await fill("source_role", "append");
 
-    expect(box("source_use_as").helper).toMatch(/^used_append Source A/);
+    expect(container.querySelector(".source-about")?.textContent).toMatch(/^used_append Source A/);
+    await fill("mark_as", "published");
     await press("add");
     expect(onChange).toHaveBeenCalledWith({
       type: "entity",
@@ -447,11 +476,63 @@ describe("the dialog of a source", () => {
   });
 });
 
+describe("the values of a source", () => {
+  it("are open for a new source, and can be closed once they are filled in", async () => {
+    await show({});
+    await press("build_from_sensors");
+    await fill("source_sensor", "sensor.a");
+    expect(panel()).toMatchObject({ header: "source_values", secondary: "", expanded: true, noCollapse: true });
+    await fillSource();
+    expect(panel()).toMatchObject({ expanded: true, noCollapse: false });
+
+    await toggle(false);
+    expect(panel()).toMatchObject({
+      secondary: "items · from, amount · €/kWh · previous",
+      expanded: false,
+      noCollapse: false,
+    });
+    await toggle(true);
+    expect(panel()).toMatchObject({ secondary: "", expanded: true });
+    expect(formEvents).toEqual([]);
+  });
+
+  it("are closed for a source that has them, with what they are in one line", async () => {
+    await show({ "sensor.a": { ...SOURCE, attribute: ["items", "gone"], value: "{{ value.amount * 2 }}" } });
+    await press("edit Source A");
+    expect(panel()).toMatchObject({
+      secondary: "items, gone · from, source_template · €/kWh · previous",
+      expanded: false,
+      noCollapse: false,
+    });
+  });
+
+  it("open for an error, and stay open once it is solved", async () => {
+    reports["sensor.a"] = described({ error: { key: "source_empty", placeholders: { attribute: "items" } } });
+    await show({ "sensor.a": SOURCE });
+    await press("edit Source A");
+    expect(panel()).toMatchObject({ expanded: true, noCollapse: true });
+    reports = {};
+    await fill("source_end", "{{ value.to }}");
+    expect(panel()).toMatchObject({ expanded: true, noCollapse: false });
+  });
+
+  it("never hide a warning", async () => {
+    reports["sensor.a"] = described({ warnings: [{ key: "fill_without_end" }] });
+    await show({ "sensor.a": SOURCE });
+    await press("edit Source A");
+    expect(panel().expanded).toBe(false);
+    const warnings = Array.from(container.querySelectorAll("ha-dialog .message.warning"));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.closest("ha-expansion-panel")).toBeNull();
+  });
+});
+
 describe("the time, end, and value of a source", () => {
   const result = (): string | undefined => container.querySelector(".item-result")?.textContent ?? undefined;
   const names = (): (string | null)[] =>
     Array.from(container.querySelectorAll(".item-name")).map((name) => name.textContent);
   const editor = (): Selector => box("");
+  const today = [{ from: "2026-12-23", amount: 1 }];
 
   it("are picked from the names an item has, with an example of each", async () => {
     await show({ "sensor.a": SOURCE });
@@ -627,14 +708,49 @@ describe("the time, end, and value of a source", () => {
     expect(codemirror.focus).toHaveBeenCalled();
   });
 
-  it("keep a template while the sensor has no items to show", async () => {
-    await show({ "sensor.a": { ...SOURCE, attribute: ["gone"] } });
+  it("stay picked when only a list that is empty now is left, with the names of the sensor's other lists", async () => {
+    await show(
+      { "sensor.a": { ...SOURCE, attribute: ["items", "tomorrow"] } },
+      {},
+      { items: [1], tomorrow: [], today }
+    );
     await press("edit Source A");
-    expect(editor().value).toBe(SOURCE.time);
-    expect(container.querySelector("[aria-label^=pick_value]")).toBeNull();
+    await tick("items");
+    for (const [label, value] of [
+      ["source_time", SOURCE.time],
+      ["source_end", undefined],
+      ["source_value", SOURCE.value],
+    ] as const) {
+      expect(box(label).value).toBe(value);
+      expect(box(label).selector).toMatchObject({
+        select: { options: [{ label: "from (2026-12-23)" }, { label: "amount (1)" }] },
+      });
+    }
+    expect(selectors().some((selector) => "template" in selector.selector)).toBe(false);
+  });
+
+  it("stay picked while no list is ticked or none has items", async () => {
+    await show({ "sensor.a": SOURCE });
+    await press("edit Source A");
+    await tick("items");
+    expect(box("source_time")).toMatchObject({
+      value: SOURCE.time,
+      selector: { select: { options: [{ value: SOURCE.time, label: "from" }] } },
+    });
+    expect(selectors().some((selector) => "template" in selector.selector)).toBe(false);
+  });
+
+  it("can go back from a template while the sensor has no items to show", async () => {
+    await show({ "sensor.a": { ...SOURCE, value: "{{ value.amount * 2 }}" } }, {}, { items: [] });
+    await press("edit Source A");
+    expect(editor().value).toBe("{{ value.amount * 2 }}");
     expect(names()).toEqual([]);
-    expect(container.querySelector(".source-item")).toBeNull();
+    expect(container.querySelector("ha-expansion-panel .source-item:not(.attributes *)")).toBeNull();
     expect(rendered).toEqual([]);
+    await press("pick_value: source_value");
+    expect(box("source_value").value).toBeUndefined();
+    await press("template: source_value");
+    expect(editor().value).toBe("{{ value.amount * 2 }}");
   });
 });
 
@@ -697,11 +813,261 @@ describe("completeSource", () => {
   });
 });
 
+describe("which prices are published", () => {
+  const DAY = 86400;
+  const MARKET = '{{ value.source | default(none) in ["market"] }}';
+  const SOURCES: ItemKinds = {
+    name: "source",
+    sections: [
+      { value: "market", start: DAY, end: 2 * DAY },
+      { value: "forecast", start: 2 * DAY, end: 8 * DAY + 3600 },
+    ],
+  };
+  const FINAL: ItemKinds = {
+    name: "final",
+    sections: [
+      { value: true, start: DAY, end: 2 * DAY },
+      { value: false, start: 3 * DAY, end: 4 * DAY },
+      { value: true, start: 4 * DAY, end: 5 * DAY },
+    ],
+  };
+  /** The first and last time {@link described} gives. */
+  const [START, END] = ["Jan 1 1:00 AM", "Jan 1 2:00 AM"];
+  const ONE: ItemKinds = { name: "currency", sections: [{ value: "EUR", start: 0, end: DAY }] };
+  const saved = (): unknown => {
+    const value = onChange.mock.lastCall?.[0];
+    return value?.type === "entity" ? value.attributes?.["sensor.a"] : undefined;
+  };
+  const sections = (): Element[] => Array.from(container.querySelectorAll(".timeline-section"));
+  /** Each section's name, how it is marked, and the times below it. */
+  const timeline = (): string[] =>
+    sections().map((section) =>
+      [
+        section.querySelector(".timeline-name")?.textContent,
+        section.querySelector(".timeline-kind")?.className.split(" ")[1],
+        ...Array.from(section.querySelectorAll(".timeline-times span")).map((time) => time.textContent),
+      ].join("|")
+    );
+  const mark = async (index: number, value: string): Promise<void> => {
+    await act(() => {
+      sections()
+        [index]?.querySelector("ha-selector")
+        ?.dispatchEvent(new CustomEvent("value-changed", { detail: { value }, bubbles: true, composed: true }));
+    });
+    await settle();
+  };
+
+  it("are all of them unless the source says otherwise", async () => {
+    series = { kinds: { "sensor.a": [ONE] } };
+    await show({ "sensor.a": SOURCE });
+    expect(container.querySelector(".source-use")?.textContent).toBe("use_base · about_base");
+    await press("edit Source A");
+    expect(box("mark_as")).toMatchObject({
+      value: "published",
+      selector: { select: { options: [{ label: "prices_published" }, { label: "prices_estimated" }] } },
+    });
+    // One kind has one section, from the sensor's first time to its last
+    expect(timeline()).toEqual([`kinds_all|published|${START}|${END}`]);
+    expect(container.querySelector(".source-type .source-item")?.textContent).toBe("kinds_one");
+    await press("save");
+    expect(saved()).toEqual(SOURCE);
+  });
+
+  it("are asked only of a price", async () => {
+    series = { kinds: { "sensor.a": [SOURCES] } };
+    await show({ "sensor.a": SOURCE }, { preview: { output_type: "power", boundaries: false, non_negative: false } });
+    await press("edit Source A");
+    expect(timeline()).toEqual([]);
+    expect(button("save").disabled).toBe(false);
+  });
+
+  it("are none of a source that estimates them", async () => {
+    await show({ "sensor.a": SOURCE });
+    await press("edit Source A");
+    await mark(0, "estimated");
+    expect(timeline()).toEqual([`kinds_all|estimated|${START}|${END}`]);
+    await press("save");
+    expect(saved()).toEqual({ ...SOURCE, published: "{{ false }}" });
+  });
+
+  it("are marked in a timeline of a new source once it can be read, each kind by the user", async () => {
+    series = { kinds: { "sensor.a": [ONE, SOURCES] } };
+    await show({});
+    await press("build_from_sensors");
+    await fill("source_sensor", "sensor.a");
+    expect(timeline()).toEqual([]);
+    await fillSource();
+    expect(timeline()).toEqual(["market|unmarked|Jan 2", "forecast|unmarked|Jan 3|Jan 9 1:00 AM"]);
+    expect(container.querySelector(".source-type .source-item")?.textContent).toBe(
+      "kinds_named list_and market forecast"
+    );
+    expect(container.querySelector(".source-type b")?.textContent).toBe("list_and market forecast");
+    expect(button("add").disabled).toBe(true);
+
+    await mark(1, "estimated");
+    expect(button("add").disabled).toBe(true);
+    // What is not marked yet does not keep the series from being described
+    expect(callWS.mock.lastCall?.[0]).toMatchObject({ attributes: { "sensor.a": SOURCE } });
+    await mark(0, "published");
+    expect(timeline()).toEqual(["market|published|Jan 2", "forecast|estimated|Jan 3|Jan 9 1:00 AM"]);
+    await press("add");
+    expect(saved()).toEqual({ ...SOURCE, published: MARKET });
+  });
+
+  it("are marked for a new source also when they are all of one kind", async () => {
+    await show({});
+    await press("build_from_sensors");
+    await fill("source_sensor", "sensor.a");
+    await fillSource();
+    expect(timeline()).toEqual([`kinds_all|unmarked|${START}|${END}`]);
+    expect(button("add").disabled).toBe(true);
+    await mark(0, "estimated");
+    await press("add");
+    expect(saved()).toEqual({ ...SOURCE, published: "{{ false }}" });
+  });
+
+  it("have a timeline without times while the sensor cannot be read", async () => {
+    reports["sensor.a"] = described({ error: { key: "source_unavailable", placeholders: {} }, pieces: [] });
+    series = { kinds: {} };
+    await show({ "sensor.a": SOURCE });
+    await press("edit Source A");
+    expect(timeline()).toEqual(["kinds_all|published|"]);
+  });
+
+  it("are marked also before the role next to other sources is chosen", async () => {
+    series = { kinds: { "sensor.b": [SOURCES] } };
+    await show({ "sensor.a": SOURCE });
+    await press("add_source");
+    await fill("source_sensor", "sensor.b");
+    await fillSource();
+    expect(box("source_role").value).toBeUndefined();
+    // Read by itself, as what it does with the other source is not known yet
+    expect(callWS.mock.lastCall?.[0]).toMatchObject({ attributes: { "sensor.b": SOURCE } });
+    expect(Object.keys(callWS.mock.lastCall?.[0]["attributes"] as object)).toEqual(["sensor.b"]);
+    expect(container.querySelector("ha-dialog .source-reads, .source-dialog .source-reads")).not.toBeNull();
+    await mark(0, "published");
+    await mark(1, "estimated");
+    expect(button("add").disabled).toBe(true);
+    await fill("source_role", "append");
+    await fill("source_role", undefined);
+    expect(timeline()).toHaveLength(2);
+    expect(button("add").disabled).toBe(true);
+    await fill("source_role", "append");
+    await press("add");
+    expect(onChange.mock.lastCall?.[0]).toMatchObject({
+      attributes: { "sensor.a": SOURCE, "sensor.b": { ...APPENDED, published: MARKET } },
+    });
+  });
+
+  it("are shown as they were saved, and change with the marks", async () => {
+    series = { kinds: { "sensor.a": [SOURCES] } };
+    await show({ "sensor.a": { ...SOURCE, published: MARKET } });
+    await press("edit Source A");
+    expect(timeline()).toEqual(["market|published|Jan 2", "forecast|estimated|Jan 3|Jan 9 1:00 AM"]);
+    expect(button("save").disabled).toBe(false);
+    await mark(0, "estimated");
+    await press("save");
+    expect(saved()).toEqual({ ...SOURCE, published: "{{ false }}" });
+    await press("edit Source A");
+    await mark(1, "published");
+    // A kind the sensor adds later was never marked, so it is not in the list
+    await press("save");
+    expect(saved()).toEqual({ ...SOURCE, published: '{{ value.source | default(none) in ["market","forecast"] }}' });
+  });
+
+  it.each([
+    [undefined, "published"],
+    ["{{ false }}", "estimated"],
+  ])("are the same for every kind of a source saved as a whole", async (published, expected) => {
+    series = { kinds: { "sensor.a": [SOURCES] } };
+    const source = { ...SOURCE, ...(published === undefined ? {} : { published }) };
+    await show({ "sensor.a": source });
+    await press("edit Source A");
+    expect(timeline()).toEqual([`market|${expected}|Jan 2`, `forecast|${expected}|Jan 3|Jan 9 1:00 AM`]);
+    await press("save");
+    expect(saved()).toEqual(source);
+  });
+
+  it("are marked together for a kind that comes back", async () => {
+    series = { kinds: { "sensor.a": [FINAL] } };
+    await show({ "sensor.a": { ...SOURCE, published: "{{ false }}" } });
+    await press("edit Source A");
+    await mark(2, "published");
+    expect(timeline()).toEqual(["true|published|Jan 2|Jan 3", "false|estimated|Jan 4", "true|published|Jan 5|Jan 6"]);
+    await press("save");
+    expect(saved()).toEqual({ ...SOURCE, published: "{{ value.final | default(none) in [true] }}" });
+  });
+
+  it("are told apart by the name the user picks when there are several", async () => {
+    series = { kinds: { "sensor.a": [SOURCES, FINAL] } };
+    await show({ "sensor.a": { ...SOURCE, published: MARKET } });
+    await press("edit Source A");
+    expect(box("kinds_by")).toMatchObject({ value: "source", selector: { select: { options: ["source", "final"] } } });
+    await fill("kinds_by", "final");
+    expect(timeline().map((section) => section.split("|")[1])).toEqual(["unmarked", "unmarked", "unmarked"]);
+    expect(button("save").disabled).toBe(true);
+    await fill("kinds_by", "source");
+    expect(button("save").disabled).toBe(false);
+    await fill("kinds_by", "source");
+    await press("save");
+    expect(saved()).toEqual({ ...SOURCE, published: MARKET });
+  });
+
+  it.each([
+    [[], ["market|published|"]],
+    [
+      [{ name: "source", sections: [SOURCES.sections[1]!] }],
+      ["forecast|estimated|Jan 3|Jan 9 1:00 AM", "market|published|"],
+    ],
+  ])("keep a marked kind while the sensor does not have it", async (kinds, expected) => {
+    series = { kinds: { "sensor.a": kinds } };
+    await show({ "sensor.a": { ...SOURCE, published: MARKET } });
+    await press("edit Source A");
+    expect(timeline()).toEqual(expected);
+    await press("save");
+    expect(saved()).toEqual({ ...SOURCE, published: MARKET });
+  });
+
+  it("are asked again when the source gets another sensor", async () => {
+    series = { kinds: { "sensor.a": [SOURCES], "sensor.b": [SOURCES] } };
+    await show({ "sensor.a": { ...SOURCE, published: MARKET } });
+    await press("edit Source A");
+    await fill("source_sensor", "sensor.b");
+    expect(timeline().map((section) => section.split("|")[1])).toEqual(["unmarked", "unmarked"]);
+    expect(button("save").disabled).toBe(true);
+  });
+
+  it.each([
+    [[false], "source_estimated"],
+    [[true, false], "source_both"],
+  ])("are named on the source's line", async (published, name) => {
+    const [piece] = described().pieces;
+    reports["sensor.a"] = described({ pieces: published.map((is) => ({ ...piece!, published: is })) });
+    await show({ "sensor.a": SOURCE });
+    expect(container.querySelector(".source-use")?.textContent).toBe(`use_base · ${name} · about_base`);
+  });
+
+  const [piece] = described().pieces;
+  it.each([
+    [{ published_until: 0, pieces: [piece!, { ...piece!, published: false }] }, "published_until_estimated"],
+    [{ published_until: 0 }, "published_until"],
+    [{ published_until: null }, "published_never"],
+    [{}, "about_base"],
+  ])("say until when", async (more, expected) => {
+    series = more;
+    await show({ "sensor.a": SOURCE });
+    const lines = Array.from(container.querySelectorAll(".source-use"));
+    expect(lines.at(-1)?.textContent).toMatch(new RegExp(`${expected}( |$)`));
+    expect(container.querySelectorAll(".series-line.estimated")).toHaveLength("pieces" in more ? 1 : 0);
+  });
+});
+
 describe("graphGeometry", () => {
   it("scales every piece to the whole series, down to zero", () => {
     const geometry = graphGeometry([
       {
         source: "a",
+        published: true,
         points: [
           [0, 1],
           [50, 1],
@@ -709,6 +1075,7 @@ describe("graphGeometry", () => {
       },
       {
         source: "b",
+        published: false,
         points: [
           [50, 2],
           [100, 2],
@@ -716,8 +1083,8 @@ describe("graphGeometry", () => {
       },
     ]);
     expect(geometry.lines).toEqual([
-      { source: "a", points: "0.0,40.0 300.0,40.0" },
-      { source: "b", points: "300.0,4.0 600.0,4.0" },
+      { source: "a", published: true, points: "0.0,40.0 300.0,40.0" },
+      { source: "b", published: false, points: "300.0,4.0 600.0,4.0" },
     ]);
     expect([geometry.start, geometry.end, geometry.min, geometry.max, geometry.zero]).toEqual([0, 100, 1, 2, 76]);
   });

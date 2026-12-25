@@ -1,14 +1,15 @@
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import { useSourcesReport } from "./sources-report";
-import type { Sources, SourcesConfig } from "./sources-report";
+import type { SourceReport, Sources, SourcesConfig, Span } from "./sources-report";
 import { USES, appliedBefore } from "./source-text";
 import type { SourceText } from "./source-text";
 import { SeriesGraph } from "./SeriesGraph";
-import { HaDialog, HaSelector } from "./ha-elements";
+import { HaDialog, HaExpansionPanel, HaSelector } from "./ha-elements";
 import { ItemBox } from "./ItemBox";
-import { firstItem, firstItemTemplate, itemNames, itemText } from "./item-template";
+import { SourceType } from "./SourceType";
+import { firstItem, firstItemTemplate, itemNames, itemText, pickedName } from "./item-template";
 import { SourceMessages } from "./SourceMessages";
 import type { SelectorHass, SourceAttributes, Translate } from "./types";
 
@@ -17,17 +18,24 @@ const MODES = ["linear", "previous", "next", "nearest"] as const;
 /** What is filled in so far. */
 type Draft = Partial<SourceAttributes>;
 
-/** The source a draft describes, once every box but End is filled in. */
+/** Whether every box that says how to read the values is filled in, besides the end, which can be left empty. */
+function hasValues({ attribute = [], time = "", value = "", unit = "", interpolation = "" }: Draft): boolean {
+  return attribute.length > 0 && [time, value, unit, interpolation].every((text) => text.trim() !== "");
+}
+
+/** The source a draft describes, once every box it needs to read the values is filled in. */
 export function completeSource(draft: Draft): SourceAttributes | null {
   const { attribute = [], time = "", end = "", value = "", unit = "", interpolation = "", use_as: useAs } = draft;
-  if (attribute.length === 0 || [time, value, unit, interpolation].some((text) => text.trim() === "")) {
-    return null;
-  }
-  if (useAs === undefined) {
+  const { published } = draft;
+  if (!hasValues(draft) || useAs === undefined) {
     return null;
   }
   const source: SourceAttributes = { attribute, time, value, unit, interpolation, use_as: useAs };
-  return end.trim() === "" ? source : { ...source, end };
+  return {
+    ...source,
+    ...(end.trim() === "" ? {} : { end }),
+    ...(published === undefined || published === "" ? {} : { published }),
+  };
 }
 
 /** The options with those chosen before that are not offered now, so that they show. */
@@ -74,6 +82,13 @@ function ownEntities(hass: SelectorHass | null): string[] {
   );
 }
 
+/** From when to when a sensor has values. */
+function wholeOf(source: SourceReport | undefined): Span | undefined {
+  const times = (source?.pieces ?? []).flatMap(({ points }) => points.map(([time]) => time));
+  const [start, end] = [times[0], times.at(-1)];
+  return start === undefined || end === undefined ? undefined : [start, end];
+}
+
 export interface SourceDialogProps {
   config: SourcesConfig;
   hass: SelectorHass | null;
@@ -94,23 +109,34 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
   const alone = others.length === 0;
   const [entityId, setEntityId] = useState(editing ?? "");
   const [draft, setDraft] = useState<Draft>({
-    ...(editing === null ? {} : sources[editing]),
+    // A new source's prices are not marked yet
+    ...(editing === null ? { published: "" } : sources[editing]),
     ...(alone ? { use_as: "base" } : {}),
   });
 
   const source = entityId === "" ? null : completeSource(draft);
   // The source in its place among the others, as saving would leave them
-  const drafted = source === null ? {} : replaceSource(sources, editing, entityId, source);
+  // or by itself while its role among them is not chosen
+  const read = entityId === "" ? null : completeSource({ ...draft, use_as: draft.use_as ?? "base" });
+  const drafted =
+    read === null ? {} : source === null ? { [entityId]: read } : replaceSource(sources, editing, entityId, source);
   const { report, error, current } = useSourcesReport(hass, config, drafted);
-  const described = source === null ? undefined : report?.sources[entityId];
-  const before = source === null ? others : appliedBefore(drafted, entityId);
-  const ready = source !== null && current && described !== undefined && described.error === undefined;
+  const described = read === null ? undefined : report?.sources[entityId];
+  const before = read === null ? others : appliedBefore(drafted, entityId);
+  const kinds = report?.kinds[entityId];
+  const isPrice = config.preview.output_type === "price";
+  const marked = !isPrice || draft.published !== "";
+  const ready = marked && source !== null && current && described !== undefined && described.error === undefined;
 
   const attributes = hass?.states[entityId]?.attributes ?? {};
   const lists = Object.keys(attributes).filter(
     (name) => typeof attributes[name] === "object" && attributes[name] !== null
   );
-  const listed = draft.attribute?.find((name) => firstItem(attributes[name]) !== undefined);
+  // While the chosen lists are empty, another of the sensor's lists shows what their items will have
+  const chosen = draft.attribute ?? [];
+  const listed =
+    chosen.find((name) => firstItem(attributes[name]) !== undefined) ??
+    (chosen.length === 0 ? undefined : lists.find((name) => itemNames(firstItem(attributes[name])).length > 0));
   const item = listed === undefined ? undefined : firstItem(attributes[listed]);
   const names = itemNames(item);
 
@@ -147,12 +173,32 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
           : (template) => firstItemTemplate(entityId, listed, !Array.isArray(attributes[listed]), template)
       }
       unit={unit}
-      showError={source === null}
+      showError={read === null}
       onChange={(template) => setDraft((old) => ({ ...old, [key]: template }) as Draft)}
     />
   );
   const dropdown = (options: unknown[]): Record<string, unknown> => ({ select: { options, mode: "dropdown" } });
   const mode = MODES.find((name) => name === draft.interpolation);
+  const asksUse = entityId !== "" && !alone;
+
+  // Settings that are missing or wrong stay in view
+  const needsValues = !hasValues(draft) || described?.error !== undefined;
+  const [open, setOpen] = useState(editing === null);
+  useEffect(() => {
+    if (needsValues) {
+      setOpen(true);
+    }
+  }, [needsValues]);
+  const nameOf = (template = ""): string =>
+    names.find((name) => name.template === template)?.name ??
+    pickedName(template) ??
+    t("input.options.source_template");
+  const summary = [
+    chosen.join(", "),
+    `${nameOf(draft.time)}, ${nameOf(draft.value)}`,
+    draft.unit,
+    draft.interpolation,
+  ].join(" · ");
 
   return (
     <HaDialog
@@ -179,66 +225,99 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
       }
     >
       <div class="source-form">
-        <HaSelector
-          hass={hass}
-          selector={{ entity: { filter: [{ domain: "sensor" }], exclude_entities: [...others, ...ownEntities(hass)] } }}
-          label={t("input.options.source_sensor")}
-          value={entityId}
-          onChange={(value) => setEntityId(typeof value === "string" ? value : "")}
-        />
-        {entityId !== "" && (
-          <>
-            {!alone &&
+        <div>
+          <div class="source-sensor">
+            <HaSelector
+              hass={hass}
+              selector={{
+                entity: { filter: [{ domain: "sensor" }], exclude_entities: [...others, ...ownEntities(hass)] },
+              }}
+              label={t("input.options.source_sensor")}
+              value={entityId}
+              onChange={(value) => {
+                setEntityId(typeof value === "string" ? value : "");
+                // Another sensor has other kinds of prices
+                setDraft((old) => ({ ...old, published: "" }));
+              }}
+            />
+            {asksUse &&
               box(
                 "use_as",
-                t("input.options.source_use_as"),
-                dropdown(USES.map((use) => ({ value: use, label: t(`input.options.use_${use}`) }))),
-                draft.use_as === undefined ? "" : text.use(draft.use_as, described, before)
+                t("input.options.source_role"),
+                dropdown(USES.map((use) => ({ value: use, label: t(`input.options.use_${use}`) })))
               )}
-            <AttributeChoice
-              label={t("input.options.source_attribute")}
-              names={withChosen(lists, draft.attribute)}
-              empty={lists.filter((name) => firstItem(attributes[name]) === undefined)}
-              t={t}
-              chosen={draft.attribute ?? []}
-              onChange={(attribute) => setDraft((old) => ({ ...old, attribute }))}
-            />
-            <div class="source-row">
-              {itemBox("time", t("input.options.source_time"))}
-              {itemBox("end", t("input.options.source_end"))}
-            </div>
-            {itemBox("value", t("input.options.source_value"), draft.unit)}
-            <div class="source-row">
-              {box(
-                "unit",
-                t("input.options.source_unit"),
-                dropdown(withChosen(config.units, draft.unit === undefined ? [] : [draft.unit]))
-              )}
-              {box(
-                "interpolation",
-                t("input.options.source_interpolation"),
-                dropdown([...MODES]),
-                mode === undefined ? "" : t(`input.options.interpolation_${mode}`)
-              )}
-            </div>
-            {source !== null && (
+          </div>
+          {asksUse && draft.use_as !== undefined && (
+            <div class="helper source-about">{text.use(draft.use_as, described, before)}</div>
+          )}
+        </div>
+        {entityId !== "" && (
+          <>
+            <HaExpansionPanel
+              header={t("input.options.source_values")}
+              secondary={open ? "" : summary}
+              expanded={open}
+              collapsible={!needsValues}
+              onToggle={setOpen}
+            >
+              <div class="source-values">
+                <AttributeChoice
+                  label={t("input.options.source_attribute")}
+                  names={withChosen(lists, draft.attribute)}
+                  empty={lists.filter((name) => firstItem(attributes[name]) === undefined)}
+                  t={t}
+                  chosen={chosen}
+                  onChange={(attribute) => setDraft((old) => ({ ...old, attribute }))}
+                />
+                <div class="source-row">
+                  {itemBox("time", t("input.options.source_time"))}
+                  {itemBox("end", t("input.options.source_end"))}
+                </div>
+                {itemBox("value", t("input.options.source_value"), draft.unit)}
+                <div class="source-row">
+                  {box(
+                    "unit",
+                    t("input.options.source_unit"),
+                    dropdown(withChosen(config.units, draft.unit === undefined ? [] : [draft.unit]))
+                  )}
+                  {box(
+                    "interpolation",
+                    t("input.options.source_interpolation"),
+                    dropdown([...MODES]),
+                    mode === undefined ? "" : t(`input.options.interpolation_${mode}`)
+                  )}
+                </div>
+              </div>
+            </HaExpansionPanel>
+            {isPrice && (kinds !== undefined || draft.published !== "") && (
+              <SourceType
+                // Other kinds are marked anew, as far as they were not
+                key={JSON.stringify([
+                  entityId,
+                  kinds?.map(({ name, sections }) => [name, ...new Set(sections.map(({ value }) => value))]),
+                ])}
+                hass={hass}
+                t={t}
+                text={text}
+                color={color}
+                kinds={kinds ?? []}
+                whole={wholeOf(described)}
+                published={draft.published}
+                onChange={(published) => setDraft((old) => ({ ...old, published }) as Draft)}
+              />
+            )}
+            {read !== null && (
               <>
                 {described !== undefined && described.error === undefined && (
                   <div class="source-reads">{text.reads(described)}</div>
                 )}
-                <SourceMessages report={described} source={source} before={before} text={text} />
+                <SourceMessages report={described} source={read} before={before} text={text} />
                 {error !== "" && (
                   <div class="message error" role="alert">
                     {t("input.options.error_preview", { error })}
                   </div>
                 )}
-                {described !== undefined && described.points.length > 0 && (
-                  <SeriesGraph
-                    pieces={[{ source: entityId, points: described.points }]}
-                    colors={{ [entityId]: color }}
-                    text={text}
-                  />
-                )}
+                <SeriesGraph pieces={described?.pieces ?? []} colors={{ [entityId]: color }} text={text} />
               </>
             )}
           </>

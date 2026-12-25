@@ -14,6 +14,9 @@ const MAX_SPELLED_OUT = 3;
 /** Every way to use a source, in the order they are offered. */
 export const USES: readonly SourceUse[] = ["base", "append", "fill_gaps", "average"];
 
+/** The boxes a failing template can be in, besides End. */
+const BOXES = ["source_time", "source_value", "source_type"] as const;
+
 /** Writes what the integration reports about a field's sources in the user's words. */
 export class SourceText {
   constructor(
@@ -48,6 +51,12 @@ export class SourceText {
     const time = formatTime(seconds * 1000, format);
     // A 24-hour clock reads 00:00, as Home Assistant writes it
     return `${this.day(seconds)} ${format.hour12 === false ? time.padStart(5, "0") : time}`;
+  }
+
+  /** A date, with the time when it is not midnight. */
+  moment(seconds: number): string {
+    const midnight = formatTime(seconds * 1000, { ...this.format(), hour12: false });
+    return /^0?0:00$/.test(midnight) ? this.day(seconds) : this.time(seconds);
   }
 
   /** A value with the field's unit. */
@@ -106,7 +115,8 @@ export class SourceText {
   /** Why a source cannot be read, naming the box when a template is to blame. */
   error(error: SourceError, source: SourceAttributes): string {
     const { template, ...placeholders } = error.placeholders;
-    const box = template === source.time ? "source_time" : template === source.value ? "source_value" : "source_end";
+    const boxes = { source_time: source.time, source_value: source.value, source_type: source.published } as const;
+    const box = BOXES.find((name) => template !== undefined && boxes[name] === template) ?? "source_end";
     // The integration's keys for these are the ones it raises, which its tests hold against the texts
     const translate = this.t as (key: string, values: Record<string, string>) => string;
     return translate(`input.options.error_${error.key}`, {

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { firstItem, firstItemTemplate, itemNames, itemText, nameExpression } from "./item-template";
+import {
+  firstItem,
+  firstItemTemplate,
+  itemNames,
+  itemText,
+  nameExpression,
+  pickedName,
+  publishedKinds,
+  publishedTemplate,
+} from "./item-template";
 
 describe("firstItem", () => {
   it.each([
@@ -49,6 +58,25 @@ describe("nameExpression", () => {
   });
 });
 
+describe("pickedName", () => {
+  it.each(["price", "price-low", "10", "values"])("knows %s from the template that was picked for it", (name) => {
+    expect(pickedName(itemNames({ [name]: 1 })[0]?.template)).toBe(name);
+  });
+
+  it.each([
+    [undefined],
+    [""],
+    ["{{ value.price * 2 }}"],
+    ["{{ value.price }}x"],
+    ["{{ value.price.low }}"],
+    ['{{ value["price"]["low"] }}'],
+    // A method of the item, not one of its names
+    ["{{ value.items }}"],
+  ])("has none for %s", (template) => {
+    expect(pickedName(template)).toBeNull();
+  });
+});
+
 describe("firstItemTemplate", () => {
   it("gives the template the first item of a list or table", () => {
     expect(firstItemTemplate("sensor.a", "raw", false, "{{ value.x }}")).toBe(
@@ -57,5 +85,24 @@ describe("firstItemTemplate", () => {
     expect(firstItemTemplate("sensor.a", "watts", true, "{{ value.time }}")).toBe(
       '{% set value = dict(zip(["time", "value"], (state_attr("sensor.a", "watts").items() | list)[0])) %}{{ value.time }}'
     );
+  });
+});
+
+describe("the template for published items", () => {
+  it.each([
+    ["source", ["market"], '{{ value.source | default(none) in ["market"] }}'],
+    ["price-type", ["final", "it's"], '{{ value["price-type"] | default(none) in ["final","it\'s"] }}'],
+    ["final", [true], "{{ value.final | default(none) in [true] }}"],
+  ])("says for which values of %s they are", (name, values, template) => {
+    expect(publishedTemplate(name, values)).toBe(template);
+    expect(publishedKinds(template)).toEqual({ name, values });
+  });
+
+  it("has none when no kind is published", () => {
+    expect(publishedTemplate("source", [])).toBe("{{ false }}");
+  });
+
+  it.each([[undefined], [""], ["{{ false }}"], ["{{ value.source }}"]])("is not %s", (template) => {
+    expect(publishedKinds(template)).toBeNull();
   });
 });

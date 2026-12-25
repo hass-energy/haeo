@@ -19,8 +19,10 @@ from custom_components.haeo.core.data.loader.attribute_sources import (
     find_reading,
     keep_reading,
     load_attribute_sources,
+    load_published_until,
     merge_captured_states,
     read_attributes,
+    tells_published,
 )
 from custom_components.haeo.core.data.loader.config_loader import load_fused_sensors
 from custom_components.haeo.core.data.loader.extractors.haeo import InterpolationMode
@@ -409,3 +411,96 @@ def test_captured_states_of_one_kind_stay_as_they_are() -> None:
     merged = merge_captured_states([{MAPPED: kept}, {MAPPED: kept, OTHER: plain}])
 
     assert merged == {MAPPED: kept, OTHER: plain}
+
+
+def _market_until(items: list[dict[str, object]], count: int) -> list[dict[str, object]]:
+    """Return items of which the first ``count`` say they are published."""
+    return [{**item, "sure": index < count} for index, item in enumerate(items)]
+
+
+TELLS_PUBLISHED: SourceAttributes = {**SOURCE, "published": "{{ value.sure }}"}
+
+
+def _published_hours(
+    sources: Mapping[str, tuple[SourceAttributes, object]], *, output_type: OutputType = OutputType.PRICE
+) -> float | None:
+    """Return how many hours an input made from the sources is published, from the first on."""
+    value = as_entity_value(list(sources), attributes={eid: source for eid, (source, _) in sources.items()})
+    # Captured states are replayed from JSON
+    states = {
+        eid: json.loads(json.dumps(_state(source, items, eid).attributes)) for eid, (source, items) in sources.items()
+    }
+    sm = FakeStateMachine({eid: FakeEntityState(eid, "7", attributes) for eid, attributes in states.items()})
+    until = load_published_until(sm, value, output_type=output_type, now=START.timestamp())
+    return None if until is None else (until - START.timestamp()) / 3600
+
+
+@pytest.mark.parametrize(
+    ("mode", "hours"),
+    [
+        pytest.param("previous", 2, id="previous"),
+        # Between a published value and an estimated one, a straight line is estimated
+        pytest.param("linear", 1, id="linear"),
+        pytest.param("next", 1, id="next"),
+        pytest.param("nearest", 1.5, id="nearest"),
+    ],
+)
+def test_a_value_is_as_published_as_the_items_it_comes_from(mode: str, hours: float) -> None:
+    """Of four items the first two are published, which each interpolation mode uses in its own way."""
+    source: SourceAttributes = {**TELLS_PUBLISHED, "interpolation": mode}
+
+    assert _published_hours({MAPPED: (source, _market_until(_items(1, 2, 3, 4), 2))}) == hours
+
+
+def test_energy_per_period_keeps_what_is_published() -> None:
+    """Reading energy as mean power keeps which values are published."""
+    source: SourceAttributes = {**TELLS_PUBLISHED, "unit": ENERGY_PER_PERIOD_UNIT}
+
+    items = _market_until(_items(1, 2, 3, 4), 3)
+
+    assert _published_hours({MAPPED: (source, items)}, output_type=OutputType.POWER) == 3
+
+
+def test_known_prices_growing_move_until_when_they_are_published() -> None:
+    """A mixed list after known prices adds the published values it has beyond them, and the rest is estimated."""
+    mixed: tuple[SourceAttributes, object] = (
+        {**TELLS_PUBLISHED, "use_as": "append"},
+        _market_until(_items(*range(8)), 3),
+    )
+
+    assert _published_hours({MAPPED: (SOURCE, _items(1, 2)), OTHER: mixed}) == 3
+    assert _published_hours({MAPPED: (SOURCE, _items(1, 2, 3, 4, 5)), OTHER: mixed}) == 5
+
+
+def test_saying_which_values_are_published_changes_no_value() -> None:
+    """The optimizer reads the same whatever a source says about its values."""
+    items = _market_until(_items(1, 2, 3, 4), 2)
+    after = _items(*range(8))
+
+    plain = _fused({MAPPED: (SOURCE, items), OTHER: ({**SOURCE, "use_as": "average"}, after)}, 8)
+    marked = _fused(
+        {
+            MAPPED: (TELLS_PUBLISHED, items),
+            OTHER: (
+                {**SOURCE, "use_as": "average", "published": "{{ value.sure }}"},
+                [{**item, "sure": False} for item in after],
+            ),
+        },
+        8,
+    )
+
+    assert marked == plain
+
+
+def test_only_inputs_that_say_so_tell_what_is_published() -> None:
+    """One source saying which values are published is enough for the input."""
+    assert not tells_published(as_entity_value([MAPPED]))
+    assert not tells_published(as_entity_value([MAPPED], attributes={MAPPED: SOURCE}))
+    assert tells_published(as_entity_value([MAPPED, OTHER], attributes={MAPPED: SOURCE, OTHER: TELLS_PUBLISHED}))
+
+
+def test_a_sensor_without_a_reading_is_not_published() -> None:
+    """Without the sensor nothing is published."""
+    value = as_entity_value([MAPPED], attributes={MAPPED: TELLS_PUBLISHED})
+
+    assert load_published_until(FakeStateMachine({}), value, output_type=OutputType.PRICE, now=0) is None

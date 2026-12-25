@@ -54,10 +54,16 @@ const REPORT: SourceReport = {
     { start: START, seconds: 900 },
     { start: START + 1800, seconds: HOUR },
   ],
-  points: [
-    [START, 0.18],
-    [START + 1800, 0.36],
-    [START + DAY, 0.2],
+  pieces: [
+    {
+      source: "a",
+      published: true,
+      points: [
+        [START, 0.18],
+        [START + 1800, 0.36],
+        [START + DAY, 0.2],
+      ],
+    },
   ],
   used: [[START, START + DAY]],
   warnings: [],
@@ -132,6 +138,13 @@ describe("SourceText", () => {
     expect(failing(SOURCE.time)).toBe('Time gives "soon" for item 3, which is not a date and time.');
     expect(failing(SOURCE.end ?? "")).toMatch(/^End \(optional\) gives/);
     expect(failing(SOURCE.value)).toMatch(/^Value gives/);
+    const published = "{{ value.broken }}";
+    expect(
+      text.error(
+        { key: "source_template_failed", placeholders: { template: published, item: "1", error: "no" } },
+        { ...SOURCE, published }
+      )
+    ).toContain("Source type");
   });
 });
 

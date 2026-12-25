@@ -153,7 +153,8 @@ def test_sources_preview_describes_what_the_sensors_make(hass: HomeAssistant) ->
     """The answer has each sensor's values, when it is used, and the series they make in the field's unit."""
     first, second, third = TIMES
     hass.states.async_set("sensor.base", "9", {"items": [{"at": first, "watts": 1000}]})
-    hass.states.async_set("sensor.more", "9", {"items": [{"at": first, "watts": 1}, {"at": second, "watts": 2000}]})
+    more = [{"at": first, "watts": 1, "from": "meter"}, {"at": second, "watts": 2000, "from": "model"}]
+    hass.states.async_set("sensor.more", "9", {"items": more})
 
     connection = _sources_preview(hass, {"sensor.more": {**SOURCE, "use_as": "append"}, "sensor.base": SOURCE})
 
@@ -161,9 +162,14 @@ def test_sources_preview_describes_what_the_sensors_make(hass: HomeAssistant) ->
     assert report["sources"]["sensor.more"]["used"] == [(second, third)]
     assert report["sources"]["sensor.more"]["count"] == 2
     assert report["pieces"] == [
-        {"source": "sensor.base", "points": [(first, 1.0), (second, 1.0)]},
-        {"source": "sensor.more", "points": [(second, 2.0), (third, 2.0)]},
+        {"source": "sensor.base", "points": [(first, 1.0), (second, 1.0)], "published": True},
+        {"source": "sensor.more", "points": [(second, 2.0), (third, 2.0)], "published": True},
     ]
+    sections = [
+        {"value": "meter", "start": first, "end": second},
+        {"value": "model", "start": second, "end": third},
+    ]
+    assert report["kinds"] == {"sensor.base": [], "sensor.more": [{"name": "from", "sections": sections}]}
 
 
 @pytest.mark.parametrize(
@@ -190,6 +196,7 @@ def test_sources_preview_says_what_is_wrong_with_a_sensor(
     # The element names the box from the template
     assert set(INPUT_STRINGS[f"error_{key}"]) <= {*error["placeholders"], "box"}
     assert report["pieces"] == []
+    assert not any(report["kinds"].values())
 
 
 def test_sources_preview_needs_a_hub(hass: HomeAssistant) -> None:

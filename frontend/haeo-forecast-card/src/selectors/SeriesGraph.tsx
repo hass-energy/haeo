@@ -9,7 +9,7 @@ const PAD = 4;
 
 /** Each piece's line, scaled to the plot, and the plot's range and zero line. */
 export function graphGeometry(pieces: SeriesPiece[]): {
-  lines: { source: string; points: string }[];
+  lines: { source: string; published: boolean; points: string }[];
   zero: number;
   start: number;
   end: number;
@@ -30,6 +30,7 @@ export function graphGeometry(pieces: SeriesPiece[]): {
   return {
     lines: pieces.map((piece) => ({
       source: piece.source,
+      published: piece.published,
       points: piece.points.map(([time, value]) => `${x(time).toFixed(1)},${y(value).toFixed(1)}`).join(" "),
     })),
     zero: y(0),
@@ -40,7 +41,7 @@ export function graphGeometry(pieces: SeriesPiece[]): {
   };
 }
 
-/** A series from its start to its end, each source in its own color. */
+/** A series from its start to its end, each source in its own color and estimated values dashed. */
 export function SeriesGraph({
   pieces,
   colors,
@@ -59,7 +60,12 @@ export function SeriesGraph({
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
         <line class="plot-zero" x1={0} x2={WIDTH} y1={zero} y2={zero} />
         {lines.map((line, index) => (
-          <polyline key={index} class="series-line" style={{ stroke: colors[line.source] }} points={line.points} />
+          <polyline
+            key={index}
+            class={line.published ? "series-line" : "series-line estimated"}
+            style={{ stroke: colors[line.source] }}
+            points={line.points}
+          />
         ))}
       </svg>
       <div class="series-axis">

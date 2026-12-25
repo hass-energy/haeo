@@ -240,6 +240,13 @@ Such an input skips format detection.
     The rules are the `RULES` registry in [`core/data/util/series_segments.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/data/util/series_segments.py), which work on periods rather than points, so sources with different steps combine without resampling.
 3. The combined series goes through the same fusing as any other forecast.
 
+A price source can also say which of its values are `published`, with a template that gives `True` for a published item; without one, all of them are.
+The answer is read with each item and carried by the `Segment`, so the rules in `series_segments.py` decide what is published in the combined series.
+A value made from several items or sources is published only when all of them are.
+`published_until()` gives the time of the first estimated value from now, which the input store and the form show.
+The values that reach the optimizer do not depend on it.
+The template is made from what the user marks in the form's timeline, whose sections [`core/data/loader/item_kinds.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/data/loader/item_kinds.py) finds: names on the items whose words split the time in a few stretches.
+
 A template that fails, or gives something that is not a time or a number, is an error that names the box and the item.
 [`core/data/loader/sources_report.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/data/loader/sources_report.py) describes the errors and warnings of a set of sources for the config flow, from the same readings and the same combining step, so the form shows what the loader will do.
 

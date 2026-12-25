@@ -24,7 +24,13 @@ from custom_components.haeo.core.annotated_state import AnnotatedState
 from custom_components.haeo.core.data.util import ForecastSeries
 from custom_components.haeo.core.data.util.field_units import check_source_unit
 from custom_components.haeo.core.data.util.input_values import InputError
-from custom_components.haeo.core.data.util.series_segments import RULES, Segment, Segments, segment_points
+from custom_components.haeo.core.data.util.series_segments import (
+    RULES,
+    Segment,
+    Segments,
+    published_until,
+    segment_points,
+)
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema.entity_value import USE_BASE, EntityValue, SourceAttributes
 from custom_components.haeo.core.state import EntityState, StateMachine
@@ -42,7 +48,10 @@ ENERGY_PER_PERIOD_UNIT: Final = "kWh per period"
 _SECONDS_PER_HOUR: Final = 3600
 
 type SeriesItem = Sequence[float | None]
-"""An item's start, end, and value: POSIX seconds, with no end when the input gives none, and a number."""
+"""An item's start, end, and value: POSIX seconds, with no end when the input gives none, and a number.
+
+When the input says which values are published, whether this one is comes last.
+"""
 
 
 class SourceError(TypedDict):
@@ -69,6 +78,9 @@ class SourceReadError(ValueError):
         self.error: SourceError = {"key": key, "placeholders": placeholders}
 
 
+type ReadItem = tuple[float, float | None, float] | tuple[float, float | None, float, bool]
+"""What an input reads from an item: a :data:`SeriesItem` whose start and value are known."""
+
 type Render = Callable[[str, object], str]
 """Render a template for one item. Raises :class:`SourceReadError` when the template fails."""
 
@@ -76,22 +88,35 @@ type Render = Callable[[str, object], str]
 def read_attributes(
     state_attributes: Mapping[str, object], source: SourceAttributes, render: Render, time_zone: tzinfo
 ) -> AttributeReading:
-    """Read a sensor's attributes as an input says to, keeping only each item's time, end, and value.
+    """Read a sensor's attributes as an input says to, keeping of each item only what the input asks for.
 
     Items are in time order. Times without a time zone are read in
     ``time_zone``.
     """
     attributes = source_attributes(source)
     try:
-        items = [
-            _read_item(item, number, attributes, render, time_zone)
-            for number, item in enumerate(_items(state_attributes, attributes["attribute"]), start=1)
-        ]
-        if "end" not in attributes and len({start for start, _, _ in items}) == 1:
+        items = [read for _, read in read_items(state_attributes, attributes, render, time_zone)]
+        if "end" not in attributes and len({item[0] for item in items}) == 1:
             raise SourceReadError(key="source_single_time")
     except SourceReadError as err:
         return {"attributes": attributes, "items": [], "error": err.error}
-    return {"attributes": attributes, "items": sorted(items, key=lambda item: item[0])}
+    return {"attributes": attributes, "items": items}
+
+
+def read_items(
+    state_attributes: Mapping[str, object], source: SourceAttributes, render: Render, time_zone: tzinfo
+) -> list[tuple[object, ReadItem]]:
+    """Return a sensor's items in time order, each with what an input reads from it.
+
+    Raises:
+        SourceReadError: If there are no items, or one cannot be read.
+
+    """
+    items = [
+        (item, _read_item(item, number, source, render, time_zone))
+        for number, item in enumerate(_items(state_attributes, source["attribute"]), start=1)
+    ]
+    return sorted(items, key=lambda item: item[1][0])
 
 
 def source_attributes(source: SourceAttributes) -> SourceAttributes:
@@ -110,6 +135,8 @@ def source_attributes(source: SourceAttributes) -> SourceAttributes:
     }
     if end := source.get("end"):
         copy["end"] = end
+    if published := source.get("published"):
+        copy["published"] = published
     return copy
 
 
@@ -136,10 +163,11 @@ def _items(state_attributes: Mapping[str, object], names: Sequence[str]) -> list
     return items
 
 
-def _read_item(
-    item: object, number: int, source: SourceAttributes, render: Render, time_zone: tzinfo
-) -> tuple[float, float | None, float]:
-    """Return the time, end, and value the templates give for one item."""
+def _read_item(item: object, number: int, source: SourceAttributes, render: Render, time_zone: tzinfo) -> ReadItem:
+    """Return the time, end, and value the templates give for one item, and whether it is published when they say so.
+
+    Only a template that gives ``True`` makes a value published.
+    """
 
     def rendered(template: str) -> str:
         try:
@@ -167,7 +195,9 @@ def _read_item(
         value = math.nan
     if not math.isfinite(value):
         raise SourceReadError(key="source_not_a_number", template=source["value"], item=str(number), result=result)
-    return start, end, value
+    if "published" not in source:
+        return start, end, value
+    return start, end, value, rendered(source["published"]) == str(True)
 
 
 class _KeptState:
@@ -271,6 +301,31 @@ def load_attribute_sources(sm: StateMachine, value: EntityValue, *, output_type:
             says, or its unit does not convert to the input's unit.
 
     """
+    segments = _load_segments(sm, value, output_type)
+    if segments is None:
+        return None
+    points = np.asarray(segment_points(segments), dtype=np.float64)
+    return separate_duplicate_timestamps(points[:, 0], points[:, 1])
+
+
+def tells_published(value: EntityValue) -> bool:
+    """Return whether an input says of any of its sources which values are published."""
+    return any("published" in source for source in value.get("attributes", {}).values())
+
+
+def load_published_until(sm: StateMachine, value: EntityValue, *, output_type: OutputType, now: float) -> float | None:
+    """Return until when the series an input makes is published from now on, or None when its value now is not.
+
+    Raises:
+        InputError: As :func:`load_attribute_sources` does.
+
+    """
+    segments = _load_segments(sm, value, output_type)
+    return None if segments is None else published_until(segments, now)
+
+
+def _load_segments(sm: StateMachine, value: EntityValue, output_type: OutputType) -> Segments | None:
+    """Return the one series an input makes, or None when a sensor is missing or was not read."""
     sources: dict[str, Segments] = {}
     for entity_id, source in input_sources(value).items():
         state = sm.get(entity_id)
@@ -283,8 +338,7 @@ def load_attribute_sources(sm: StateMachine, value: EntityValue, *, output_type:
                 translation_placeholders={**error["placeholders"], "source": entity_id},
             )
         sources[entity_id] = source_segments(reading, output_type)
-    points = np.asarray(segment_points(combine_sources(value, sources)), dtype=np.float64)
-    return separate_duplicate_timestamps(points[:, 0], points[:, 1])
+    return combine_sources(value, sources)
 
 
 def input_sources(value: EntityValue) -> dict[str, SourceAttributes]:
@@ -313,6 +367,7 @@ def source_segments(reading: AttributeReading, output_type: OutputType) -> Segme
 
     """
     source = reading["attributes"]
+    mode = InterpolationMode(source["interpolation"])
     items = _typed_items(reading)
     if source["unit"] == ENERGY_PER_PERIOD_UNIT:
         items = _mean_powers(items)
@@ -321,8 +376,8 @@ def source_segments(reading: AttributeReading, output_type: OutputType) -> Segme
         conversion, base_unit, _ = base_unit_conversion(source["unit"], None)
     check_source_unit(source["unit"], None if base_unit is None else str(base_unit), output_type)
     return [
-        Segment(start, end, conversion.apply(start_value), conversion.apply(end_value))
-        for start, end, start_value, end_value in _interpolate(items, InterpolationMode(source["interpolation"]))
+        Segment(start, end, conversion.apply(start_value), conversion.apply(end_value), published)
+        for start, end, start_value, end_value, published in _interpolate(items, mode)
         if start < end
     ]
 
@@ -330,30 +385,34 @@ def source_segments(reading: AttributeReading, output_type: OutputType) -> Segme
 def item_periods(reading: AttributeReading) -> list[tuple[float, float]]:
     """Return from when to when each of a reading's items lasts, leaving out those that last no time."""
     items = _typed_items(reading)
-    return [(start, until) for (start, _, _), until in zip(items, _held_until(items), strict=True) if until > start]
+    return [(start, until) for (start, *_), until in zip(items, held_until(items), strict=True) if until > start]
 
 
-type _Item = tuple[float, float | None, float]
+type _Item = tuple[float, float | None, float, bool]
 
 
 def _typed_items(reading: AttributeReading) -> list[_Item]:
-    """Return a reading's items, whose start and value are always given."""
-    return [(start, end, value) for start, end, value in reading["items"] if start is not None and value is not None]
+    """Return a reading's items, whose start and value are always given, each with whether it is published."""
+    return [
+        (start, end, value, all(published))
+        for start, end, value, *published in reading["items"]
+        if start is not None and value is not None
+    ]
 
 
-def _held_until(items: Sequence[_Item]) -> list[float]:
+def held_until(items: Sequence[_Item]) -> list[float]:
     """Return when each item's value stops counting.
 
     That is its end, or the next item's time when that is earlier or the item
     has no end. The last item without an end counts for as long as the step
     before it.
     """
-    starts = [start for start, _, _ in items]
+    starts = [start for start, *_ in items]
     following = [*starts[1:], math.inf]
     distinct = sorted(set(starts))
     last = 2 * distinct[-1] - distinct[-2] if len(distinct) > 1 else distinct[-1]
     return [
-        min(last if end is None else end, next_start) for (_, end, _), next_start in zip(items, following, strict=True)
+        min(last if end is None else end, next_start) for (_, end, *_), next_start in zip(items, following, strict=True)
     ]
 
 
@@ -363,8 +422,8 @@ def _mean_powers(items: Sequence[_Item]) -> list[_Item]:
     An item that counts for no time, as the first of two at one time does, has no period.
     """
     return [
-        (start, end, value * _SECONDS_PER_HOUR / (until - start))
-        for (start, end, value), until in zip(items, _held_until(items), strict=True)
+        (start, end, value * _SECONDS_PER_HOUR / (until - start), published)
+        for (start, end, value, published), until in zip(items, held_until(items), strict=True)
         if until > start
     ]
 
@@ -373,25 +432,35 @@ def _interpolate(items: Sequence[_Item], mode: InterpolationMode) -> list[Segmen
     """Return the segments between the items for an interpolation mode, some of which may take no time.
 
     Items at a single time have nothing to interpolate to, so the last holds until its end.
+    A segment is published when every item it takes its value from is.
     """
     if items[0][0] == items[-1][0] or mode is InterpolationMode.PREVIOUS:
         return [
-            Segment(start, until, value, value)
-            for (start, _, value), until in zip(items, _held_until(items), strict=True)
+            Segment(start, until, value, value, published)
+            for (start, _, value, published), until in zip(items, held_until(items), strict=True)
         ]
-    pairs = [((start, value), (end, end_value)) for (start, _, value), (end, _, end_value) in pairwise(items)]
+    pairs = [
+        ((start, value, published), (end, end_value, end_published))
+        for (start, _, value, published), (end, _, end_value, end_published) in pairwise(items)
+    ]
     match mode:
         case InterpolationMode.LINEAR:
-            return [Segment(start, end, value, end_value) for (start, value), (end, end_value) in pairs]
+            return [
+                Segment(start, end, value, end_value, published and end_published)
+                for (start, value, published), (end, end_value, end_published) in pairs
+            ]
         case InterpolationMode.NEXT:
-            return [Segment(start, end, end_value, end_value) for (start, _), (end, end_value) in pairs]
+            return [
+                Segment(start, end, end_value, end_value, end_published)
+                for (start, *_), (end, end_value, end_published) in pairs
+            ]
         case InterpolationMode.NEAREST:
             return [
                 segment
-                for (start, value), (end, end_value) in pairs
+                for (start, value, published), (end, end_value, end_published) in pairs
                 for segment in (
-                    Segment(start, (start + end) / 2, value, value),
-                    Segment((start + end) / 2, end, end_value, end_value),
+                    Segment(start, (start + end) / 2, value, value, published),
+                    Segment((start + end) / 2, end, end_value, end_value, end_published),
                 )
             ]
 
@@ -400,19 +469,24 @@ __all__ = [
     "ENERGY_PER_PERIOD_UNIT",
     "READINGS_ATTRIBUTE",
     "AttributeReading",
+    "ReadItem",
     "Render",
     "SourceError",
     "SourceReadError",
     "combine_sources",
     "find_reading",
     "has_error",
+    "held_until",
     "input_readings",
     "input_sources",
     "item_periods",
     "keep_reading",
     "load_attribute_sources",
+    "load_published_until",
     "merge_captured_states",
     "read_attributes",
+    "read_items",
     "source_attributes",
     "source_segments",
+    "tells_published",
 ]

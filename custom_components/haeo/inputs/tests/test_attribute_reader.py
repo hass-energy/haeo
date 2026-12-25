@@ -16,6 +16,7 @@ from custom_components.haeo.core.data.loader.config_loader import resolve_field
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema.entity_value import EntityValue, SourceAttributes, as_entity_value
 from custom_components.haeo.core.schema.field_hints import FieldHint
+from custom_components.haeo.entities.input_attributes import ATTR_PUBLISHED_UNTIL, published_attributes
 from custom_components.haeo.horizon import HorizonManager
 from custom_components.haeo.inputs.attribute_reader import AttributeReader
 from custom_components.haeo.inputs.ha_state_machine import HomeAssistantStateMachine, RecordedStateMachine
@@ -264,3 +265,63 @@ async def test_a_sensor_missing_at_start_reads_its_recorded_state(
 
     assert store.available is available
     assert store.error is None
+
+
+MARKET = '{{ value.source | default(none) in ["market"] }}'
+
+
+@pytest.mark.parametrize(
+    ("published", "sources", "expected"),
+    [
+        pytest.param(MARKET, ["market", "forecast"], [True, False], id="both"),
+        pytest.param(MARKET, ["market", "estimated"], [True, False], id="a_value_that_is_new"),
+        pytest.param(MARKET, ["market", None], [True, False], id="an_item_without_the_name"),
+        pytest.param("{{ false }}", ["market", "market"], [False, False], id="all_estimated"),
+    ],
+)
+async def test_what_does_not_say_it_is_published_is_estimated(
+    hass: HomeAssistant, published: str, sources: list[str | None], expected: list[bool]
+) -> None:
+    """Only an item giving the chosen value is published."""
+    items = [
+        {**item, **({} if source is None else {"source": source})} for item, source in zip(ITEMS, sources, strict=True)
+    ]
+    hass.states.async_set(SENSOR, "0", {"items": items})
+    source: SourceAttributes = {**SOURCE, "published": published}
+
+    states = AttributeReader(hass, "hub").read(HomeAssistantStateMachine(hass), _value(source)).states
+
+    state = states.get(SENSOR)
+    assert state is not None
+    reading = find_reading(state, source)
+    assert reading is not None
+    assert [item[-1] for item in reading["items"]] == expected
+
+
+async def test_follows_until_when_prices_are_published(hass: HomeAssistant) -> None:
+    """New published prices move the time and tell the entity, also when no price changes."""
+    source: SourceAttributes = {**SOURCE, "published": MARKET}
+
+    def publish(*sources: str) -> None:
+        items = [{**item, "source": source} for item, source in zip(ITEMS, sources, strict=True)]
+        hass.states.async_set(SENSOR, "0", {"items": items})
+
+    publish("market", "forecast")
+    store, plain = _store(source), _store()
+    _start(hass, store, plain)
+    assert published_attributes(store) == {ATTR_PUBLISHED_UNTIL: START + timedelta(hours=1)}
+    assert published_attributes(plain) == {}
+
+    values, seen = Mock(), Mock()
+    store.add_listener(values)
+    store.add_hold_listener(lambda: seen(published_attributes(store)))
+    publish("market", "market")
+    await hass.async_block_till_done()
+    publish("forecast", "forecast")
+    await hass.async_block_till_done()
+
+    assert [call.args[0] for call in seen.call_args_list] == [
+        {ATTR_PUBLISHED_UNTIL: START + timedelta(hours=2)},
+        {ATTR_PUBLISHED_UNTIL: None},
+    ]
+    values.assert_not_called()

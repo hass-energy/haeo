@@ -25,6 +25,8 @@ Choose **Build from sensors** when you want to:
     HAEO's own sensors are left out, because they are calculated from your fields.
 3. Fill in the other boxes, described below.
     Most sensors need no template: you pick the names of the time and the value from a list.
+    The boxes that say how to read the values are under **Values**, which you can close once they are filled in.
+    When you open a source again they are closed, with a line that says what you chose.
 4. Read the result at the bottom of the dialog: how many values HAEO reads and their steps, and the graph with their times and range.
     An error is shown there too, and **Add** stays disabled until it is fixed.
 5. Click **Add**, and add more sources with **Add source** if you want to [combine them](#combine-sources).
@@ -45,8 +47,11 @@ The boxes are:
     `previous` keeps the value until the next time, which suits prices.
     `linear` goes in a straight line to the next value, which suits a list of power at moments in time.
 
+A price field also has a **Source type**, which says whether the [prices are published](#published-and-estimated-prices).
+
 For **Time**, **End (optional)**, and **Value** you pick one of the names each item of the list has.
 Next to each name is what the first item has there, such as `start (2026-12-23T00:00:00+01:00)`.
+While the lists you chose are empty, the names come from another list of the sensor.
 When the attribute is a table of values by time instead of a list, the names are `time` and `value`.
 
 ## Calculate with a template
@@ -72,7 +77,7 @@ HAEO reads the values again when the sensor changes, and when an entity in a tem
 ## Combine sources
 
 One source is the **Base**.
-For every other source you choose what happens with it:
+For every other source you choose what happens with it, as its **Source role**:
 
 - **Base**: Counts wherever it has a value.
 - **Append**: Added at the end, so only used after the base ends.
@@ -97,6 +102,29 @@ These warnings are common:
 - No source has a value for a while.
 
 After the last value, HAEO [repeats the values by time of day](forecasts-and-sensors.md#forecast-coverage-and-cycling), as it does for every other sensor.
+
+## Published and estimated prices
+
+A published price is final, such as a day-ahead price after the auction.
+An estimated price can still turn out different.
+In a price field, **Source type** is a timeline of the source's prices, which you mark as **Published** or **Estimated**.
+It appears once the **Values** of a new source are filled in.
+
+Most sensors have one kind of price, so there is one section to mark.
+Some have both in one list, and give each price a name that says which it is, such as `market` and `forecast`.
+The timeline then has a section for each kind, under the sensor's own name for it.
+
+HAEO remembers how you marked each name rather than its dates, so the sections move by themselves when new prices arrive.
+When the sensor gets a kind of price you have not marked, it counts as estimated.
+When several names tell prices apart, choose the one to use in **Tell prices apart by**.
+
+The graph shows estimated prices as a dashed line, and below it is until when the prices are published.
+That time moves by itself when new prices arrive.
+The price's number entity has it as the `published_until` attribute, for your dashboards and automations.
+
+This does not change the prices or the plan.
+An average of a published and an estimated price counts as estimated.
+When a list has both but does not say which is which, choose **Estimated**.
 
 ## Samples
 
@@ -167,6 +195,7 @@ Tomorrow's list may still be empty, and joins as soon as it is filled.
 - **Value**: `value`
 - **Unit**: `€/kWh`
 - **Interpolation**: `previous`
+- **Source type**: `Published`
 
 The [Nord Pool integration that comes with Home Assistant](https://www.home-assistant.io/integrations/nordpool/) has no sensor with a list of prices.
 Its prices come from an action, so it needs a [template sensor](forecasts-and-sensors.md#creating-custom-forecast-sensors) that calls the action.
@@ -180,6 +209,7 @@ One list has the known market prices followed by predicted ones.
 - **Value**: `price`
 - **Unit**: `€/kWh`
 - **Interpolation**: `previous`
+- **Source type**: `market` as `Published`, `forecast` as `Estimated`
 
 #### Open Spot Forecast
 
@@ -192,6 +222,7 @@ Add a source with the known prices as the **Base**, and this one with **Append**
 - **Value**: `price`
 - **Unit**: `€/kWh`
 - **Interpolation**: `previous`
+- **Source type**: `Estimated`
 
 #### Add a fee and VAT
 

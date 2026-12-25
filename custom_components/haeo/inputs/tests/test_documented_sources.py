@@ -9,6 +9,7 @@ from typing import Final
 from homeassistant.core import HomeAssistant, State
 import pytest
 
+from custom_components.haeo.core.data.loader.attribute_sources import load_published_until
 from custom_components.haeo.core.data.loader.config_loader import resolve_field
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema.entity_value import SourceAttributes, as_entity_value
@@ -25,6 +26,12 @@ BOXES: Final = {
     "Value": "value",
     "Unit": "unit",
     "Interpolation": "interpolation",
+}
+# What the form stores for each answer about which prices are published
+PUBLISHED: Final = {
+    "`Published`": None,
+    "`Estimated`": "{{ false }}",
+    "`market` as `Published`, `forecast` as `Estimated`": '{{ value.source | default(none) in ["market"] }}',
 }
 SENSOR: Final = "sensor.example"
 MIDNIGHT: Final = datetime.fromisoformat("2026-12-23T00:00:00+01:00")
@@ -110,10 +117,13 @@ def _samples() -> dict[str, SourceAttributes]:
         assert heading is not None
         section = text[heading.end() : following.start() if following else None]
         boxes = dict(re.findall(r"^- \*\*(.+?)\*\*: (`.+`)$", section, re.MULTILINE))
+        published = PUBLISHED[boxes.pop("Source type", "`Published`")]
         if boxes:
             settings: dict[str, object] = {BOXES[box]: setting.strip("`") for box, setting in boxes.items()}
             settings |= {key: _setting(str(settings[key])) for key in ("time", "end", "value") if key in settings}
             settings["attribute"] = re.findall(r"`(.+?)`", boxes["Attribute"])
+            if published is not None:
+                settings["published"] = published
             samples[heading[1]] = ATTRIBUTE_SOURCES_SCHEMA({SENSOR: {**settings, "use_as": "base"}})[SENSOR]
     return samples
 
@@ -148,6 +158,25 @@ async def test_a_sample_reads_its_sensor(hass: HomeAssistant, name: str) -> None
     output_type, attributes, hours, expected = CASES[name]
 
     assert _values(hass, _samples()[name], output_type, attributes, hours) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [("Nord Pool", 23.5), ("Spot Forecast", 24), ("Open Spot Forecast", None)],
+)
+async def test_a_sample_tells_which_prices_are_published(
+    hass: HomeAssistant, name: str, expected: float | None
+) -> None:
+    """The answers in the guide give until when the prices of the sensor are published."""
+    _, attributes, (start, *_), _ = CASES[name]
+    value = as_entity_value([SENSOR], attributes={SENSOR: _samples()[name]})
+    recorded = RecordedStateMachine({SENSOR: State(SENSOR, "0", attributes)})
+    states = AttributeReader(hass, "hub").read(recorded, value).states
+    now = (MIDNIGHT + timedelta(hours=start)).timestamp()
+
+    until = load_published_until(states, value, output_type=OutputType.PRICE, now=now)
+
+    assert until == (None if expected is None else (MIDNIGHT + timedelta(hours=expected)).timestamp())
 
 
 async def test_solcast_times_can_be_text(hass: HomeAssistant) -> None:

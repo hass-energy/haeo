@@ -27,15 +27,32 @@ export interface SourceReport {
   error?: SourceError;
   count: number;
   steps: { start: number; seconds: number }[];
-  points: Point[];
+  pieces: SeriesPiece[];
   used: Span[];
   warnings: SourceWarning[];
 }
 
-/** A stretch of the series, and the sensor that gives it. */
+/** A stretch of a series that is published or estimated as a whole, and the sensor that gives it. */
 export interface SeriesPiece {
   source: string;
   points: Point[];
+  published: boolean;
+}
+
+/** What an item has for a name that says of what kind it is. */
+export type KindValue = string | boolean;
+
+/** A stretch of time in which a sensor's items are all of one kind, in epoch seconds. */
+export interface KindSection {
+  value: KindValue;
+  start: number;
+  end: number;
+}
+
+/** A name a sensor's items have, and the sections its values split the time in. */
+export interface ItemKinds {
+  name: string;
+  sections: KindSection[];
 }
 
 /** What the integration's ``haeo/sources_preview`` command returns. */
@@ -43,6 +60,10 @@ export interface SourcesReport {
   sources: Record<string, SourceReport | undefined>;
   pieces: SeriesPiece[];
   warnings: SourceWarning[];
+  /** The names that can tell kinds of a sensor's items apart, by sensor. */
+  kinds: Record<string, ItemKinds[] | undefined>;
+  /** Until when its values are published from now on, or null when none is, if the sources tell. */
+  published_until?: number | null;
 }
 
 /** How each of a field's sensors is read, in the order they are applied. */

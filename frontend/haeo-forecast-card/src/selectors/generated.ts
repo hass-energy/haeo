@@ -184,6 +184,7 @@ export interface SourceAttributes {
   unit: string;
   interpolation: string;
   use_as: SourceUse;
+  published?: string;
 }
 
 export type SourceUse = "base" | "append" | "fill_gaps" | "average";
@@ -297,18 +298,33 @@ export interface SelectorStrings {
   "input.options.on": never;
   "input.options.preview": "hours" | "max" | "min" | "now";
   "input.options.pick_value": never;
+  "input.options.prices_estimated": never;
+  "input.options.prices_published": never;
+  "input.options.published_never": never;
+  "input.options.published_until": "time";
+  "input.options.published_until_estimated": "time";
   "input.options.reads": "count" | "steps";
   "input.options.remove": "name";
   "input.options.save": never;
   "input.options.search": "label";
   "input.options.source_attribute": never;
+  "input.options.source_both": never;
   "input.options.source_end": never;
+  "input.options.source_estimated": never;
   "input.options.source_interpolation": never;
   "input.options.source_sensor": never;
+  "input.options.source_template": never;
   "input.options.source_time": never;
+  "input.options.source_role": never;
+  "input.options.source_type": never;
+  "input.options.kinds_all": never;
+  "input.options.kinds_by": never;
+  "input.options.kinds_named": "names";
+  "input.options.kinds_one": never;
+  "input.options.mark_as": never;
   "input.options.source_unit": never;
-  "input.options.source_use_as": never;
   "input.options.source_value": never;
+  "input.options.source_values": never;
   "input.options.list_and": "items" | "last";
   "input.options.span": "end" | "start";
   "input.options.spans_more": "count";

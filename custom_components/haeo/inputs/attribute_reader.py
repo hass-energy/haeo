@@ -17,11 +17,13 @@ from custom_components.haeo.core.annotated_state import AnnotatedStateMachine
 from custom_components.haeo.core.data.loader.attribute_sources import (
     READINGS_ATTRIBUTE,
     AttributeReading,
+    Render,
     SourceReadError,
     input_readings,
     read_attributes,
     source_attributes,
 )
+from custom_components.haeo.core.data.loader.item_kinds import ItemKinds, item_kinds
 from custom_components.haeo.core.data.loader.sources_report import SourcesReport, describe_sources
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema.entity_value import EntityValue, SourceAttributes
@@ -71,6 +73,24 @@ class AttributeReader:
     ) -> AttributeReading:
         """Read one sensor, adding the entities its templates read to ``entities``."""
         used: set[str] = set()
+        reading = read_attributes(state.attributes, source, self._renderer(used), states.time_zone)
+        entities |= used
+        own = next((entity_id for entity_id in (state.entity_id, *sorted(used)) if self._is_own(entity_id)), None)
+        if own is None:
+            return reading
+        error = SourceReadError(key="source_own_entity", entity=own).error
+        return {"attributes": source_attributes(source), "items": [], "error": error}
+
+    def kinds(self, states: StateMachine, value: EntityValue) -> dict[str, list[ItemKinds]]:
+        """Return what tells kinds of items apart for each sensor an input reads."""
+        return {
+            entity_id: item_kinds(state.attributes, source, self._renderer(set()), states.time_zone)
+            for entity_id, source in value.get("attributes", {}).items()
+            if (state := states.get(entity_id)) is not None
+        }
+
+    def _renderer(self, used: set[str]) -> Render:
+        """Return how a template is rendered for an item, adding the entities it reads to ``used``."""
 
         def render(template: str, item: object) -> str:
             info = self._template(template).async_render_to_info({"value": item}, strict=True, parse_result=False)
@@ -80,13 +100,7 @@ class AttributeReader:
             except TemplateError as err:
                 raise SourceReadError(key="source_template_failed", error=str(err)) from err
 
-        reading = read_attributes(state.attributes, source, render, states.time_zone)
-        entities |= used
-        own = next((entity_id for entity_id in (state.entity_id, *sorted(used)) if self._is_own(entity_id)), None)
-        if own is None:
-            return reading
-        error = SourceReadError(key="source_own_entity", entity=own).error
-        return {"attributes": source_attributes(source), "items": [], "error": error}
+        return render
 
     def _template(self, template: str) -> Template:
         """Return the template, compiled once for the reader."""
@@ -112,4 +126,9 @@ def preview_sources(
     )
 
 
-__all__ = ["AttributeReader", "ReadInput", "preview_sources"]
+def preview_kinds(hass: HomeAssistant, entry_id: str, value: EntityValue) -> dict[str, list[ItemKinds]]:
+    """Return what tells kinds of items apart for each sensor an input of the hub reads, as they are now."""
+    return AttributeReader(hass, entry_id).kinds(HomeAssistantStateMachine(hass), value)
+
+
+__all__ = ["AttributeReader", "ReadInput", "preview_kinds", "preview_sources"]

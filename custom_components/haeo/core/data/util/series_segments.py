@@ -13,18 +13,25 @@ from custom_components.haeo.core.schema.entity_value import USE_APPEND, USE_AVER
 
 from . import ForecastSeries
 
+# Times less than a minute apart are one: sources state a period's end as 11:59:59 as well as 12:00:00
+SAME_TIME: Final = 60
+
 
 class Segment(NamedTuple):
-    """A stretch of a series, whose value goes in a straight line from its start to its end."""
+    """A stretch of a series, whose value goes in a straight line from its start to its end.
+
+    Its value is ``published``, or estimated.
+    """
 
     start: float
     end: float
     start_value: float
     end_value: float
+    published: bool = True
 
     def between(self, start: float, end: float) -> "Segment":
         """Return the part of the segment between two times within it."""
-        return Segment(start, end, self._value_at(start), self._value_at(end))
+        return Segment(start, end, self._value_at(start), self._value_at(end), self.published)
 
     def _value_at(self, time: float) -> float:
         if self.start_value == self.end_value:
@@ -49,7 +56,10 @@ def fill_gaps(base: Segments, other: Segments) -> Segments:
 
 
 def average(base: Segments, other: Segments) -> Segments:
-    """Return the average of the two series where both have a value, and the one that has a value elsewhere."""
+    """Return the average of the two series where both have a value, and the one that has a value elsewhere.
+
+    An average with an estimated value is estimated.
+    """
     return _combine(
         base,
         other,
@@ -58,6 +68,7 @@ def average(base: Segments, other: Segments) -> Segments:
             ours.end,
             (ours.start_value + theirs.start_value) / 2,
             (ours.end_value + theirs.end_value) / 2,
+            ours.published and theirs.published,
         ),
     )
 
@@ -78,6 +89,20 @@ def overlaps(base: Segments, other: Segments) -> list[tuple[Segment, Segment]]:
 def holes(segments: Segments) -> list[tuple[float, float]]:
     """Return when a series has no value between its start and its end."""
     return [(before.end, after.start) for before, after in pairwise(segments) if before.end < after.start]
+
+
+def published_until(segments: Segments, now: float) -> float | None:
+    """Return until when a series is published from now on, or None when its value now is not.
+
+    An estimated value ends that, and so does a time without a value.
+    """
+    until: float | None = None
+    for segment in segments:
+        if segment.end > now:
+            if not segment.published or segment.start - (now if until is None else until) >= SAME_TIME:
+                break
+            until = segment.end
+    return until
 
 
 def segment_points(segments: Segments) -> ForecastSeries:
@@ -122,6 +147,7 @@ def _over(segments: Segments, stretches: Iterable[tuple[float, float]]) -> Itera
 
 __all__ = [
     "RULES",
+    "SAME_TIME",
     "Segment",
     "Segments",
     "append",
@@ -129,5 +155,6 @@ __all__ = [
     "fill_gaps",
     "holes",
     "overlaps",
+    "published_until",
     "segment_points",
 ]

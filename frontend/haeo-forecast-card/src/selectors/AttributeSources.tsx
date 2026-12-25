@@ -78,6 +78,7 @@ export function AttributeSources(props: AttributeSourcesProps): JSX.Element {
             const described = report?.sources[entityId];
             const before = appliedBefore(sources, entityId);
             const name = text.name(entityId);
+            const published = new Set(described?.pieces.map((piece) => piece.published));
             return (
               <div class="source" key={entityId}>
                 <div class="source-head">
@@ -85,7 +86,10 @@ export function AttributeSources(props: AttributeSourcesProps): JSX.Element {
                   <div class="source-text">
                     <div class="source-name">{name}</div>
                     <div class="source-use">
-                      <b>{t(`input.options.use_${source.use_as}`)}</b> · {text.use(source.use_as, described, before)}
+                      <b>{t(`input.options.use_${source.use_as}`)}</b>
+                      {published.has(false) &&
+                        ` · ${t(`input.options.source_${published.has(true) ? "both" : "estimated"}`)}`}{" "}
+                      · {text.use(source.use_as, described, before)}
                     </div>
                   </div>
                   <button
@@ -128,6 +132,16 @@ export function AttributeSources(props: AttributeSourcesProps): JSX.Element {
             </div>
           ))}
           <SeriesGraph pieces={report?.pieces ?? []} colors={colors} text={text} />
+          {report?.published_until !== undefined && (
+            <div class="source-use">
+              {report.published_until === null
+                ? t("input.options.published_never")
+                : t(
+                    `input.options.${report.pieces.some(({ published }) => !published) ? "published_until_estimated" : "published_until"}`,
+                    { time: text.time(report.published_until) }
+                  )}
+            </div>
+          )}
         </div>
       )}
       {editing !== undefined && (

@@ -49,6 +49,44 @@ export function HaSelector({
   return <div class="ha-selector" ref={holder} />;
 }
 
+export interface HaExpansionPanelProps {
+  header: string;
+  /** The line below the header. */
+  secondary: string;
+  expanded: boolean;
+  /** Whether it can be opened and closed. */
+  collapsible: boolean;
+  onToggle: (expanded: boolean) => void;
+  children: ComponentChildren;
+}
+
+/** Home Assistant's own collapsible panel, which it shows the sections of a form in. */
+export function HaExpansionPanel(props: HaExpansionPanelProps): JSX.Element {
+  const { header, secondary, expanded, collapsible, onToggle, children } = props;
+  const holder = useRef<HTMLDivElement>(null);
+  const toggle = useRef(onToggle);
+  toggle.current = onToggle;
+
+  useLayoutEffect(() => {
+    const panel = holder.current!.firstElementChild!;
+    // The section of the form around the field listens for its own panel
+    panel.addEventListener("expanded-will-change", (event) => event.stopPropagation());
+    panel.addEventListener("expanded-changed", (event) => {
+      event.stopPropagation();
+      toggle.current((event as CustomEvent<{ expanded: boolean }>).detail.expanded);
+    });
+  }, []);
+  useLayoutEffect(() => {
+    const panel = holder.current!.firstElementChild!;
+    Object.assign(panel, { header, secondary, expanded, noCollapse: !collapsible, outlined: true });
+  });
+  return (
+    <div class="ha-expansion-panel" ref={holder}>
+      {h("ha-expansion-panel", {}, children)}
+    </div>
+  );
+}
+
 export interface HaDialogProps {
   title: string;
   onClose: () => void;
