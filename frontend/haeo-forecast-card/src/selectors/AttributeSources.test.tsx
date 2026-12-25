@@ -1083,9 +1083,31 @@ describe("graphGeometry", () => {
       },
     ]);
     expect(geometry.lines).toEqual([
-      { source: "a", published: true, points: "0.0,40.0 300.0,40.0" },
+      { source: "a", published: true, points: "0.0,40.0 300.0,40.0 300.0,4.0" },
       { source: "b", published: false, points: "300.0,4.0 600.0,4.0" },
     ]);
     expect([geometry.start, geometry.end, geometry.min, geometry.max, geometry.zero]).toEqual([0, 100, 1, 2, 76]);
+  });
+
+  it("leaves a hole between pieces open", () => {
+    const { lines } = graphGeometry([
+      {
+        source: "a",
+        published: true,
+        points: [
+          [0, 1],
+          [300, 1],
+        ],
+      },
+      {
+        source: "b",
+        published: true,
+        points: [
+          [360, 2],
+          [600, 2],
+        ],
+      },
+    ]);
+    expect(lines.map(({ points }) => points)).toEqual(["0.0,40.0 300.0,40.0", "360.0,4.0 600.0,4.0"]);
   });
 });

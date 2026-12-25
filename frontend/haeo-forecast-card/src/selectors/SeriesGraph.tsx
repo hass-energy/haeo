@@ -1,11 +1,20 @@
 import type { JSX } from "preact";
 
-import type { SeriesPiece } from "./sources-report";
+import type { Point, SeriesPiece } from "./sources-report";
 import type { SourceText } from "./source-text";
 
 const WIDTH = 600;
 const HEIGHT = 80;
 const PAD = 4;
+/** How many seconds may lie between two pieces before there is a hole between them. */
+const SAME_TIME = 60;
+
+/** A piece's points, up to where the piece after it starts when that takes over there, so the step between them shows. */
+function joined({ points }: SeriesPiece, after: SeriesPiece | undefined): Point[] {
+  const last = points.at(-1);
+  const next = after?.points[0];
+  return last !== undefined && next !== undefined && next[0] - last[0] < SAME_TIME ? [...points, next] : points;
+}
 
 /** Each piece's line, scaled to the plot, and the plot's range and zero line. */
 export function graphGeometry(pieces: SeriesPiece[]): {
@@ -28,10 +37,12 @@ export function graphGeometry(pieces: SeriesPiece[]): {
   const x = (time: number): number => ((time - start) / Math.max(end - start, 1)) * WIDTH;
   const y = (value: number): number => PAD + (1 - (value - low) / Math.max(high - low, 1e-9)) * (HEIGHT - 2 * PAD);
   return {
-    lines: pieces.map((piece) => ({
+    lines: pieces.map((piece, index) => ({
       source: piece.source,
       published: piece.published,
-      points: piece.points.map(([time, value]) => `${x(time).toFixed(1)},${y(value).toFixed(1)}`).join(" "),
+      points: joined(piece, pieces[index + 1])
+        .map(([time, value]) => `${x(time).toFixed(1)},${y(value).toFixed(1)}`)
+        .join(" "),
     })),
     zero: y(0),
     start,
