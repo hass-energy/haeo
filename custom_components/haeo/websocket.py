@@ -24,7 +24,16 @@ from custom_components.haeo.core.const import CONF_NAME
 from custom_components.haeo.core.data.loader.config_loader import load_element_config, load_fused_sensors
 from custom_components.haeo.core.data.util.input_values import InputError, enforce_non_negative
 from custom_components.haeo.core.model.const import OutputType
+from custom_components.haeo.core.schema import as_entity_value
+from custom_components.haeo.core.schema.entity_value import SourceAttributes
 from custom_components.haeo.flows.entity_metadata import extract_entity_metadata
+from custom_components.haeo.flows.input_selector import ATTRIBUTE_SOURCES_SCHEMA
+from custom_components.haeo.inputs.attribute_reader import (
+    preview_kinds,
+    preview_sources,
+    source_sensors,
+    suggest_settings,
+)
 from custom_components.haeo.inputs.ha_state_machine import HomeAssistantStateMachine
 
 from .const import DOMAIN
@@ -33,6 +42,9 @@ if TYPE_CHECKING:
     from . import HaeoConfigEntry
 
 INPUT_PREVIEW = f"{DOMAIN}/input_preview"
+SOURCES_PREVIEW = f"{DOMAIN}/sources_preview"
+SOURCE_SENSORS = f"{DOMAIN}/source_sensors"
+SOURCE_SETTINGS = f"{DOMAIN}/source_settings"
 BUFFER_PREVIEW = f"{DOMAIN}/buffer_preview"
 SUBSCRIBE_FRONTEND = f"{DOMAIN}/subscribe_frontend"
 ENTITY_PREVIEWS = f"{DOMAIN}/entity_previews"
@@ -45,6 +57,9 @@ FRONTEND_PATH: HassKey[str] = HassKey(f"{DOMAIN}_frontend_path")
 def async_register_websocket_commands(hass: HomeAssistant) -> None:
     """Register HAEO's websocket commands."""
     websocket_api.async_register_command(hass, ws_input_preview)
+    websocket_api.async_register_command(hass, ws_sources_preview)
+    websocket_api.async_register_command(hass, ws_source_sensors)
+    websocket_api.async_register_command(hass, ws_source_settings)
     websocket_api.async_register_command(hass, ws_buffer_preview)
     websocket_api.async_register_command(hass, ws_subscribe_frontend)
     websocket_api.async_register_command(hass, ws_entity_previews)
@@ -180,7 +195,7 @@ def ws_input_preview(hass: HomeAssistant, connection: ActiveConnection, msg: dic
     try:
         values = load_fused_sensors(
             HomeAssistantStateMachine(hass),
-            msg["entity_ids"],
+            as_entity_value(msg["entity_ids"]),
             times,
             output_type=msg["output_type"],
             boundaries=msg["boundaries"],
@@ -196,6 +211,72 @@ def ws_input_preview(hass: HomeAssistant, connection: ActiveConnection, msg: dic
     connection.send_result(msg["id"], {"times": list(times), "values": values, "days": _midnights(times)})
 
 
+@require_admin
+@websocket_command(
+    {
+        vol.Required("type"): SOURCES_PREVIEW,
+        vol.Required("entry_id"): str,
+        vol.Required("attributes"): ATTRIBUTE_SOURCES_SCHEMA,
+        vol.Required("output_type"): vol.Coerce(OutputType),
+        vol.Required("non_negative"): bool,
+    }
+)
+@callback
+def ws_sources_preview(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Describe the series an input makes from its sensors' attributes, as its form has them.
+
+    The result says what each sensor gives and when it is used, the one
+    series they make, and the errors and warnings the form shows. It also
+    has the names that tell kinds of a sensor's items apart, by sensor.
+    """
+    entry: HaeoConfigEntry | None = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN:
+        connection.send_error(msg["id"], ERR_NOT_FOUND, "HAEO hub not found")
+        return
+    attributes: dict[str, SourceAttributes] = msg["attributes"]
+    value = as_entity_value(list(attributes), attributes=attributes)
+    report = preview_sources(
+        hass, entry.entry_id, value, output_type=msg["output_type"], non_negative=msg["non_negative"]
+    )
+    connection.send_result(msg["id"], {**report, "kinds": preview_kinds(hass, entry.entry_id, value)})
+
+
+@require_admin
+@websocket_command({vol.Required("type"): SOURCE_SENSORS, vol.Required("output_type"): vol.Coerce(OutputType)})
+@callback
+def ws_source_sensors(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Send the sensors whose lists an input may read, for its form to offer."""
+    connection.send_result(msg["id"], source_sensors(hass, msg["output_type"]))
+
+
+@require_admin
+@websocket_command(
+    {
+        vol.Required("type"): SOURCE_SETTINGS,
+        vol.Required("entry_id"): str,
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Optional("before"): ATTRIBUTE_SOURCES_SCHEMA,
+        vol.Required("output_type"): vol.Coerce(OutputType),
+    }
+)
+@callback
+def ws_source_settings(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    """Find how an input can read a sensor that was just chosen, for its form to start with.
+
+    ``before`` has the settings the form has from the sensor chosen before,
+    under the new sensor. The result says whether these read it, and what is
+    found from its own lists.
+    """
+    entry: HaeoConfigEntry | None = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN:
+        connection.send_error(msg["id"], ERR_NOT_FOUND, "HAEO hub not found")
+        return
+    entity_id: str = msg["entity_id"]
+    before: dict[str, SourceAttributes] = msg.get("before", {})
+    settings = suggest_settings(hass, entry.entry_id, entity_id, before.get(entity_id), output_type=msg["output_type"])
+    connection.send_result(msg["id"], settings)
+
+
 def _midnights(times: Sequence[float]) -> list[float]:
     """Return the local midnights after the horizon starts and before it ends."""
     day = dt_util.start_of_local_day(dt_util.as_local(dt_util.utc_from_timestamp(times[0])))
@@ -207,4 +288,11 @@ def _midnights(times: Sequence[float]) -> list[float]:
         midnights.append(day.timestamp())
 
 
-__all__ = ["BUFFER_PREVIEW", "INPUT_PREVIEW", "async_register_websocket_commands"]
+__all__ = [
+    "BUFFER_PREVIEW",
+    "INPUT_PREVIEW",
+    "SOURCES_PREVIEW",
+    "SOURCE_SENSORS",
+    "SOURCE_SETTINGS",
+    "async_register_websocket_commands",
+]

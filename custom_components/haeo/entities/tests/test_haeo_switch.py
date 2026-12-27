@@ -196,7 +196,7 @@ def _make_switch_entity(
 
 async def _add_entity_to_hass(hass: HomeAssistant, entity: HaeoInputSwitch) -> None:
     """Load the entity's store as setup does, then add the entity via a real EntityPlatform."""
-    SourceInputLoader(hass, {("Element", ("field",)): entity._store}, Mock(spec=HorizonManager)).start()
+    SourceInputLoader(hass, "hub", {("Element", ("field",)): entity._store}, Mock(spec=HorizonManager)).start()
     platform = EntityPlatform(
         hass=hass,
         logger=logging.getLogger(__name__),

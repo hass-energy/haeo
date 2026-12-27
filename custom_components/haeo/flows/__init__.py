@@ -28,6 +28,7 @@ from custom_components.haeo.core.const import HUB_SECTION_ADVANCED as HUB_SECTIO
 from custom_components.haeo.core.const import HUB_SECTION_COMMON as HUB_SECTION_COMMON
 from custom_components.haeo.flows.field_schema import SectionDefinition, build_section_schema
 from custom_components.haeo.flows.horizon import horizon_field
+from custom_components.haeo.flows.horizon_selector import HorizonSettingsSelector
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -84,12 +85,14 @@ def get_hub_setup_schema(preset_labels: Mapping[str, str], suggested_name: str |
     return vol.Schema(build_section_schema(sections, field_entries))
 
 
-def get_hub_options_schema(config_entry: ConfigEntry, preset_labels: Mapping[str, str]) -> vol.Schema:
+def get_hub_options_schema(
+    config_entry: ConfigEntry, horizon: tuple[vol.Required, HorizonSettingsSelector]
+) -> vol.Schema:
     """Get simplified schema for hub options (edit) flow.
 
     Args:
         config_entry: Config entry to get current values from
-        preset_labels: Translated label of each horizon preset
+        horizon: Schema entry of the planning horizon
 
     Returns:
         Voluptuous schema with the planning horizon and basic settings.
@@ -117,7 +120,7 @@ def get_hub_options_schema(config_entry: ConfigEntry, preset_labels: Mapping[str
     )
     field_entries = {
         HUB_SECTION_COMMON: {
-            CONF_HORIZON: horizon_field(preset_labels, config_entry.data[HUB_SECTION_COMMON][CONF_HORIZON]),
+            CONF_HORIZON: horizon,
         },
         HUB_SECTION_ADVANCED: {
             CONF_DEBOUNCE_SECONDS: (

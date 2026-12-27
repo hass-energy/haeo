@@ -36,6 +36,8 @@ class SolarConfigSchema(ConnectedCommonConfig):
                     output_type=OutputType.POWER,
                     direction="+",
                     time_series=True,
+                    sets_horizon=True,
+                    configures_data=True,
                 ),
             }
         ),

@@ -276,11 +276,8 @@ async def test_hub_supports_subentry_types(hass: HomeAssistant) -> None:
         assert hasattr(flow_class, "async_step_reconfigure")
 
 
-async def test_subentry_translations_exist(hass: HomeAssistant) -> None:
+async def test_subentry_translations_exist(hass: HomeAssistant, hub_entry: MockConfigEntry) -> None:
     """Ensure all element subentry flows expose complete translations."""
-
-    hub_entry = MockConfigEntry()
-    hub_entry.add_to_hass(hass)
 
     translations = await async_get_translations(
         hass, "en", "config_subentries", integrations=[DOMAIN], config_flow=True

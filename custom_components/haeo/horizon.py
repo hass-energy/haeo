@@ -7,14 +7,17 @@ created early in the setup process before any platforms are loaded.
 The HorizonManager:
 - Computes forecast timestamps from a horizon preset, aligned to period boundaries,
   or reads them from a HAEO-format forecast entity
-- Updates a preset horizon at each period boundary, and an entity horizon whenever
-  the entity changes
+- Ends a horizon that follows inputs where the first of their forecasts ends
+- Updates a preset horizon at each period boundary and when a followed input
+  changes its end, and an entity horizon whenever the entity changes
 - Provides callbacks for dependent components to subscribe to horizon changes
 """
 
+import asyncio
 from collections.abc import Callable
 from datetime import datetime
 import logging
+import math
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
@@ -23,17 +26,27 @@ from homeassistant.helpers.event import async_track_point_in_time, async_track_s
 from homeassistant.util import dt as dt_util
 
 from custom_components.haeo.const import DOMAIN
-from custom_components.haeo.core.const import CONF_HORIZON, HUB_SECTION_COMMON
+from custom_components.haeo.core.const import CONF_HORIZON, HORIZON_PRESET_DAYS, HUB_SECTION_COMMON
 from custom_components.haeo.core.data.forecast_times import (
+    aligned_periods_seconds,
+    end_periods_at,
     floor_timestamp,
     forecast_boundaries,
     generate_forecast_timestamps,
     periods_seconds_from_boundaries,
     preset_periods_seconds,
 )
-from custom_components.haeo.core.schema.horizon_value import HorizonValue, is_horizon_preset_value
+from custom_components.haeo.core.schema.horizon_value import (
+    FOLLOWING_HORIZON_PRESET,
+    HorizonValue,
+    is_horizon_preset_value,
+)
+from custom_components.haeo.horizon_inputs import HorizonInputKey, HorizonInputReader, input_key
+from custom_components.haeo.repairs import sync_horizon_inputs_issue
 
 _LOGGER = logging.getLogger(__name__)
+
+_SECONDS_PER_DAY = 24 * 3600
 
 
 class HorizonManager:
@@ -75,6 +88,17 @@ class HorizonManager:
         # Current forecast timestamps (cached)
         self._forecast_timestamps: tuple[float, ...] = ()
 
+        # The inputs a preset horizon follows, the last known end of each, and the listener for what they read
+        follows = self._horizon.get("follows", []) if is_horizon_preset_value(self._horizon) else []
+        self._entry_id = config_entry.entry_id
+        self._followed = [input_key(horizon_input) for horizon_input in follows]
+        self._input_reader = HorizonInputReader(hass, config_entry)
+        self._ends: dict[HorizonInputKey, float] = {}
+        self._input_entities: frozenset[str] = frozenset()
+        self._unsub_inputs: CALLBACK_TYPE | None = None
+        self._pending_read: asyncio.Task[None] | None = None
+
+        self._read_ends()
         self._update_timestamps()
         if not self._forecast_timestamps:
             raise ConfigEntryNotReady(
@@ -94,7 +118,11 @@ class HorizonManager:
             self._smallest_period = min(preset_periods_seconds(preset, start_time=now))
             start_ts = floor_timestamp(now.timestamp(), self._smallest_period)
             start_dt = datetime.fromtimestamp(start_ts, tz=now.tzinfo)
-            self._periods_seconds = preset_periods_seconds(preset, start_time=start_dt)
+            self._periods_seconds = (
+                self._following_periods(start_dt)
+                if "follows" in self._horizon
+                else preset_periods_seconds(preset, start_time=start_dt)
+            )
             previous = self._forecast_timestamps
             self._forecast_timestamps = generate_forecast_timestamps(self._periods_seconds, start_ts)
             return self._forecast_timestamps != previous
@@ -116,6 +144,79 @@ class HorizonManager:
         self._smallest_period = min(self._periods_seconds)
         return True
 
+    def _following_periods(self, start: datetime) -> list[int]:
+        """Return the periods up to the first end among the followed inputs, or up to the limit when that is earlier.
+
+        An input whose forecast has ended waits for its next one without
+        holding the plan back. Without any end to follow the periods run up to
+        the limit, or for as long as the preset when there is no limit either.
+        """
+        start_ts = start.timestamp()
+        preset_days = HORIZON_PRESET_DAYS[FOLLOWING_HORIZON_PRESET]
+        ahead = [end for end in self._ends.values() if end > start_ts]
+        if is_horizon_preset_value(self._horizon) and "longest_days" in self._horizon:
+            ahead.append(start_ts + self._horizon["longest_days"] * _SECONDS_PER_DAY)
+        end = min(ahead, default=start_ts + preset_days * _SECONDS_PER_DAY)
+        days = max(preset_days, math.ceil((end - start_ts) / _SECONDS_PER_DAY))
+        return end_periods_at(aligned_periods_seconds(days, start), start_ts, end)
+
+    def _read_ends(self) -> None:
+        """Read where each followed input's forecast ends, keeping the last known end of one without data now.
+
+        An input that has become endless, such as a price that is now a fixed
+        value, no longer sets the horizon, and a repair issue says so.
+        """
+        now = dt_util.utcnow().timestamp()
+        readings = self._input_reader.read(self._followed, now)
+        for key, reading in readings.inputs.items():
+            if reading.end is not None:
+                self._ends[key] = reading.end
+        self._input_entities = readings.entities
+        sync_horizon_inputs_issue(
+            self._hass,
+            self._entry_id,
+            endless=[
+                self._input_reader.label(key)
+                for key, reading in readings.inputs.items()
+                if reading.kind.is_endless and self._ends.get(key, now) <= now
+            ],
+            removed=any(key not in readings.inputs for key in self._followed),
+        )
+
+    def _follow_inputs(self) -> None:
+        """Follow the entities the followed inputs read, which their templates can change with every read."""
+        self._unfollow_inputs()
+        if self._input_entities:
+            self._unsub_inputs = async_track_state_change_event(
+                self._hass, sorted(self._input_entities), self._async_input_update
+            )
+
+    def _unfollow_inputs(self) -> None:
+        """Stop following the inputs' entities and drop a read waiting to run."""
+        if self._unsub_inputs is not None:
+            self._unsub_inputs()
+            self._unsub_inputs = None
+        if self._pending_read is not None:
+            self._pending_read.cancel()
+            self._pending_read = None
+
+    @callback
+    def _async_input_update(self, _event: Event[EventStateChangedData]) -> None:
+        """Read the ends again once every entity an integration writes in the same pass has changed."""
+        if self._pending_read is None:
+            self._pending_read = self._hass.async_create_task(self._async_read_ends(), eager_start=False)
+
+    async def _async_read_ends(self) -> None:
+        """Read the ends again, notifying subscribers if that moved the end of the horizon."""
+        self._pending_read = None
+        self._read_ends()
+        self._follow_inputs()
+        previous_end = self._forecast_timestamps[-1]
+        self._update_timestamps()
+        if self._forecast_timestamps[-1] != previous_end:
+            for subscriber in self._subscribers:
+                subscriber()
+
     def start(self) -> Callable[[], None]:
         """Start the scheduled updates.
 
@@ -127,13 +228,12 @@ class HorizonManager:
 
         """
         self._schedule_next_update()
+        self._follow_inputs()
         return self.stop
 
     def stop(self) -> None:
         """Stop scheduled updates and clean up resources."""
-        if self._unsub_update is not None:
-            self._unsub_update()
-            self._unsub_update = None
+        self.pause()
         # Clear all subscribers to prevent stale callbacks during reload
         self._subscribers.clear()
 
@@ -143,6 +243,11 @@ class HorizonManager:
         Used when auto-optimize is disabled to freeze the horizon in time.
         Call resume() to restart updates.
         """
+        self._unfollow_inputs()
+        self._cancel_update()
+
+    def _cancel_update(self) -> None:
+        """Cancel the scheduled update, or stop listening to the horizon entity."""
         if self._unsub_update is not None:
             self._unsub_update()
             self._unsub_update = None
@@ -153,6 +258,7 @@ class HorizonManager:
         Updates timestamps to current time, notifies all subscribers,
         and restarts the update timer.
         """
+        self._read_ends()
         self._update_timestamps()
 
         # Notify all subscribers of the resumed horizon
@@ -161,6 +267,7 @@ class HorizonManager:
 
         # Restart the timer
         self._schedule_next_update()
+        self._follow_inputs()
 
     def _schedule_next_update(self) -> None:
         """Schedule the next horizon update.
@@ -169,7 +276,7 @@ class HorizonManager:
         horizon whenever the entity changes. Any update already scheduled is
         cancelled first, so resuming never leaves two running.
         """
-        self.pause()
+        self._cancel_update()
         if not is_horizon_preset_value(self._horizon):
             self._unsub_update = async_track_state_change_event(
                 self._hass, self._horizon["value"][0], self._async_entity_update
@@ -235,6 +342,10 @@ class HorizonManager:
         Returns boundary timestamps for the horizon (n_periods + 1 values).
         """
         return self._forecast_timestamps
+
+    def last_known_end(self, key: HorizonInputKey) -> float | None:
+        """Return when the forecast of a followed input ended or ends, as last read."""
+        return self._ends.get(key)
 
     @property
     def periods_seconds(self) -> list[int]:

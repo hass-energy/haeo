@@ -1,0 +1,44 @@
+{
+  "expect": {
+    "data": {
+      "connection": {
+        "type": "connection_target",
+        "value": "Switchboard"
+      },
+      "pricing": {
+        "price_source_target": {
+          "attributes": {
+            "sensor.amber_express_home_general_price": {
+              "attribute": ["forecast"],
+              "interpolation": "previous",
+              "time": {
+                "$includes": "value.time"
+              },
+              "unit": "$/kWh",
+              "use_as": "base",
+              "value": {
+                "$includes": "0.05"
+              }
+            }
+          },
+          "type": "entity",
+          "value": {
+            "$set": ["sensor.amber_express_home_general_price"]
+          }
+        },
+        "price_target_source": {
+          "type": "entity",
+          "value": {
+            "$set": ["sensor.amber_express_home_feed_in_price"]
+          }
+        }
+      }
+    },
+    "element_type": "grid",
+    "kind": "add"
+  },
+  "goal": "Add your grid connection to HAEO. You are with Amber Express: buy at its general price and sell at its feed-in price. Your network operator charges 0.05 dollars per kWh on top of the general price, which is not in the sensor, so HAEO should add it to every price in the sensor's forecast list. A price stays the same until the next one starts.",
+  "id": "add_grid_price_with_fee",
+  "participants": ["Inverter", "Switchboard", "Battery", "Solar", "Load"],
+  "scenario": "scenario6"
+}

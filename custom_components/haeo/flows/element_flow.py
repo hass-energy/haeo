@@ -26,9 +26,11 @@ from custom_components.haeo.core.const import (
     ConnectivityLevel,
 )
 from custom_components.haeo.core.data.loader.extractors import EntityMetadata
+from custom_components.haeo.core.data.loader.sources_report import SOURCE_UNAVAILABLE
 from custom_components.haeo.core.data.util.field_units import field_unit_spec
 from custom_components.haeo.core.schema import EntityValue, as_entity_value, is_entity_value
 from custom_components.haeo.core.schema.elements import ElementType
+from custom_components.haeo.core.schema.entity_value import USE_BASE
 from custom_components.haeo.core.schema.util import UnitSpec
 from custom_components.haeo.core.units import currency_symbol
 from custom_components.haeo.elements import get_input_fields
@@ -39,7 +41,7 @@ from custom_components.haeo.elements.input_fields import (
     localize_input_fields,
     reads_calendar,
 )
-from custom_components.haeo.flows.field_schema import entity_domains
+from custom_components.haeo.flows.field_schema import entity_domains, is_non_negative
 from custom_components.haeo.flows.on_off_states import (
     CONF_OFF_STATES,
     CONF_ON_STATES,
@@ -48,6 +50,7 @@ from custom_components.haeo.flows.on_off_states import (
     async_state_suggestions,
     fields_reading_words,
 )
+from custom_components.haeo.inputs.attribute_reader import preview_sources
 from custom_components.haeo.util import rename_element_references
 
 
@@ -245,6 +248,28 @@ class ElementSubentryFlow(ConfigSubentryFlow):
                 and ELEMENT_TYPES[subentry.subentry_type].connectivity == ConnectivityLevel.NEVER
             ):
                 errors[error_key] = "invalid_endpoint"
+
+    def _has_source_error(self, value: object, field_info: AnyInputFieldInfo) -> bool:
+        """Return whether a submitted value is to make a series from sensors that cannot make one.
+
+        That is without exactly one base, or with a sensor that cannot be read
+        as the value says. The field shows which sensor and why. A sensor that
+        has no reading now can be read later, so it does not keep the form from
+        being saved.
+        """
+        if not is_entity_value(value) or not (sources := value.get("attributes")):
+            return False
+        if [source["use_as"] for source in sources.values()].count(USE_BASE) != 1:
+            return True
+        report = preview_sources(
+            self.hass,
+            self._get_entry().entry_id,
+            value,
+            output_type=field_info.output_type,
+            non_negative=is_non_negative(field_info),
+        )
+        errors = [source["error"]["key"] for source in report["sources"].values() if "error" in source]
+        return any(key != SOURCE_UNAVAILABLE for key in errors)
 
     def _get_subentry(self) -> ConfigSubentry | None:
         """Get the subentry being reconfigured, or None for new entries."""

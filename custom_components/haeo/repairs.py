@@ -201,6 +201,33 @@ def dismiss_invalid_connection_endpoints_issue(
     _LOGGER.debug("Dismissed invalid connection endpoints issue for entry %s", entry_id)
 
 
+def sync_horizon_inputs_issue(hass: HomeAssistant, entry_id: str, *, endless: Sequence[str], removed: bool) -> None:
+    """Raise a repair issue when the planning horizon can no longer follow an input, and dismiss it otherwise.
+
+    ``endless`` names the followed inputs that have no end any more, such as a
+    price that is now a fixed value, and ``removed`` is set when an element
+    with a followed input is gone.
+    """
+    wanted = {
+        f"horizon_inputs_endless_{entry_id}": ("horizon_inputs_endless", bool(endless)),
+        f"horizon_input_removed_{entry_id}": ("horizon_input_removed", removed),
+    }
+    for issue_id, (translation_key, raised) in wanted.items():
+        if raised:
+            async_create_issue(
+                hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                is_persistent=False,
+                severity=IssueSeverity.WARNING,
+                translation_key=translation_key,
+                translation_placeholders={"inputs": "\n".join(f"- {label}" for label in endless)},
+            )
+        else:
+            async_delete_issue(hass, DOMAIN, issue_id)
+
+
 def sync_missing_element_references_issue(
     hass: HomeAssistant, entry_id: str, missing: Mapping[str, Sequence[str]]
 ) -> None:

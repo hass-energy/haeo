@@ -1,7 +1,7 @@
 """Core diagnostics collection logic."""
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 import logging
@@ -20,6 +20,7 @@ from custom_components.haeo.const import ELEMENT_TYPE_NETWORK
 from custom_components.haeo.core.annotated_state import AnnotatedState
 from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_NAME
 from custom_components.haeo.core.context import OptimizationContext
+from custom_components.haeo.core.data.loader.attribute_sources import keep_reading, merge_captured_states
 from custom_components.haeo.core.data.loader.calendar import (
     CALENDAR_EVENTS_ATTRIBUTE,
     CalendarEventDict,
@@ -31,9 +32,12 @@ from custom_components.haeo.core.data.loader.meter import METER_TOTALS_ATTRIBUTE
 from custom_components.haeo.core.schema import SchemaValue, is_schema_value
 from custom_components.haeo.core.schema.elements import ElementConfigSchema
 from custom_components.haeo.core.schema.elements.conformance import is_element_config_schema
-from custom_components.haeo.core.schema.entity_value import is_entity_value
+from custom_components.haeo.core.schema.entity_value import EntityValue, is_entity_value
+from custom_components.haeo.core.state import EntityState
 from custom_components.haeo.diagnostics.recorder_history import get_significant_states_full
+from custom_components.haeo.inputs.attribute_reader import AttributeReader
 from custom_components.haeo.inputs.calendar_loader import async_fetch_calendar_events
+from custom_components.haeo.inputs.ha_state_machine import RecordedStateMachine
 from custom_components.haeo.inputs.meter_history import async_meter_totals_at
 from custom_components.haeo.sensor_utils import (
     SensorStateDict,
@@ -211,6 +215,46 @@ def _collect_entity_ids_from_entry(config_entry: HaeoConfigEntry) -> set[str]:
     return all_entity_ids
 
 
+def _entity_values(config_entry: HaeoConfigEntry) -> list[EntityValue]:
+    """Return the entity value of every input the config entry's elements read from entities."""
+    configs = [
+        {**subentry.data, CONF_ELEMENT_TYPE: subentry.subentry_type} for subentry in config_entry.subentries.values()
+    ]
+    return [
+        value
+        for config in configs
+        if is_element_config_schema(config)
+        for element_input in element_inputs(config)
+        if is_entity_value(value := input_value(config, element_input))
+    ]
+
+
+def _attribute_readings(
+    hass: HomeAssistant,
+    config_entry: HaeoConfigEntry,
+    values: Sequence[EntityValue],
+    entity_states: Mapping[str, State],
+) -> list[dict[str, EntityState]]:
+    """Return what each input reads from its sensors' attributes, of the states given.
+
+    What a live run read is not recorded, so the inputs' templates are
+    rendered again, reading every other entity as it is now.
+    """
+    reader = AttributeReader(hass, config_entry.entry_id)
+    recorded = RecordedStateMachine(entity_states)
+    readings: list[dict[str, EntityState]] = []
+    for value in values:
+        states = reader.read(recorded, value).states
+        readings.append(
+            {
+                entity_id: keep_reading(state, source)
+                for entity_id, source in value.get("attributes", {}).items()
+                if (state := states.get(entity_id)) is not None
+            }
+        )
+    return readings
+
+
 async def _async_fetch_historical_events(
     hass: HomeAssistant, entity_id: str, target_time: datetime
 ) -> list[CalendarEventDict] | None:
@@ -235,7 +279,8 @@ async def _fetch_inputs_at(
     The recorder never holds the events a live run injects into calendar
     states, so each calendar's events from ``target_time`` over the longest
     horizon are fetched from the calendar and injected the same way. A calendar
-    that cannot be queried is reported as missing.
+    that cannot be queried is reported as missing. A sensor whose attributes
+    every input reads as series items keeps only what they read.
 
     Returns:
         Tuple of (inputs, missing_entity_ids).
@@ -290,11 +335,16 @@ async def _fetch_inputs_at(
             if meter_totals is not None
         },
     }
-    inputs = [
-        _captured_state(state, extra_attributes.get(state.entity_id))
+    values = _entity_values(config_entry)
+    read_whole = {eid for value in values if not value.get("attributes") for eid in value["value"]}
+    readings = _attribute_readings(hass, config_entry, values, entity_states)
+    read_in_part = {eid for states_read in readings for eid in states_read} - read_whole
+    whole: dict[str, EntityState] = {
+        state.entity_id: AnnotatedState(state, extra) if (extra := extra_attributes.get(state.entity_id)) else state
         for state in found
-        if state.entity_id not in unqueryable
-    ]
+        if state.entity_id not in unqueryable | read_in_part
+    }
+    inputs = [state.as_dict() for _entity_id, state in sorted(merge_captured_states([whole, *readings]).items())]
     missing = (all_entity_ids - set(entity_states)) | unqueryable
     return inputs, sorted(missing)
 
@@ -338,14 +388,6 @@ def _meters_read_since(
                 known = since.get(eid)
                 since[eid] = opened if known is None else known if opened is None else min(known, opened)
     return since
-
-
-def _captured_state(state: State, extra_attributes: Mapping[str, object] | None) -> Mapping[str, object]:
-    """Return a state as captured, carrying what a live run injects into it, such as calendar events."""
-    captured = state.as_dict()
-    if extra_attributes is None:
-        return captured
-    return {**captured, "attributes": {**state.attributes, **extra_attributes}}
 
 
 async def _get_last_run_before(

@@ -15,7 +15,13 @@ import voluptuous as vol
 
 from conftest import add_participant
 from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_NAME
-from custom_components.haeo.core.schema import as_connection_target, as_constant_value, as_entity_value, as_none_value
+from custom_components.haeo.core.schema import (
+    SchemaValue,
+    as_connection_target,
+    as_constant_value,
+    as_entity_value,
+    as_none_value,
+)
 from custom_components.haeo.core.schema.elements import battery, grid, node
 from custom_components.haeo.core.schema.elements.connection import (
     CONF_EFFICIENCY,
@@ -210,14 +216,38 @@ async def test_user_step_requires_each_segment_to_have_a_name_of_its_own(
     assert result.get("errors") == {CONF_PATH: error}
 
 
-async def test_user_step_requires_a_value_for_every_segment(hass: HomeAssistant, hub_entry: MockConfigEntry) -> None:
-    """A segment left without a value is reported on the path."""
+WITHOUT_BASE = as_entity_value(
+    ["sensor.items"],
+    attributes={
+        "sensor.items": {
+            "attribute": ["items"],
+            "time": "{{ value.from }}",
+            "value": "{{ value.amount }}",
+            "unit": "kW",
+            "interpolation": "previous",
+            "use_as": "append",
+        }
+    },
+)
+
+
+@pytest.mark.parametrize(
+    ("limit", "error"),
+    [
+        pytest.param(as_none_value(), "segment_value_required", id="no_value"),
+        pytest.param(WITHOUT_BASE, "source_error", id="series_without_a_base"),
+    ],
+)
+async def test_user_step_requires_a_value_for_every_segment(
+    hass: HomeAssistant, hub_entry: MockConfigEntry, limit: SchemaValue, error: str
+) -> None:
+    """A segment left without a value, or with a series that cannot be made, is reported on the path."""
     add_participant(hass, hub_entry, "Node1", node.ELEMENT_TYPE)
     add_participant(hass, hub_entry, "Node2", node.ELEMENT_TYPE)
     empty_limit: dict[str, object] = {
         CONF_NAME: "Fuse",
         CONF_SEGMENT_TYPE: "power_limit",
-        CONF_MAX_POWER: as_none_value(),
+        CONF_MAX_POWER: limit,
     }
 
     result = await create_flow(hass, hub_entry, ELEMENT_TYPE).async_step_user(
@@ -225,7 +255,7 @@ async def test_user_step_requires_a_value_for_every_segment(hass: HomeAssistant,
     )
 
     assert result.get("type") == FlowResultType.FORM
-    assert result.get("errors") == {CONF_PATH: "segment_value_required"}
+    assert result.get("errors") == {CONF_PATH: error}
 
 
 async def test_new_connection_opens_on_the_first_elements_with_no_segments(

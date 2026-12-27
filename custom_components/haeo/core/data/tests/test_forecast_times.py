@@ -11,6 +11,7 @@ from conftest import FakeEntityState
 from custom_components.haeo.core.data.forecast_times import (
     calculate_aligned_tier_counts,
     calculate_total_steps,
+    end_periods_at,
     forecast_boundaries,
     generate_forecast_timestamps,
     minutes_to_next_boundary,
@@ -427,3 +428,17 @@ def test_preset_periods_seconds_defaults_to_now(preset: str) -> None:
     now = datetime(2025, 1, 1, 12, 17, 0, tzinfo=UTC)
     with freeze_time(now):
         assert preset_periods_seconds(preset) == preset_periods_seconds(preset, start_time=now)
+
+
+@pytest.mark.parametrize(
+    ("end", "expected"),
+    [
+        pytest.param(10_000.0, [60, 300, 3600], id="after_the_periods"),
+        pytest.param(360.0, [60, 300], id="between_periods"),
+        pytest.param(1000.0, [60, 300, 600], id="within_a_period_rounds_down_to_a_minute"),
+        pytest.param(30.0, [60], id="before_the_first_minute_has_passed"),
+    ],
+)
+def test_end_periods_at(end: float, expected: list[int]) -> None:
+    """Periods stop at the end, the last one trimmed to it, and at least one is left."""
+    assert end_periods_at([60, 300, 3600], 0.0, end) == expected

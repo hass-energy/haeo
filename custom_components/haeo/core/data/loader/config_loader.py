@@ -20,7 +20,7 @@ from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema import SchemaValue, as_constant_value, as_entity_value, is_schema_value
 from custom_components.haeo.core.schema.constant_value import is_constant_value
 from custom_components.haeo.core.schema.elements import ELEMENT_CONFIG_SCHEMAS, ElementConfigData, ElementConfigSchema
-from custom_components.haeo.core.schema.entity_value import is_entity_value
+from custom_components.haeo.core.schema.entity_value import EntityValue, is_entity_value
 from custom_components.haeo.core.schema.field_hints import (
     FieldHint,
     extract_field_hints,
@@ -32,6 +32,7 @@ from custom_components.haeo.core.schema.surfaced_policy import negated_price_pat
 from custom_components.haeo.core.schema.util import get_nested_config_value_by_path
 from custom_components.haeo.core.state import StateMachine
 
+from .attribute_sources import load_attribute_sources
 from .calendar_resolver import resolve_calendar
 from .meter import resolve_meter
 from .on_off_states import OnOffStateMachine, lists_on_off_states
@@ -342,33 +343,27 @@ def resolve_field(
     if isinstance(value, bool):
         return value
 
+    is_percent = is_percent_field(hint)
+
     if is_constant_value(value):
-        unwrapped: float | bool | Sequence[str] = value["value"]
-    elif is_entity_value(value):
-        unwrapped = value["value"]
-        if lists_on_off_states(value):
-            sm = OnOffStateMachine(sm, value)
-    else:
+        constant = value["value"]
+        if isinstance(constant, bool):
+            return constant
+        return _resolve_numeric(float(constant), hint, forecast_times, is_percent=is_percent)
+
+    if not is_entity_value(value) or not value["value"]:
         return None
 
-    if isinstance(unwrapped, bool):
-        return unwrapped
-
-    is_percent = hint.output_type in _PERCENT_OUTPUT_TYPES
-
-    if isinstance(unwrapped, (int, float)):
-        return _resolve_numeric(float(unwrapped), hint, forecast_times, is_percent=is_percent)
-
-    if not unwrapped:
-        return None
+    if lists_on_off_states(value):
+        sm = OnOffStateMachine(sm, value)
 
     if hint.calendar is not None:
-        return resolve_calendar(unwrapped, hint.calendar, hint.output_type, sm, forecast_times)
+        return resolve_calendar(value["value"], hint.calendar, hint.output_type, sm, forecast_times)
 
     if hint.meter is not None:
-        return resolve_meter(unwrapped, hint.output_type, sm, forecast_times)
+        return resolve_meter(value["value"], hint.output_type, sm, forecast_times)
 
-    resolved = _resolve_entities(unwrapped, hint, sm, forecast_times, is_percent=is_percent)
+    resolved = _resolve_entities(value, hint, sm, forecast_times, is_percent=is_percent)
     if negate and resolved is not None:
         return -resolved
     return resolved
@@ -423,7 +418,7 @@ def _resolve_numeric(
 
 def load_fused_sensors(
     sm: StateMachine,
-    entity_ids: Sequence[str],
+    value: EntityValue,
     horizon_times: Sequence[float],
     *,
     output_type: OutputType,
@@ -433,9 +428,16 @@ def load_fused_sensors(
 
     Forecasts that follow on from each other join, each repeats by time of
     day past its end, and they add up; the sensors read as their current value
-    give the first value. Returns None when a sensor is missing or has no data.
+    give the first value. Sensors whose attributes the input says how to read
+    make one series instead. Returns None when a sensor is missing or has no
+    data.
     """
-    payloads = load_sensors(sm, entity_ids, output_type=output_type)
+    if value.get("attributes"):
+        series = load_attribute_sources(sm, value, output_type=output_type)
+        if series is None:
+            return None
+        return fuse_sensor_payloads(None, [series], list(horizon_times), boundaries=boundaries)
+    payloads = load_sensors(sm, value["value"], output_type=output_type)
     if payloads is None:
         return None
     present_value, forecast_series = split_sensor_payloads(payloads)
@@ -443,7 +445,7 @@ def load_fused_sensors(
 
 
 def _resolve_entities(
-    entity_ids: Sequence[str],
+    value: EntityValue,
     hint: FieldHint,
     sm: StateMachine,
     forecast_times: Sequence[float],
@@ -458,14 +460,12 @@ def _resolve_entities(
     """
     raw: list[float]
     if hint.time_series:
-        fused = load_fused_sensors(
-            sm, entity_ids, forecast_times, output_type=hint.output_type, boundaries=hint.boundaries
-        )
+        fused = load_fused_sensors(sm, value, forecast_times, output_type=hint.output_type, boundaries=hint.boundaries)
         if fused is None:
             return None
         raw = fused
     else:
-        readings = load_readings(sm, entity_ids, output_type=hint.output_type)
+        readings = load_readings(sm, value["value"], output_type=hint.output_type)
         if readings is None:
             return None
         raw = [sum(readings.values())]

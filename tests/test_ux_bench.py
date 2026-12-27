@@ -25,6 +25,7 @@ ALL_TASKS = load_tasks()
         ({"a": {"b": 1.0}}, {"a": {"b": 1.0000000001}}),
         ({"v": {"$set": ["x", "y"]}}, {"v": ["y", "x"]}),
         ({"v": {"$contains": [{"k": 1}]}}, {"v": [{"k": 2}, {"k": 1, "j": 3}]}),
+        ({"t": {"$includes": "pv"}}, {"t": "{{ value.pv }}"}),
         ({"gone": {"$absent": True}}, {"other": 1}),
         (["a", "b"], ["a", "b"]),
         (
@@ -32,7 +33,16 @@ ALL_TASKS = load_tasks()
             {"v": [{"s": "B", "p": 1}, {"s": "B", "p": 2}]},
         ),
     ],
-    ids=["extra-keys", "close-float", "set-any-order", "contains", "absent", "list", "contains-loose-first"],
+    ids=[
+        "extra-keys",
+        "close-float",
+        "set-any-order",
+        "contains",
+        "includes",
+        "absent",
+        "list",
+        "contains-loose-first",
+    ],
 )
 def test_matching_accepts(expected: JsonValueType, actual: JsonValueType) -> None:
     """Data that holds everything the expectation names matches."""
@@ -49,6 +59,8 @@ def test_matching_accepts(expected: JsonValueType, actual: JsonValueType) -> Non
         ({"v": {"$set": ["x", "y"]}}, {"v": ["x"]}),
         ({"v": {"$set": ["x"]}}, {"v": ["x", "y"]}),
         ({"v": {"$contains": [{"k": 1}]}}, {"v": [{"k": 2}]}),
+        ({"t": {"$includes": "pv"}}, {"t": "{{ value.x }}"}),
+        ({"t": {"$includes": "pv"}}, {"t": ["pv"]}),
         ({"gone": {"$absent": True}}, {"gone": []}),
         (["a", "b"], ["b", "a"]),
     ],

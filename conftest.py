@@ -23,7 +23,14 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.haeo.const import CONF_INTEGRATION_TYPE, DOMAIN, INTEGRATION_TYPE_HUB
 from custom_components.haeo.core.adapters.registry import ELEMENT_TYPES
-from custom_components.haeo.core.const import CONF_ADVANCED_MODE, CONF_ELEMENT_TYPE, CONF_NAME
+from custom_components.haeo.core.const import (
+    CONF_ADVANCED_MODE,
+    CONF_ELEMENT_TYPE,
+    CONF_HORIZON,
+    CONF_NAME,
+    HORIZON_PRESET_5_DAYS,
+)
+from custom_components.haeo.core.schema.horizon_value import as_horizon_preset_value
 from custom_components.haeo.flows import HUB_SECTION_ADVANCED, HUB_SECTION_COMMON
 
 # Enable custom component for testing
@@ -119,14 +126,17 @@ async def haeo_translations(hass: HomeAssistant) -> None:
 def hub_entry(hass: HomeAssistant) -> MockConfigEntry:
     """Create a minimal hub entry for flow testing.
 
-    Only includes fields required for element flow tests. Tier configuration
+    Only includes fields required for element flow tests. Optimization
     and other hub-specific settings are not needed for testing element flows.
     """
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
             CONF_INTEGRATION_TYPE: INTEGRATION_TYPE_HUB,
-            HUB_SECTION_COMMON: {CONF_NAME: "Test Hub"},
+            HUB_SECTION_COMMON: {
+                CONF_NAME: "Test Hub",
+                CONF_HORIZON: as_horizon_preset_value(HORIZON_PRESET_5_DAYS),
+            },
             HUB_SECTION_ADVANCED: {CONF_ADVANCED_MODE: True},
         },
         entry_id="test_hub_id",

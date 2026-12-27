@@ -17,13 +17,14 @@ from homeassistant.helpers.json import ExtendedJSONEncoder
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from conftest import FakeEntityState, FakeStateMachine
 from custom_components.haeo import HaeoRuntimeData
 from custom_components.haeo.const import CONF_INTEGRATION_TYPE, DOMAIN, INTEGRATION_TYPE_HUB
 from custom_components.haeo.coordinator import CoordinatorData, HaeoDataUpdateCoordinator, OptimizationContext
 from custom_components.haeo.core.adapters.elements.grid import GRID_POWER_IMPORT
 from custom_components.haeo.core.const import CONF_ELEMENT_TYPE, CONF_HORIZON, CONF_NAME, HORIZON_PRESET_2_DAYS
 from custom_components.haeo.core.data.loader.calendar import CALENDAR_EVENTS_ATTRIBUTE
-from custom_components.haeo.core.data.loader.config_loader import ElementInput
+from custom_components.haeo.core.data.loader.config_loader import ElementInput, load_element_config
 from custom_components.haeo.core.data.loader.meter import METER_TOTALS_ATTRIBUTE
 from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.schema import as_connection_target, as_constant_value, as_entity_value
@@ -39,6 +40,7 @@ from custom_components.haeo.core.schema.elements.battery import (
     SECTION_LIMITS,
     SECTION_STORAGE,
 )
+from custom_components.haeo.core.schema.entity_value import SourceAttributes
 from custom_components.haeo.core.schema.field_hints import FieldHint, MeterFieldHint
 from custom_components.haeo.core.schema.horizon_value import as_horizon_preset_value
 from custom_components.haeo.core.schema.sections import (
@@ -917,6 +919,64 @@ async def test_fetch_inputs_at_returns_states(hass: HomeAssistant) -> None:
     entity_ids = [inp["entity_id"] for inp in inputs]
     assert "sensor.battery_capacity" in entity_ids
     assert "sensor.battery_soc" in entity_ids
+
+
+@pytest.mark.parametrize("export_reads", ["another_way", "the_whole_sensor"])
+async def test_fetch_inputs_at_keeps_what_inputs_read_of_attributes(hass: HomeAssistant, export_reads: str) -> None:
+    """A sensor whose attributes inputs read keeps what they read, which replays to the same prices."""
+    target_time = datetime(2024, 1, 1, tzinfo=UTC)
+    start = target_time.timestamp()
+    items = [{"at": start + 3600 * hour, "amount": hour + 1, "secret": "dropped"} for hour in range(24)]
+    import_source: SourceAttributes = {
+        "attribute": ["items"],
+        "time": "{{ value.at | as_datetime }}",
+        "value": "{{ value.amount + states('input_number.fee') | float }}",
+        "unit": "EUR/kWh",
+        "interpolation": "previous",
+        "use_as": "base",
+    }
+    export_source: SourceAttributes = {**import_source, "value": "{{ value.amount }}"}
+    config = _grid_config(name="Grid", connection="Bus", price_source_target=0.0, price_target_source="sensor.prices")
+    pricing = config[SECTION_PRICING]
+    assert isinstance(pricing, dict)
+    pricing[CONF_PRICE_SOURCE_TARGET] = as_entity_value(["sensor.prices"], attributes={"sensor.prices": import_source})
+    if export_reads == "another_way":
+        pricing[CONF_PRICE_TARGET_SOURCE] = as_entity_value(
+            ["sensor.prices"], attributes={"sensor.prices": export_source}
+        )
+    entry = MockConfigEntry(domain=DOMAIN, data=_hub_entry_data(), entry_id="hub_entry")
+    entry.add_to_hass(hass)
+    hass.config_entries.async_add_subentry(
+        entry,
+        ConfigSubentry(data=MappingProxyType(config), subentry_type=ElementType.GRID, title="Grid", unique_id=None),
+    )
+    hass.states.async_set("input_number.fee", "0.5")
+    recorded = State("sensor.prices", "7", {"items": items, "unit_of_measurement": "EUR/kWh"})
+
+    with (
+        patch(
+            "custom_components.haeo.diagnostics.collector.get_recorder_instance",
+            return_value=Mock(async_add_executor_job=AsyncMock(side_effect=lambda fn: fn())),
+        ),
+        patch(
+            "custom_components.haeo.diagnostics.collector.get_significant_states_full",
+            return_value={"sensor.prices": [recorded]},
+        ),
+    ):
+        inputs, missing = await _fetch_inputs_at(hass, entry, target_time)
+
+    assert missing == []
+    (saved,) = json.loads(json.dumps(inputs, cls=ExtendedJSONEncoder))
+    assert ("secret" in json.dumps(saved)) is (export_reads == "the_whole_sensor")
+    replayed = load_element_config(
+        "Grid",
+        config,  # type: ignore[arg-type]  # a grid config built as a plain dict
+        FakeStateMachine({"sensor.prices": FakeEntityState("sensor.prices", saved["state"], saved["attributes"])}),
+        [start, start + 3600, start + 7200],
+    )
+    prices: Any = replayed[SECTION_PRICING]  # type: ignore[literal-required]
+    assert prices[CONF_PRICE_SOURCE_TARGET] == pytest.approx([1.5, 2.5])
+    assert abs(prices[CONF_PRICE_TARGET_SOURCE]) == pytest.approx([1, 2] if export_reads == "another_way" else [7, 7])
 
 
 async def test_fetch_inputs_at_injects_meter_totals_as_of_the_run(hass: HomeAssistant) -> None:

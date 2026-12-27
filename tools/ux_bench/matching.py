@@ -1,11 +1,12 @@
 """Partial matching of subentry data against a task's expectation.
 
 Expected objects list only the keys a task cares about; other keys in the actual
-data are ignored. Three operators cover what plain values cannot:
+data are ignored. Four operators cover what plain values cannot:
 
 - ``{"$set": [...]}`` matches a list holding the same items in any order.
 - ``{"$contains": [...]}`` matches a list where each expected item matches a
   distinct actual item.
+- ``{"$includes": "text"}`` matches a string holding the text, such as a template.
 - ``{"$absent": true}`` as a key's value matches when the key is missing.
 """
 
@@ -26,6 +27,8 @@ def mismatches(expected: JsonValueType, actual: JsonValueType, path: str = "$") 
             return _set_mismatches(expected["$set"], actual, path)
         if "$contains" in expected:
             return _contains_mismatches(expected["$contains"], actual, path)
+        if "$includes" in expected:
+            return _includes_mismatches(expected["$includes"], actual, path)
         if not isinstance(actual, dict):
             return [f"{path}: expected an object, found {actual!r}"]
         found: list[str] = []
@@ -78,6 +81,12 @@ def _set_mismatches(expected: JsonValueType, actual: JsonValueType, path: str) -
     ):
         return []
     return [f"{path}: expected the items {expected!r} in any order, found {actual!r}"]
+
+
+def _includes_mismatches(expected: JsonValueType, actual: JsonValueType, path: str) -> list[str]:
+    if isinstance(expected, str) and isinstance(actual, str) and expected in actual:
+        return []
+    return [f"{path}: expected a text holding {expected!r}, found {actual!r}"]
 
 
 def _contains_mismatches(expected: JsonValueType, actual: JsonValueType, path: str) -> list[str]:

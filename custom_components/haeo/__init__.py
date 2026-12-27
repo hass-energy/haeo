@@ -451,7 +451,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: HaeoConfigEntry) -> Non
 
     # Every other store is loaded from its sources, or its constant, by a loader
     # that follows them and the horizon, so it loads even when its entity is disabled.
-    source_loader = SourceInputLoader(hass, runtime_data.input_stores, horizon_manager)
+    source_loader = SourceInputLoader(hass, entry.entry_id, runtime_data.input_stores, horizon_manager)
     source_loader.start()
     entry.async_on_unload(source_loader.cleanup)
 

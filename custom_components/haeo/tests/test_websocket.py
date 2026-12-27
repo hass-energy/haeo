@@ -1,9 +1,12 @@
 """Tests for HAEO's websocket commands."""
 
+from collections.abc import Mapping
 from datetime import datetime
+from pathlib import Path
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
+from freezegun import freeze_time
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import Unauthorized
@@ -20,20 +23,46 @@ from custom_components.haeo.core.schema import as_connection_target, as_constant
 from custom_components.haeo.core.schema.elements import ElementConfigData, ElementType
 from custom_components.haeo.core.schema.elements.battery import BatteryConfigData
 from custom_components.haeo.core.schema.elements.grid import GridConfigData
+from custom_components.haeo.flows.input_selector import ATTRIBUTE_SOURCES_SCHEMA, INPUT_STRINGS
 from custom_components.haeo.websocket import (
     BUFFER_PREVIEW,
     ENTITY_PREVIEWS,
     FRONTEND_PATH,
     INPUT_PREVIEW,
+    SOURCE_SENSORS,
+    SOURCE_SETTINGS,
+    SOURCES_PREVIEW,
     SUBSCRIBE_FRONTEND,
     ws_buffer_preview,
     ws_entity_previews,
     ws_input_preview,
+    ws_source_sensors,
+    ws_source_settings,
+    ws_sources_preview,
     ws_subscribe_frontend,
 )
 
 TIMES = (1_000_000.0, 1_001_800.0, 1_003_600.0)
 DAY = 86_400
+FRONTEND_SOURCE = Path(__file__).parents[3] / "frontend" / "haeo-forecast-card" / "src"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        BUFFER_PREVIEW,
+        ENTITY_PREVIEWS,
+        INPUT_PREVIEW,
+        SOURCE_SENSORS,
+        SOURCE_SETTINGS,
+        SOURCES_PREVIEW,
+        SUBSCRIBE_FRONTEND,
+    ],
+)
+def test_the_frontend_calls_each_command_by_its_name(command: str) -> None:
+    """Every command is one the frontend calls."""
+    modules = (path for path in FRONTEND_SOURCE.rglob("*.ts*") if ".test." not in path.name)
+    assert any(f'"{command}"' in path.read_text(encoding="utf-8") for path in modules)
 
 
 @pytest.fixture
@@ -106,6 +135,212 @@ def test_preview_is_for_admins(hass: HomeAssistant) -> None:
 
     with pytest.raises(Unauthorized):
         ws_input_preview(hass, connection, {"id": 1, "type": INPUT_PREVIEW})
+
+
+SOURCE = {
+    "attribute": ["items"],
+    "time": "{{ value.at | as_datetime }}",
+    "end": "{{ (value.at + 1800) | as_datetime }}",
+    "value": "{{ value.watts }}",
+    "unit": "W",
+    "interpolation": "previous",
+    "use_as": "base",
+}
+
+
+def _sources_preview(hass: HomeAssistant, attributes: dict[str, object], entry_id: str = "hub") -> Mock:
+    """Run the series preview command as an admin and return the connection it answered on."""
+    connection = Mock(user=Mock(is_admin=True))
+    msg = {
+        "id": 1,
+        "type": SOURCES_PREVIEW,
+        "entry_id": entry_id,
+        "attributes": ATTRIBUTE_SOURCES_SCHEMA(attributes),
+        "output_type": OutputType.POWER,
+        "non_negative": True,
+    }
+    ws_sources_preview(hass, connection, msg)
+    return connection
+
+
+@pytest.mark.usefixtures("hub")
+def test_sources_preview_describes_what_the_sensors_make(hass: HomeAssistant) -> None:
+    """The answer has each sensor's values, when it is used, and the series they make in the field's unit."""
+    first, second, third = TIMES
+    hass.states.async_set("sensor.base", "9", {"items": [{"at": first, "watts": 1000}]})
+    more = [{"at": first, "watts": 1, "from": "meter"}, {"at": second, "watts": 2000, "from": "model"}]
+    hass.states.async_set("sensor.more", "9", {"items": more})
+
+    connection = _sources_preview(hass, {"sensor.more": {**SOURCE, "use_as": "append"}, "sensor.base": SOURCE})
+
+    report = connection.send_result.call_args.args[1]
+    assert report["sources"]["sensor.more"]["used"] == [(second, third)]
+    assert report["sources"]["sensor.more"]["count"] == 2
+    assert report["pieces"] == [
+        {"source": "sensor.base", "points": [(first, 1.0), (second, 1.0)], "published": True},
+        {"source": "sensor.more", "points": [(second, 2.0), (third, 2.0)], "published": True},
+    ]
+    sections = [
+        {"value": "meter", "start": first, "end": second},
+        {"value": "model", "start": second, "end": third},
+    ]
+    assert report["kinds"] == {"sensor.base": [], "sensor.more": [{"name": "from", "sections": sections}]}
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "changes", "key"),
+    [
+        pytest.param("sensor.base", {"attribute": ["other"]}, "source_empty", id="no_items"),
+        pytest.param("sensor.base", {"value": "{{ value.missing }}"}, "source_template_failed", id="wrong_name"),
+        pytest.param("sensor.base", {"value": "{{ value.watts"}, "source_template_failed", id="half_typed"),
+        pytest.param("sensor.missing", {}, "source_unavailable", id="no_sensor"),
+    ],
+)
+@pytest.mark.usefixtures("hub")
+def test_sources_preview_says_what_is_wrong_with_a_sensor(
+    hass: HomeAssistant, entity_id: str, changes: dict[str, object], key: str
+) -> None:
+    """A sensor that cannot be read is answered with why, with the text the field shows for it."""
+    hass.states.async_set("sensor.base", "9", {"items": [{"at": TIMES[0], "watts": 1000}]})
+
+    connection = _sources_preview(hass, {entity_id: {**SOURCE, **changes}})
+
+    report = connection.send_result.call_args.args[1]
+    error = report["sources"][entity_id]["error"]
+    assert error["key"] == key
+    # The element names the box from the template
+    assert set(INPUT_STRINGS[f"error_{key}"]) <= {*error["placeholders"], "box"}
+    assert report["pieces"] == []
+    assert not any(report["kinds"].values())
+
+
+@pytest.mark.parametrize(
+    ("items", "error"),
+    [
+        pytest.param([{"at": TIMES[0], "watts": 1000}, {"at": TIMES[1], "watts": 2000}], None, id="with_a_list"),
+        pytest.param([], "source_unavailable", id="with_an_empty_list"),
+    ],
+)
+@pytest.mark.usefixtures("hub")
+def test_sources_preview_reads_a_list_of_a_sensor_without_a_value(
+    hass: HomeAssistant, items: list[dict[str, object]], error: str | None
+) -> None:
+    """A sensor whose own value is unknown is read when its list is there."""
+    hass.states.async_set("sensor.base", "unknown", {"items": items})
+
+    connection = _sources_preview(hass, {"sensor.base": SOURCE})
+
+    report = connection.send_result.call_args.args[1]["sources"]["sensor.base"]
+    assert report.get("error", {}).get("key") == error
+    assert report["count"] == len(items)
+
+
+def test_sources_preview_needs_a_hub(hass: HomeAssistant) -> None:
+    """A missing hub has no series to describe."""
+    connection = _sources_preview(hass, {"sensor.base": SOURCE}, "missing")
+
+    assert connection.send_error.call_args.args[:2] == (1, "not_found")
+
+
+def test_sources_preview_is_for_admins(hass: HomeAssistant) -> None:
+    """Only an admin may preview a series, as only an admin can configure one."""
+    connection = Mock(user=Mock(is_admin=False))
+
+    with pytest.raises(Unauthorized):
+        ws_sources_preview(hass, connection, {"id": 1, "type": SOURCES_PREVIEW})
+
+
+PRICE_SOURCE = {
+    "attribute": ["prices"],
+    "time": "{{ value.start }}",
+    "value": "{{ value.price * 1.21 }}",
+    "unit": "€/kWh",
+    "interpolation": "previous",
+    "use_as": "base",
+}
+
+
+def test_source_sensors_are_the_ones_an_input_may_read(hass: HomeAssistant) -> None:
+    """Only sensors that fit the input are sent."""
+    prices = {"prices": [{"start": "2026-12-27T00:00:00+01:00", "price": 0.1}], "unit_of_measurement": "EUR/kWh"}
+    hass.states.async_set("sensor.prices", "0.1", prices)
+    hass.states.async_set("sensor.no_data", "unavailable", {"unit_of_measurement": "EUR/kWh"})
+    hass.states.async_set("sensor.temperature", "20", {"unit_of_measurement": "°C"})
+    hass.states.async_set("number.prices", "0.1", prices)
+    connection = Mock(user=Mock(is_admin=True))
+
+    ws_source_sensors(hass, connection, {"id": 1, "type": SOURCE_SENSORS, "output_type": OutputType.PRICE})
+
+    connection.send_result.assert_called_once_with(1, ["sensor.prices", "sensor.no_data"])
+
+
+def _source_settings(hass: HomeAssistant, before: Mapping[str, object] | None, entry_id: str = "hub") -> Mock:
+    """Run the settings command for a price sensor as an admin and return the connection it answered on."""
+    connection = Mock(user=Mock(is_admin=True))
+    msg = {
+        "id": 1,
+        "type": SOURCE_SETTINGS,
+        "entry_id": entry_id,
+        "entity_id": "sensor.new",
+        "output_type": OutputType.PRICE,
+        **({} if before is None else {"before": ATTRIBUTE_SOURCES_SCHEMA({"sensor.new": before})}),
+    }
+    ws_source_settings(hass, connection, msg)
+    return connection
+
+
+@pytest.mark.parametrize(
+    ("before", "keeps"),
+    [
+        pytest.param(None, False, id="nothing_yet"),
+        pytest.param(PRICE_SOURCE, True, id="the_same_names"),
+        pytest.param({**PRICE_SOURCE, "value": "{{ value.value * 1.21 }}"}, False, id="other_names"),
+        pytest.param({**PRICE_SOURCE, "unit": "€/MWh"}, False, id="another_unit"),
+    ],
+)
+@pytest.mark.usefixtures("hub")
+def test_source_settings_are_found_and_kept_when_they_read_the_sensor(
+    hass: HomeAssistant, before: Mapping[str, object] | None, keeps: bool
+) -> None:
+    """The answer has how to read the sensor, and whether the settings from before still do."""
+    prices = [{"start": f"2026-12-26T{hour:02}:00:00+01:00", "price": hour / 100 + 0.1} for hour in range(24)]
+    hass.states.async_set("sensor.new", "0.19", {"prices": prices, "unit_of_measurement": "EUR/kWh"})
+
+    with freeze_time("2026-12-26T09:20:00+01:00"):
+        connection = _source_settings(hass, before)
+
+    found = {
+        "attribute": "prices",
+        "time": "start",
+        "value": "price",
+        "unit": "€/kWh",
+        "interpolation": "previous",
+        "more": [],
+    }
+    connection.send_result.assert_called_once_with(1, {"keeps": keeps, "found": found})
+
+
+@pytest.mark.usefixtures("hub")
+def test_source_settings_of_a_missing_sensor(hass: HomeAssistant) -> None:
+    """A sensor that does not exist has nothing to read."""
+    connection = _source_settings(hass, PRICE_SOURCE)
+
+    connection.send_result.assert_called_once_with(1, {"keeps": False, "found": None})
+
+
+def test_source_settings_need_a_hub(hass: HomeAssistant) -> None:
+    """A missing hub has no input to find settings for."""
+    connection = _source_settings(hass, None, "missing")
+
+    assert connection.send_error.call_args.args[:2] == (1, "not_found")
+
+
+def test_source_settings_are_for_admins(hass: HomeAssistant) -> None:
+    """Only an admin may ask for settings, as only an admin can configure a source."""
+    connection = Mock(user=Mock(is_admin=False))
+
+    with pytest.raises(Unauthorized):
+        ws_source_settings(hass, connection, {"id": 1, "type": SOURCE_SETTINGS})
 
 
 @pytest.mark.usefixtures("hub")

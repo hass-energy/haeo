@@ -87,6 +87,11 @@ def _join(group: Sequence[ForecastSeries]) -> ForecastSeries:
     return joined
 
 
+def join_forecasts(forecast_series: Sequence[ForecastSeries]) -> list[ForecastSeries]:
+    """Join the forecasts that follow on from each other without overlapping, leaving the ones that add up."""
+    return [_join(group) for group in _group(forecast_series)]
+
+
 def fuse_sensor_payloads(
     present_value: float | None,
     forecast_series: Sequence[ForecastSeries],
@@ -110,7 +115,7 @@ def fuse_sensor_payloads(
             return [0.0] * (len(horizon_times) if boundaries else max(len(horizon_times) - 1, 0))
         return fuse(present_value, [], horizon_times)
 
-    fused = [fuse(None, _join(group), horizon_times) for group in _group(forecast_series)]
+    fused = [fuse(None, series, horizon_times) for series in join_forecasts(forecast_series)]
     result: list[float] = np.sum(fused, axis=0).tolist()
     if present_value is not None and result:
         result[0] = present_value

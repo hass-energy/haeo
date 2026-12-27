@@ -402,6 +402,49 @@ describe("InputField", () => {
     expect(onChange).toHaveBeenCalledWith(expected);
   });
 
+  describe("a chip's remove button", () => {
+    const two: SchemaValue = { type: "entity", value: ["sensor.solar_today", "sensor.solar_tomorrow"] };
+    const removes = (): HTMLButtonElement[] => Array.from(container.querySelectorAll("button.chip-remove"));
+
+    it("removes its entity without opening the list", () => {
+      const onChange = show({ value: two });
+      const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+      act(() => {
+        removes()[0]!.dispatchEvent(down);
+        removes()[0]!.click();
+      });
+      expect(onChange).toHaveBeenCalledWith({ type: "entity", value: ["sensor.solar_tomorrow"] });
+      // The pointer does not move the focus, so an open list stays open and the buttons stay in place
+      expect(down.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(document.body);
+      expect(field().getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it.each([
+      [0, 1],
+      [1, 0],
+    ])("moves the keyboard's focus from chip %i to chip %i", (removed, next) => {
+      show({ value: two });
+      const buttons = removes();
+      act(() => {
+        buttons[removed]!.focus();
+        buttons[removed]!.click();
+      });
+      expect(document.activeElement).toBe(buttons[next]);
+    });
+
+    it("moves the keyboard's focus from the last chip to the input, with its list closed", () => {
+      const onChange = show({ value: { type: "entity", value: ["sensor.solar_today"] } });
+      act(() => {
+        removes()[0]!.focus();
+        removes()[0]!.click();
+      });
+      expect(onChange).toHaveBeenCalledWith({ type: "none" });
+      expect(document.activeElement).toBe(field());
+      expect(field().getAttribute("aria-expanded")).toBe("false");
+    });
+  });
+
   it("removes the last chip with Backspace in an empty input", () => {
     const onChange = show({ value: { type: "entity", value: ["sensor.east", "sensor.west"] } });
     type("");
@@ -509,5 +552,29 @@ describe("the input selector element", () => {
     expect(root?.querySelector(".helper")?.textContent).toBe("The battery's usable capacity");
     expect(root?.querySelector<HTMLInputElement>("input[role=combobox]")?.disabled).toBe(true);
     element.remove();
+  });
+});
+
+describe("a field the planning horizon follows", () => {
+  const config: InputSelectorConfig = { ...numberConfig, sets_horizon: true };
+  const opened: SchemaValue = { type: "entity", value: ["sensor.east"] };
+  const warning = (): string | undefined => container.querySelector(".message.warning")?.textContent ?? undefined;
+
+  it.each<[string, SchemaValue, string | undefined]>([
+    ["nothing changed", { type: "entity", value: ["sensor.east"] }, undefined],
+    ["another sensor", { type: "entity", value: ["sensor.west"] }, "input.options.horizon_changes"],
+    ["a fixed value", { type: "constant", value: 0.3 }, "input.options.horizon_stops"],
+    ["nothing", { type: "none" }, "input.options.horizon_stops"],
+  ])("warns when it changes to something else: %s", (_, value, expected) => {
+    show({ config, value: opened });
+    expect(warning()).toBeUndefined();
+    show({ config, value });
+    expect(warning()).toBe(expected);
+  });
+
+  it("says nothing about a field the horizon does not follow", () => {
+    show({ value: opened });
+    show({ value: { type: "none" } });
+    expect(warning()).toBeUndefined();
   });
 });

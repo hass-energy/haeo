@@ -385,7 +385,7 @@ async def test_sensor_without_a_recorded_reading_leaves_its_input_unavailable(
     horizon_manager = Mock()
     horizon_manager.subscribe.return_value = lambda: None
     recorder = _recorder(None)
-    loader = SourceInputLoader(hass, {("Grid", ("price",)): store}, horizon_manager)
+    loader = SourceInputLoader(hass, "hub", {("Grid", ("price",)): store}, horizon_manager)
 
     with patch("custom_components.haeo.inputs.recorded_reading.get_instance", return_value=recorder):
         loader.start()
@@ -416,7 +416,7 @@ async def test_unloading_cancels_a_recorder_lookup(hass: HomeAssistant, freezer:
 
     recorder = Mock()
     recorder.async_add_executor_job = AsyncMock(side_effect=never_answer)
-    loader = SourceInputLoader(hass, {("Grid", ("price",)): store}, horizon_manager)
+    loader = SourceInputLoader(hass, "hub", {("Grid", ("price",)): store}, horizon_manager)
 
     with patch("custom_components.haeo.inputs.recorded_reading.get_instance", return_value=recorder):
         loader.start()

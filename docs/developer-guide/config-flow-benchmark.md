@@ -90,7 +90,7 @@ A task runs in the world of the scenario it names: that scenario's entity states
 - `expect.kind` is `add` for one new subentry of `element_type`, or `edit` for a change to the existing subentry named by `title`.
 - `expect.data` lists only the values the goal decides.
     Keys it leaves out are not checked.
-    `{"$set": [...]}` matches a list in any order, `{"$contains": [...]}` matches a list holding each item, and `{"$absent": true}` matches a missing key.
+    `{"$set": [...]}` matches a list in any order, `{"$contains": [...]}` matches a list holding each item, `{"$includes": "text"}` matches a text holding that text, such as a template, and `{"$absent": true}` matches a missing key.
 
 Element flows write their surfaced price fields as rules in the hub's policy subentry.
 A change to that subentry counts as part of the task when every rule it adds or removes names the element the task is about.

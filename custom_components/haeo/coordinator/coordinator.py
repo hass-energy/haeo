@@ -45,6 +45,7 @@ from custom_components.haeo.core.const import (
     DEFAULT_INPUT_HOLD_SECONDS,
 )
 from custom_components.haeo.core.context import OptimizationContext
+from custom_components.haeo.core.data.loader.attribute_sources import merge_captured_states
 from custom_components.haeo.core.data.loader.config_loader import load_element_config_from_values
 from custom_components.haeo.core.data.loader.extractors.haeo import InterpolationMode
 from custom_components.haeo.core.model import ModelOutputName, Network, OutputData, OutputType, SolverError
@@ -302,9 +303,7 @@ def build_optimization_context(
     horizon_manager: HorizonManager,
 ) -> OptimizationContext:
     """Build an optimization context by pulling from existing sources."""
-    source_states: dict[str, EntityState] = {}
-    for store in input_stores.values():
-        source_states.update(store.captured_source_states)
+    source_states = merge_captured_states(store.captured_source_states for store in input_stores.values())
 
     horizon_start = horizon_manager.current_start_time
     if horizon_start is None:
@@ -738,17 +737,18 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             self._pending_optimization = None
 
     def _are_inputs_aligned(self) -> bool:
-        """Return whether every forecast input is loaded for the horizon's current start.
+        """Return whether every forecast input is loaded for the current horizon.
 
         Scalar (non-forecast) inputs are alignment-neutral since they have no
-        time-series data to align.
+        time-series data to align. The whole horizon counts, as it can change its
+        end while its start stays the same.
         """
-        expected_start = self._runtime_data.horizon_manager.get_forecast_timestamps()[0]
+        expected = self._runtime_data.horizon_manager.get_forecast_timestamps()
         # A store that rejected its source's value, or could not load it, keeps its
         # previous horizon; the update reports the problem instead of waiting on
         # alignment that will not come.
         return all(
-            store.horizon_start is not None and abs(store.horizon_start - expected_start) <= 1.0
+            store.forecast_timestamps == expected
             for store in self._runtime_data.input_stores.values()
             if store.time_series and store.available
         )
