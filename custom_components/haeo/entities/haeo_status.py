@@ -73,6 +73,10 @@ class HaeoStatusSensor(CoordinatorEntity[HaeoDataUpdateCoordinator], SensorEntit
         self._attr_native_value = self.coordinator.optimization_status
         self._attr_extra_state_attributes = attributes
         super()._handle_coordinator_update()
+
+    @callback
+    def _report_plan(self) -> None:
+        """Fire the events of a plan that decided differently, for the logbook to show on this sensor."""
         if (report := self.coordinator.take_plan_report()) is not None:
             context = report.context or self._input_change_context()
             target = {ATTR_ENTITY_ID: self.entity_id, ATTR_DEVICE_ID: self._device_id}
@@ -104,9 +108,11 @@ class HaeoStatusSensor(CoordinatorEntity[HaeoDataUpdateCoordinator], SensorEntit
         return newest.context if newest is not None else None
 
     async def async_added_to_hass(self) -> None:
-        """Show the current status as soon as the sensor is added."""
+        """Show the current status, and report a plan explained already, as soon as the sensor is added."""
         await super().async_added_to_hass()
         self._handle_coordinator_update()
+        self.async_on_remove(self.coordinator.async_add_plan_listener(self._report_plan))
+        self._report_plan()
 
 
 __all__ = ["HaeoStatusSensor"]

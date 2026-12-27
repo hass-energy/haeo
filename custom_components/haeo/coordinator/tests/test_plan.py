@@ -1,9 +1,12 @@
 """Tests for reporting what each plan does and why."""
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
+from functools import partial
 import logging
+import threading
 from unittest.mock import MagicMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
@@ -41,9 +44,25 @@ def _plan(*flows: Flow, reasons: tuple[Reason, ...] = (), start: datetime = _STA
     return PlanExplanation(start=start, end=_END, unit="$", items=(PlanItem("Grid", flows),), reasons=reasons)
 
 
+def _solving_coordinator(hass: HomeAssistant, entry: MockConfigEntry) -> HaeoDataUpdateCoordinator:
+    """Return a coordinator whose optimizations succeed at once."""
+    coordinator = HaeoDataUpdateCoordinator(hass, entry)
+    network = network_double()
+    network.elements = {}
+    network.relaxations = ()
+    network.optimize.return_value = 1.5
+    coordinator._network = network
+    return coordinator
+
+
+def _wait_for(finish: threading.Event) -> None:
+    """Look for a policy rule until told to finish, and find none."""
+    assert finish.wait(3)
+
+
 async def _report(coordinator: HaeoDataUpdateCoordinator, explanation: PlanExplanation) -> None:
     with patch("custom_components.haeo.coordinator.coordinator.explain", return_value=explanation):
-        await coordinator._explain_plan(MagicMock(), {}, {}, (0.0, 1800.0), "$")
+        await coordinator._explain_plan(MagicMock(), {}, {}, (0.0, 1800.0), "$", None)
 
 
 @pytest.mark.usefixtures("mock_runtime_data")
@@ -103,8 +122,8 @@ async def test_buffers_and_rules_are_looked_for_only_in_a_plan_that_is_shown(
     coordinator_module = "custom_components.haeo.coordinator.coordinator"
 
     with (
-        patch(f"{coordinator_module}.buffer_limits", return_value=(reserve,)) as limits,
-        patch(f"{coordinator_module}.policy_limit", return_value=rule) as rules,
+        patch(f"{coordinator_module}.buffer_limits", return_value=(lambda: reserve,)) as limits,
+        patch(f"{coordinator_module}.policy_limit", return_value=lambda: rule) as rules,
     ):
         await _report(coordinator, _plan(Flow("grid_power_import", 1.0)))
         await _report(coordinator, _plan(Flow("grid_power_import", 2.0)))
@@ -235,12 +254,7 @@ async def test_plan_that_cannot_be_explained_keeps_its_outputs(
 ) -> None:
     """A failure to explain a plan is logged, and the plan still gives its outputs and is reported by the next one."""
     freezer.move_to(_START)
-    coordinator = HaeoDataUpdateCoordinator(hass, mock_hub_entry)
-    network = network_double()
-    network.elements = {}
-    network.relaxations = ()
-    network.optimize.return_value = 1.5
-    coordinator._network = network
+    coordinator = _solving_coordinator(hass, mock_hub_entry)
     explanation = _plan(Flow("grid_power_import", 1.0))
     coordinator_module = "custom_components.haeo.coordinator.coordinator"
 
@@ -249,6 +263,7 @@ async def test_plan_that_cannot_be_explained_keeps_its_outputs(
         patch(f"{coordinator_module}.render_plan", side_effect=KeyError("explain_plan")),
     ):
         await coordinator.async_refresh()
+        await hass.async_block_till_done(wait_background_tasks=True)
     unexplained = coordinator.take_plan_report()
     await _report(coordinator, explanation)
 
@@ -257,3 +272,70 @@ async def test_plan_that_cannot_be_explained_keeps_its_outputs(
     assert unexplained is None
     assert "Could not explain the plan" in haeo_caplog.text
     assert coordinator.take_plan_report() is not None
+
+
+@pytest.mark.usefixtures("mock_runtime_data")
+async def test_plan_reaches_its_outputs_before_it_is_explained(
+    hass: HomeAssistant, mock_hub_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """The optimization ends with its outputs published while the plan is still being explained."""
+    freezer.move_to(_START)
+    coordinator = _solving_coordinator(hass, mock_hub_entry)
+    finish = threading.Event()
+    published = MagicMock()
+    explained = asyncio.Event()
+    coordinator.async_add_listener(published)
+    remove_listener = coordinator.async_add_plan_listener(explained.set)
+    coordinator_module = "custom_components.haeo.coordinator.coordinator"
+
+    with (
+        patch(f"{coordinator_module}.explain", return_value=_plan(Flow("grid_power_import", 1.0))),
+        patch(f"{coordinator_module}.policy_limit", return_value=partial(_wait_for, finish)),
+    ):
+        try:
+            await coordinator.async_run_optimization()
+            unexplained = coordinator.take_plan_report()
+            published.assert_called_once_with()
+            assert not coordinator._optimization_lock.locked()
+        finally:
+            finish.set()
+        await explained.wait()
+
+    assert unexplained is None
+    assert coordinator.take_plan_report() is not None
+    remove_listener()
+    assert coordinator._plan_listeners == []
+
+
+@pytest.mark.usefixtures("mock_runtime_data")
+async def test_plan_replaced_while_it_is_explained_is_not_reported(
+    hass: HomeAssistant, mock_hub_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """A newer plan drops the explanation of the one before it, and is compared with the last one reported."""
+    freezer.move_to(_START)
+    await hass.config.async_set_time_zone("UTC")
+    coordinator = _solving_coordinator(hass, mock_hub_entry)
+    finish = threading.Event()
+    reported: list[object] = []
+
+    def take_report() -> None:
+        report = coordinator.take_plan_report()
+        assert report is not None
+        reported.append(report.data["message"])
+
+    coordinator.async_add_plan_listener(take_report)
+    plans = [_plan(Flow("grid_power_import", 1.0)), _plan(Flow("grid_power_export", 2.0))]
+    coordinator_module = "custom_components.haeo.coordinator.coordinator"
+
+    with (
+        patch(f"{coordinator_module}.explain", side_effect=plans),
+        patch(f"{coordinator_module}.policy_limit", return_value=partial(_wait_for, finish)),
+    ):
+        try:
+            await coordinator.async_refresh()
+            await coordinator.async_refresh()
+        finally:
+            finish.set()
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert reported == ["Plan [12:00 PM-12:30 PM] Grid: exporting 2.0 kW"]

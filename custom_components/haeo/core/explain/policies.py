@@ -1,6 +1,7 @@
 """Find the policy rule that decides most of what a plan does."""
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
 from typing import Literal
 
 import numpy as np
@@ -25,44 +26,54 @@ def policy_limit[DeviceName: str, OutputName: str](
     explanation: PlanExplanation,
     *,
     period: int = 0,
-) -> PolicyLimit | None:
-    """Return the rule without which the plan would save most by doing something else in an explanation's range.
+) -> Callable[[], PolicyLimit | None]:
+    """Look for the rule without which the plan would save most by doing something else in an explanation's range.
 
     Several rules can change the same plan, and the one that saves most is the
-    one that decides it. It is None when no rule changes the plan. ``period`` is
-    the one the explanation starts in.
+    one that decides it. ``period`` is the one the explanation starts in. The
+    function returned solves the plan without each rule, and gives None when no
+    rule changes the plan. The network is only read before it is returned.
     """
     pricing: dict[int, list[PolicyPricing]] = {}
     for element in network.elements.values():
         if isinstance(element, PolicyPricing) and np.any(element.price[period:]):
             pricing.setdefault(element.rule, []).append(element)
     if not pricing:
-        return None
+        return lambda: None
     rules = [rule for config in participants.values() if is_policy_config_data(config) for rule in config["rules"]]
     end = next(at for at, time in enumerate(times) if moment(time) == explanation.end)
-    changes = [
-        (without, index)
-        for index, elements in pricing.items()
-        for measured, side, _ in (_measured(rules[index]),)
-        if (without := network.plan_without_prices(elements, measured, period, end, side=side)) is not None
-        and without.saving >= SAVING_THRESHOLD
-    ]
-    if not changes:
-        return None
-    without, index = max(changes, key=lambda change: change[0].saving)
-    rule = rules[index]
-    measured, _, direction = _measured(rule)
     groups = {member: group.name for group in explanation.groups for member in group.elements}
-    more = without.planned - without.otherwise
-    price, span = _price(pricing[index][0].price, times, period, end)
-    return PolicyLimit(
-        rule["name"],
-        tuple(dict.fromkeys(groups.get(name, name) for name in (*rule.get("source", []), *rule.get("target", [])))),
-        tuple(_power_outputs(element_outputs, measured, direction)),
-        more if abs(more) >= ENERGY_THRESHOLD else 0.0,
-        price,
-        span,
-    )
+    candidates = [
+        (
+            network.plan_without_prices(elements, measured, period, end, side=side),
+            PolicyLimit(
+                rule["name"],
+                tuple(
+                    dict.fromkeys(groups.get(name, name) for name in (*rule.get("source", []), *rule.get("target", [])))
+                ),
+                tuple(_power_outputs(element_outputs, measured, direction)),
+                0.0,
+                *_price(elements[0].price, times, period, end),
+            ),
+        )
+        for index, elements in pricing.items()
+        for rule in (rules[index],)
+        for measured, side, direction in (_measured(rule),)
+    ]
+
+    def find() -> PolicyLimit | None:
+        changes = [
+            (without, rule)
+            for compare, rule in candidates
+            if (without := compare()) is not None and without.saving >= SAVING_THRESHOLD
+        ]
+        if not changes:
+            return None
+        without, rule = max(changes, key=lambda change: change[0].saving)
+        more = without.planned - without.otherwise
+        return replace(rule, energy=more if abs(more) >= ENERGY_THRESHOLD else 0.0)
+
+    return find
 
 
 def _measured(rule: PolicyRuleData) -> tuple[list[str], Literal["source", "target"], str]:

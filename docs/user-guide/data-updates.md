@@ -81,6 +81,7 @@ logger:
 
 Each time an element starts or stops a flow in the plan, such as the battery going from idle to charging, HAEO adds two entries to the **Logbook**, in the language of your Home Assistant server: a **Plan** entry with what the plan has each element do, and a **Reason** entry with why.
 After Home Assistant starts, the first plan always adds them.
+HAEO updates its sensors with the plan first, so the entries follow a moment later, and a plan that is replaced before then gets none.
 The entries belong to the optimization status sensor, so filtering the Logbook by HAEO, its network device, or that sensor shows them.
 Their details show what started the optimization: the latest change to an input, a new period of the horizon, or the optimize action.
 HAEO plans and does not control anything itself, so what your system really does can differ from the entries.

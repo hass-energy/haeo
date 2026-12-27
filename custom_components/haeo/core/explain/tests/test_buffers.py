@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 import pytest
 
-from custom_components.haeo.core.explain import PlanExplanation, TimeSpan, buffer_limits
+from custom_components.haeo.core.explain import BufferLimit, PlanExplanation, TimeSpan, buffer_limits
 from custom_components.haeo.core.model.elements.buffer import Buffer, BufferKind
 from custom_components.haeo.core.model.network import Network
 
@@ -101,9 +101,14 @@ def _explanation(hours: int) -> PlanExplanation:
     return PlanExplanation(_START, _START + timedelta(hours=hours), "$", (), ())
 
 
+def _limits(network: Network) -> list[BufferLimit]:
+    """Return the buffers that decide the first hour."""
+    return [limit for find in buffer_limits(network, _TIMES, _explanation(1)) if (limit := find()) is not None]
+
+
 def _found(network: Network) -> tuple[float, float, float, TimeSpan | None] | None:
     """Return the level, what is charged and discharged more, and the time of a buffer that decides the first hour."""
-    limits = list(buffer_limits(network, _TIMES, _explanation(1)))
+    limits = _limits(network)
     if not limits:
         return None
     (limit,) = limits
@@ -167,7 +172,7 @@ def test_reserve_shows_when_it_moves_energy_for_little_money(grid_price: float, 
     """What the reserve costs can be small while the battery does something else, but not smaller than a price shows."""
     network = _network(level=(0.5, 0.5, 0.5, 0.5), grid_price=grid_price, salvage_value=0.3)
 
-    assert bool(list(buffer_limits(network, _TIMES, _explanation(1)))) is shown
+    assert bool(_limits(network)) is shown
 
 
 def test_plan_stays_as_it_is() -> None:
@@ -179,13 +184,28 @@ def test_plan_stays_as_it_is() -> None:
 
     # Without the reserve the battery serves the load of 1 kWh, which the grid does for 0.3 per hour
     for hours in (1, 3):
-        without = network.plan_without(buffer, 0, hours)
+        without = network.plan_without(buffer, 0, hours)()
         assert without is not None
         assert without.saving == pytest.approx(0.3 * hours, abs=1e-4)
         assert without.planned == pytest.approx(0.0, abs=1e-4)
         assert without.otherwise == pytest.approx(-1.0 * hours, abs=1e-4)
     assert buffer.requirement_prices().tolist() == prices.tolist()
     assert buffer.buffer_energy_available() == stored
+
+
+def test_buffer_is_found_in_the_plan_it_was_asked_of() -> None:
+    """Changing and solving the network again before the search runs does not change what it finds."""
+    network, unchanged = (_network(level=(0.5, 0.5, 0.5, 0.5)) for _ in range(2))
+    (find,) = buffer_limits(network, _TIMES, _explanation(1))
+    buffer = network.elements["Backup"]
+    assert isinstance(buffer, Buffer)
+
+    buffer.level = np.zeros(4)
+    network.update_periods(np.full(3, 0.5))
+    network.optimize()
+
+    assert _limits(network) == []
+    assert [find()] == _limits(unchanged)
 
 
 def test_plan_with_relaxed_constraints_has_none_without_the_buffer() -> None:
@@ -195,7 +215,7 @@ def test_plan_with_relaxed_constraints_has_none_without_the_buffer() -> None:
     assert isinstance(buffer, Buffer)
 
     assert network.relaxations
-    assert network.plan_without(buffer, 0, 1) is None
+    assert network.plan_without(buffer, 0, 1)() is None
 
 
 def test_buffer_without_a_solution_has_no_requirement_prices() -> None:

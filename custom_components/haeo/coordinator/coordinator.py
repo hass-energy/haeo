@@ -1,9 +1,10 @@
 """Data update coordinator for the Home Assistant Energy Optimizer integration."""
 
 import asyncio
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Coroutine, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
+from functools import partial
 import logging
 import time
 from typing import TYPE_CHECKING, Literal, TypedDict
@@ -417,6 +418,11 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         self._plan_inputs: PlanInputs | None = None
         # The latest plan that decided differently, until the status sensor reports it
         self._plan_report: PlanReport | None = None
+        # Called when there is a plan to report
+        self._plan_listeners: list[Callable[[], None]] = []
+        # Explains the plan just solved, until its outputs are published
+        self._explain_solved: Callable[[], Coroutine[None, None, None]] | None = None
+        self._explaining: asyncio.Task[None] | None = None
         # The context of the optimize action that requested the next optimization, and of the running one
         self._action_context: Context | None = None
         self._run_context: Context | None = None
@@ -690,6 +696,7 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             waiters, self._result_waiters = self._result_waiters, []
             self._run_context, self._action_context = self._action_context, None
             await super().async_refresh()
+            self._start_explaining()
         finally:
             self._optimization_lock.release()
         failure = self._optimization_failure()
@@ -977,13 +984,7 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
 
         currency_sym = detect_currency_symbol(context.source_states, fallback_currency=self.hass.config.currency)
         element_outputs = _element_outputs(network, context, loaded_configs)
-        try:
-            await self._explain_plan(network, element_outputs, loaded_configs, forecast_timestamps, currency_sym)
-        except Exception:
-            # The plan is solved, so a failure to explain it must not keep it from its sensors
-            _LOGGER.exception("Could not explain the plan, so the logbook leaves it out")
-
-        return CoordinatorData(
+        data = CoordinatorData(
             context=context,
             outputs=self._build_outputs(
                 element_outputs, cost, end_time - start_time, forecast_timestamps, currency_sym
@@ -992,6 +993,16 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             completed_at=dt_util.utc_from_timestamp(end_time).astimezone(),
             degraded_inputs=degraded,
         )
+        self._explain_solved = partial(
+            self._explain_plan,
+            network,
+            element_outputs,
+            loaded_configs,
+            forecast_timestamps,
+            currency_sym,
+            self._run_context,
+        )
+        return data
 
     def _check_inputs(self, context: OptimizationContext) -> dict["InputStoreKey", DegradedInput]:
         """Raise when an input cannot be read, keep the input repair issues current, and return the degraded inputs.
@@ -1139,6 +1150,32 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             diagnostics,
         )
 
+    @callback
+    def _start_explaining(self) -> None:
+        """Explain the plan just solved in the background, once its outputs are published.
+
+        A plan still being explained is dropped, since this one replaces it. The
+        task starts at once and reads the network before it first waits, so the
+        next optimization can change the network while the plan is explained.
+        """
+        explain_solved, self._explain_solved = self._explain_solved, None
+        if explain_solved is not None:
+            if self._explaining is not None:
+                self._explaining.cancel()
+            self._explaining = self.config_entry.async_create_background_task(
+                self.hass, self._report_explained(explain_solved()), f"{self.name}_explain_plan"
+            )
+
+    async def _report_explained(self, explaining: Coroutine[None, None, None]) -> None:
+        """Tell the listeners once a plan is explained, when there is one to report, or log why it cannot be."""
+        try:
+            await explaining
+        except Exception:
+            _LOGGER.exception("Could not explain the plan, so the logbook leaves it out")
+        if self._plan_report is not None:
+            for listener in self._plan_listeners:
+                listener()
+
     async def _explain_plan(
         self,
         network: Network,
@@ -1146,6 +1183,7 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         loaded_configs: Mapping[str, ElementConfigData],
         forecast_timestamps: Sequence[float],
         currency_sym: str,
+        context: Context | None,
     ) -> None:
         """Log what the plan does now and why, and keep it to report when it decides differently.
 
@@ -1164,12 +1202,11 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         logged = _PLAN_LOGGER.isEnabledFor(logging.DEBUG)
         if changed or logged:
             # Solves the model again for each buffer and policy rule, so only for a plan that is shown
-            limits = await self.hass.async_add_executor_job(
-                lambda: (
-                    *buffer_limits(network, forecast_timestamps, explanation),
-                    policy_limit(network, element_outputs, loaded_configs, forecast_timestamps, explanation),
-                )
+            searches = (
+                *buffer_limits(network, forecast_timestamps, explanation),
+                policy_limit(network, element_outputs, loaded_configs, forecast_timestamps, explanation),
             )
+            limits = await self.hass.async_add_executor_job(lambda: [search() for search in searches])
             explanation = replace(
                 explanation, reasons=(*explanation.reasons, *(limit for limit in limits if limit is not None))
             )
@@ -1187,7 +1224,7 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             )
             self._plan_report = PlanReport(
                 {"message": plan, **asdict(explanation)},
-                self._run_context,
+                context,
                 None
                 if reasons is None
                 else {
@@ -1208,6 +1245,12 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         return frozenset(
             entity_id for store in self._runtime_data.input_stores.values() for entity_id in store.source_entity_ids
         )
+
+    @callback
+    def async_add_plan_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call a listener when there is a plan to report, and return a function that stops it."""
+        self._plan_listeners.append(listener)
+        return partial(self._plan_listeners.remove, listener)
 
     def take_plan_report(self) -> PlanReport | None:
         """Return the plan that decided differently since the last call, or None when there is none.

@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 from types import MappingProxyType
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID
@@ -114,7 +114,7 @@ async def test_status_sensor_reports_a_changed_plan_on_itself(hass: HomeAssistan
     sensor.hass = hass
     events = async_capture_events(hass, EVENT_PLAN_CHANGED)
 
-    sensor._handle_coordinator_update()
+    sensor._report_plan()
     await hass.async_block_till_done()
 
     assert [(event.data, event.context) for event in events] == [
@@ -145,7 +145,7 @@ async def test_status_sensor_reports_reasons_before_their_plan(hass: HomeAssista
     for event_type in (EVENT_PLAN_REASONS, EVENT_PLAN_CHANGED):
         hass.bus.async_listen(event_type, record)
 
-    sensor._handle_coordinator_update()
+    sensor._report_plan()
     await hass.async_block_till_done()
 
     assert [(event.event_type, event.data["message"], event.context) for event in fired] == [
@@ -177,9 +177,25 @@ async def test_status_sensor_reports_the_latest_input_change_as_the_cause(hass: 
     sensor.hass = hass
     events = async_capture_events(hass, EVENT_PLAN_CHANGED)
 
-    sensor._handle_coordinator_update()
+    sensor._report_plan()
     hass.states.async_set("sensor.price", "0.4", context=(later := Context()), timestamp=4.0)
-    sensor._handle_coordinator_update()
+    sensor._report_plan()
     await hass.async_block_till_done()
 
     assert [event.context for event in events] == [changes["own_input"], later]
+
+
+async def test_status_sensor_reports_a_plan_explained_before_or_after_it_is_added(hass: HomeAssistant) -> None:
+    """A plan that waited for the sensor is reported once it is added, and later ones when they are explained."""
+    sensor = _status_sensor(status="success", data=None, error=None, plan_report=PlanReport(_PLAN, Context()))
+    sensor.hass = hass
+    events = async_capture_events(hass, EVENT_PLAN_CHANGED)
+
+    with patch.object(sensor.coordinator, "async_add_plan_listener") as add_listener:
+        await sensor.async_added_to_hass()
+    waited = len(events)
+    (explained,) = add_listener.call_args.args
+    explained()
+
+    assert waited == 1
+    assert len(events) == 2

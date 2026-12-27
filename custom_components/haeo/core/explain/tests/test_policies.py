@@ -118,7 +118,7 @@ def _found(network: Network, *, hours: int = 1, groups: tuple[ElementGroup, ...]
         }
     }
     explanation = PlanExplanation(_START, _START + timedelta(hours=hours), "$", (), (), groups=groups)
-    return policy_limit(network, _OUTPUTS, participants, _TIMES, explanation)
+    return policy_limit(network, _OUTPUTS, participants, _TIMES, explanation)()
 
 
 def test_rule_shows_how_much_less_its_price_applies_to() -> None:
@@ -200,7 +200,7 @@ def test_plan_stays_as_it_is() -> None:
     assert isinstance(pricing, PolicyPricing)
     planned = network._solver.column_values().copy()
 
-    without = network.plan_without_prices([pricing], ["Battery"], 0, 3, side="source")
+    without = network.plan_without_prices([pricing], ["Battery"], 0, 3, side="source")()
 
     assert without is not None
     assert without.saving == pytest.approx(0.15, abs=1e-4)
@@ -285,8 +285,8 @@ def test_energy_passed_through_a_battery_is_no_change() -> None:
     pricing = network.elements["rule_1"]
     assert isinstance(pricing, PolicyPricing)
 
-    given = network.plan_without_prices([pricing], ["Battery"], 0, 1, side="source")
-    taken = network.plan_without_prices([pricing], ["Battery", "Load"], 0, 1, side="target")
+    given = network.plan_without_prices([pricing], ["Battery"], 0, 1, side="source")()
+    taken = network.plan_without_prices([pricing], ["Battery", "Load"], 0, 1, side="target")()
 
     assert given is not None
     assert taken is not None
