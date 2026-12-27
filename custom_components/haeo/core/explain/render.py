@@ -8,9 +8,10 @@ never part of a sentence. Numbers and times follow a ``TextFormat``.
 ``plan_<output>``; an output without a plan word shows only its power.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, tzinfo
+from functools import partial
 
 from .types import (
     Difference,
@@ -67,14 +68,20 @@ def render_plan(explanation: PlanExplanation, names: ExplanationNames, text_form
 
 
 def render_reasons(explanation: PlanExplanation, names: ExplanationNames, text_format: TextFormat) -> str | None:
-    """Return why the plan does it as one line, or None when it has no reasons."""
+    """Return why the plan does it as one line, in the order the plan names its elements, or None without reasons."""
     if not explanation.reasons:
         return None
     text = _Text(explanation, names, text_format)
     parts: dict[str, list[str]] = {}
-    for reason in explanation.reasons:
+    for reason in sorted(explanation.reasons, key=partial(_position, [item.element for item in explanation.items])):
         parts.setdefault(text.reason_name(reason), []).extend(text.reason(reason))
     return text.line("explain_reason", parts.items())
+
+
+def _position(elements: Sequence[str], reason: Reason) -> int:
+    """Return the place of the first element a reason is about, or the one after all elements for one the plan omits."""
+    about = (*reason.sources, *reason.destinations) if isinstance(reason, EnergyFlow) else (reason.element,)
+    return min((elements.index(element) for element in about if element in elements), default=len(elements))
 
 
 class _Text:

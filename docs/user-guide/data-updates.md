@@ -88,7 +88,7 @@ For example, a battery that charges from the grid before the price rises:
 
 ```text
 Plan [16:00-18:00] Battery: idle → charging 46.2 kW (23% → 79%), [18:00-21:00] discharging | Grid: importing 47.2 kW | Load: 1.0 kW
-Reason [16:00-18:00] Grid → Battery: price 0.192 $/kWh | Grid → Load: price 0.190 $/kWh | Battery → Load: +0.004 $/kWh | Solar → Battery: [22:00-Wed 04:00] charging 80.6 kWh, forecast 97.0 kWh | Battery: value 0.192 $/kWh, [21:00-22:00] 0.054 $/kWh, limit 46.2 kW
+Reason [16:00-18:00] Grid → Battery: price 0.192 $/kWh | Battery → Load: +0.004 $/kWh | Solar → Battery: [22:00-Wed 04:00] charging 80.6 kWh, forecast 97.0 kWh | Battery: value 0.192 $/kWh, [21:00-22:00] 0.054 $/kWh, limit 46.2 kW | Grid → Load: price 0.190 $/kWh
 ```
 
 The plan charges the battery because a kWh delivered into it costs 0.192, no more than it is worth there.
@@ -124,6 +124,9 @@ The entry covers the time from now until an element starts or stops a flow.
 - Elements of one type that only produce, following a forecast, show as one under the type's name with their power added together, such as two solar arrays as **Solar**.
 
 #### Why it does it
+
+The reasons follow the order of the plan: first all about its first element, then all about the next.
+A flow between two elements shows at the one the plan names first, and reasons about an element the plan does not show come last.
 
 - **price**: what a kWh costs where the arrow points, with all losses and [policy prices](../walkthroughs/power-policies.md) on the way.
     Energy from a battery starts at what it is worth there.

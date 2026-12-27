@@ -222,6 +222,27 @@ def test_render_reasons(reasons: tuple[Reason, ...], expected: str) -> None:
     assert render_reasons(_explanation(reasons=reasons), _NAMES, _FORMAT) == f"Reason [19:30-20:00] {expected}"
 
 
+def test_reasons_follow_the_order_of_the_plan() -> None:
+    """All reasons about an element come together where the plan has it, and those about none it has come last."""
+    explanation = _explanation(
+        (_DISCHARGING, PlanItem("Grid", (Flow("grid_power_import", 1.0),)), _LOAD),
+        (
+            _GRID_TO_LOAD,
+            EnergyFlow(("Battery",), ("Load",), price=PriceRange(0.2, 0.2)),
+            Limit("Inverter", "inverter_max_power", "inverter_power", 5.0, "kW"),
+            Shortfall("Load", 1.0),
+            EnergyFlow(("Grid",), ("Battery",), extra=PriceRange(0.1, 0.1)),
+            StoredEnergy("Battery", 0.2, None),
+        ),
+    )
+
+    assert render_reasons(explanation, _NAMES, _FORMAT) == (
+        "Reason [19:30-20:00] Battery → Load: price 0.200 €/kWh | Grid → Battery: +0.100 €/kWh"
+        " | Battery: value 0.200 €/kWh | Grid → Load: price 0.210~0.300 €/kWh | Load: shortfall 1.0 kWh"
+        " | Inverter: limit 5.0 kW"
+    )
+
+
 def test_a_plan_without_reasons_has_no_reason_line() -> None:
     """An explanation without reasons gives no line for them."""
     assert render_reasons(_explanation((_LOAD,)), _NAMES, _FORMAT) is None
@@ -298,7 +319,7 @@ def test_translations_change_only_the_words() -> None:
         "Plan [19:30-20:00] Accu: inactief (20%), [vr 10:00-11:30] ontladen"
     )
     assert render_reasons(explanation, names, _FORMAT) == (
-        "Reden [19:30-20:00] Net → Huis: prijs 0.200~0.300 €/kWh | Accu: waarde 0.250 €/kWh"
+        "Reden [19:30-20:00] Accu: waarde 0.250 €/kWh | Net → Huis: prijs 0.200~0.300 €/kWh"
     )
 
 
