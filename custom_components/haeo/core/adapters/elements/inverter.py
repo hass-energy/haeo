@@ -162,14 +162,14 @@ class InverterAdapter:
 
         # Shadow prices from power_limit segments on each connection
         shadow_price_mappings: tuple[
-            tuple[Mapping[ModelOutputName, ModelOutputValue] | None, InverterOutputName],
+            tuple[Mapping[ModelOutputName, ModelOutputValue] | None, InverterOutputName, InverterOutputName],
             ...,
         ] = (
-            (forward_conn, INVERTER_MAX_POWER_DC_TO_AC_PRICE),
-            (reverse_conn, INVERTER_MAX_POWER_AC_TO_DC_PRICE),
+            (forward_conn, INVERTER_MAX_POWER_DC_TO_AC_PRICE, INVERTER_POWER_DC_TO_AC),
+            (reverse_conn, INVERTER_MAX_POWER_AC_TO_DC_PRICE, INVERTER_POWER_AC_TO_DC),
         )
-        for conn, output_name in shadow_price_mappings:
-            if (shadow := power_limit_shadow_price(conn)) is not None:
+        for conn, output_name, limited in shadow_price_mappings:
+            if (shadow := power_limit_shadow_price(conn, limits=limited)) is not None:
                 inverter_outputs[output_name] = shadow
 
         return {INVERTER_DEVICE_INVERTER: inverter_outputs}

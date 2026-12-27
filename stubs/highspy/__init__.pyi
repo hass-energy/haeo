@@ -70,6 +70,7 @@ class HighsBasis:
     def valid(self) -> bool: ...
 
 class HighsLp:
+    col_cost_: list[float]
     col_lower_: list[float]
     col_upper_: list[float]
     row_lower_: list[float]
@@ -82,6 +83,8 @@ class IisStrategy(IntEnum):
     kIisStrategyIrreducible = 4
     kIisStrategyColPriority = 8
     kIisStrategyRelaxation = 16
+
+class HighsModel: ...
 
 class HighsIis:
     valid_: bool
@@ -131,6 +134,16 @@ class Highs:
     def getRows(
         self, num_rows: int, rows: NDArray[np.int32]
     ) -> tuple[HighsStatus, int, NDArray[np.float64], NDArray[np.float64], int]: ...
+    def getModel(self) -> HighsModel: ...
+    def passModel(self, model: HighsModel) -> HighsStatus: ...
+    def setBasis(self, basis: HighsBasis) -> HighsStatus: ...
+    def changeColsBounds(
+        self,
+        num_set_entries: int,
+        indices: NDArray[np.int32],
+        lower: NDArray[np.float64],
+        upper: NDArray[np.float64],
+    ) -> HighsStatus: ...
     def addCols(
         self,
         num_cols: int,

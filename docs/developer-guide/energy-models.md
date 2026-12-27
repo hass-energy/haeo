@@ -193,7 +193,7 @@ The network discovers these methods via reflection and calls them to populate se
 
 Return `OutputData` objects with:
 
-- `type`: Output type (POWER, ENERGY, STATE_OF_CHARGE, COST, PRICE, SHADOW_PRICE, etc.)
+- `type`: Output type (POWER, ENERGY, STATE_OF_CHARGE, COST, PRICE, LIMIT_SHADOW_PRICE, etc.)
 - `unit`: Unit string (kW, kWh, $, $/kWh, etc.)
 - `values`: Tuple of floats for the time series
 - `direction`: Optional "+" (production) or "-" (consumption)

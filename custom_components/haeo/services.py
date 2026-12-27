@@ -217,7 +217,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             )
 
         _LOGGER.info("Running optimization for %s (manual trigger)", entry_id)
-        await runtime_data.coordinator.async_run_optimization(immediate=call.data[ATTR_IMMEDIATE])
+        await runtime_data.coordinator.async_run_optimization(immediate=call.data[ATTR_IMMEDIATE], context=call.context)
 
     hass.services.async_register(
         DOMAIN,

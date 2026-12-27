@@ -33,7 +33,13 @@ class OutputType(StrEnum):
         DISTANCE: Distance quantity (km)
         ENERGY_PER_DISTANCE: Energy consumption per distance (kWh/km)
         DURATION: Time duration
-        SHADOW_PRICE: Shadow prices from LP constraints
+        SHORTFALL: Energy a soft target falls short of or overshoots (kWh)
+
+    Shadow price types, the dual of a constraint in each period ($/kWh):
+        LIMIT_SHADOW_PRICE: A limit that, when reached, shaped the plan
+        FORECAST_SHADOW_PRICE: A forecast an element follows, reached by design
+        FLOW_SHADOW_PRICE: A charge or discharge flow held at zero
+        ENERGY_SHADOW_PRICE: The value of one more kWh at a point of the network
 
     """
 
@@ -51,8 +57,22 @@ class OutputType(StrEnum):
     DISTANCE = auto()
     ENERGY_PER_DISTANCE = auto()
     DURATION = auto()
-    SHADOW_PRICE = auto()
+    SHORTFALL = auto()
+    LIMIT_SHADOW_PRICE = auto()
+    FORECAST_SHADOW_PRICE = auto()
+    FLOW_SHADOW_PRICE = auto()
+    ENERGY_SHADOW_PRICE = auto()
 
 
 # Output types whose values are on or off in each period, which inputs show as switches
 ON_OFF_OUTPUT_TYPES: Final = frozenset({OutputType.STATUS, OutputType.AVAILABILITY})
+
+# Output types that hold the duals of constraints
+SHADOW_PRICE_TYPES: Final = frozenset(
+    {
+        OutputType.LIMIT_SHADOW_PRICE,
+        OutputType.FORECAST_SHADOW_PRICE,
+        OutputType.FLOW_SHADOW_PRICE,
+        OutputType.ENERGY_SHADOW_PRICE,
+    }
+)

@@ -43,6 +43,9 @@ class OutputData:
             preserves the existing smart-rounding behaviour.
         diagnostic: Whether the output describes how the optimization ran rather
             than the plan, such as a shadow price or how long the solve took.
+        limits: For a limit's shadow price, the name of the output on the same
+            device that the limit holds, which is at the limit wherever its
+            shadow price is not zero. None for every other output.
 
     """
 
@@ -58,6 +61,7 @@ class OutputData:
     fixed: bool = False
     display_precision: int | None = None
     diagnostic: bool = False
+    limits: str | None = None
 
     def __post_init__(self) -> None:
         """Reject values that are not a tuple, which ``dataclasses.replace`` lets through unchecked."""

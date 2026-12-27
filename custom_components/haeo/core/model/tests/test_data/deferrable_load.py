@@ -81,10 +81,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 5.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 5.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.1)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (0.2, 0.1)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.1)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (0.2, 0.1)},
         },
     ),
     _case(
@@ -98,10 +98,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 4.0, 4.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 3.0, 0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 3.0, 0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 0.0, 4.0, 0.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (5.0, 0.0, 0.0, 0.1)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (5.0, 0.1, 0.1, 0.1)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (5.0, 0.0, 0.0, 0.1)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (5.0, 0.1, 0.1, 0.1)},
         },
     ),
     _case(
@@ -113,10 +113,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 2.0, 3.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (2.0, 3.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.1, 0.1)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (0.1, 0.1)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.1, 0.1)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (0.1, 0.1)},
         },
     ),
     _case(
@@ -129,10 +129,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 4.0, 4.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 4.0, 0.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0, 0.1)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (0.1, 0.1, 0.1)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0, 0.1)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (0.1, 0.1, 0.1)},
         },
     ),
     _case(
@@ -147,10 +147,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 2.0, 4.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 4.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 4.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (2.0, 2.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 5.0)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (5.0, 5.0)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 5.0)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (5.0, 5.0)},
         },
     ),
     _case(
@@ -164,10 +164,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 4.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 4.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 0.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.05)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (0.5, 0.5)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.05)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (0.5, 0.5)},
         },
     ),
     _case(
@@ -181,10 +181,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 2.0, 0.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 2.0, 0.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.1, 0.0)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (-1.0, 0.1, -1.0)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.1, 0.0)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (-1.0, 0.1, -1.0)},
         },
     ),
     _case(
@@ -198,10 +198,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 10.0, 20.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 6.0, 10.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (10.0, 10.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
         },
     ),
     _case(
@@ -216,10 +216,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 10.0, 20.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 6.0, 10.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (10.0, 10.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (-0.05, -0.05)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (-0.05, -0.05)},
         },
     ),
     _case(
@@ -234,10 +234,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 4.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 4.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (-0.2, -0.2)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (-0.2, -0.2)},
         },
     ),
     _case(
@@ -250,10 +250,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (2.0, 5.0, 0.0, 5.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (3.0, 0.0, 5.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.1, 0.0, 0.1)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (0.1, 0.1, 0.1)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.1, 0.0, 0.1)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (0.1, 0.1, 0.1)},
         },
     ),
     _case(
@@ -266,10 +266,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 3.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 3.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.1)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (0.1, 0.1)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.1)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (0.1, 0.1)},
         },
     ),
     _case(
@@ -284,10 +284,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (1.0, 2.0, 3.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 2.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 2.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (1.0, 1.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 5.0)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (5.0, 5.0)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 5.0)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (5.0, 5.0)},
         },
     ),
     _case(
@@ -300,10 +300,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (6.0, 6.0, 6.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 2.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 0.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (0.1, 0.0)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (0.1, 0.0)},
         },
     ),
     _case(
@@ -317,10 +317,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (6.0, 6.0, 6.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 2.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 0.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (0.1, 0.0)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (0.1, 0.0)},
         },
     ),
     _case(
@@ -336,10 +336,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (6.0, 7.0, 8.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 3.0, 1.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (1.0, 1.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (-0.05, -0.05)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (-0.05, -0.05)},
         },
     ),
     _case(
@@ -354,10 +354,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 2.0, 4.0, 4.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (2.0, 2.0, 0.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0, 0.1)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (0.01, 0.1, 0.1)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0, 0.1)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (0.01, 0.1, 0.1)},
         },
     ),
     _case(
@@ -373,10 +373,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 10.0, 12.0, 12.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 8.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (10.0, 2.0, 0.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0, 0.1)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (-0.05, 0.1, 0.1)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0, 0.1)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (-0.05, 0.1, 0.1)},
         },
     ),
     _case(
@@ -391,10 +391,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 2.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 2.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 2.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 0.0, 2.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 9.8, 0.2)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (10.0, 10.0, 0.2)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 9.8, 0.2)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (10.0, 10.0, 0.2)},
         },
     ),
     _case(
@@ -409,10 +409,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 6.0, 6.0, 6.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 6.0, 0.0, 0.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0, 0.0, 0.1)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (0.1, 0.1, 0.1, 0.1)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0, 0.0, 0.1)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (0.1, 0.1, 0.1, 0.1)},
         },
     ),
     _case(
@@ -428,10 +428,10 @@ VALID_CASES: list[ElementTestCase] = [
         expected_outputs={
             "deferrable_load_energy_delivered": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0, 5.0)},
             "deferrable_load_energy_overage": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0, 0.0)},
-            "deferrable_load_energy_shortfall": {"type": "energy", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0, 0.0)},
+            "deferrable_load_energy_shortfall": {"type": "shortfall", "unit": "kWh", "values": (0.0, 0.0, 0.0, 0.0, 0.0)},
             "deferrable_load_power": {"type": "power", "unit": "kW", "values": (0.0, 0.0, 0.0, 5.0)},
-            "deferrable_load_requirement": {"type": "shadow_price", "unit": "$/kWh", "values": (0.0, 0.0, 0.0, 0.0)},
-            "element_power_balance": {"type": "shadow_price", "unit": "$/kWh", "values": (-0.1, -0.5, -0.5, -0.5)},
+            "deferrable_load_requirement": {"type": "limit_shadow_price", "unit": "$/kWh", "values": (0.0, 0.0, 0.0, 0.0)},
+            "element_power_balance": {"type": "energy_shadow_price", "unit": "$/kWh", "values": (-0.1, -0.5, -0.5, -0.5)},
         },
     ),
 ]

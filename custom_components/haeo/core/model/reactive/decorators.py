@@ -99,18 +99,18 @@ class ReactiveConstraint[R](ReactiveMethod[R]):
         class Battery(Element):
             capacity = TrackedParam[NDArray[np.float64]]()
 
-            @constraint(output=True, unit="$/kWh")
+            @constraint(output=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh")
             def battery_soc_max(self) -> Rows:
                 return self.stored_energy[1:] <= self.capacity[1:]
 
     """
 
-    def __init__(self, fn: Callable[..., R], *, output: bool = False, unit: str = "$/kW") -> None:
+    def __init__(self, fn: Callable[..., R], *, output: OutputType | None = None, unit: str = "$/kW") -> None:
         """Initialize constraint decorator.
 
         Args:
             fn: The constraint function
-            output: If True, expose as shadow price output (default False)
+            output: The shadow price type to expose the constraint's duals as, or None for no output
             unit: Unit for shadow price output (default "$/kW")
 
         """
@@ -119,16 +119,16 @@ class ReactiveConstraint[R](ReactiveMethod[R]):
         self.unit = unit
 
     def get_output(self, obj: "ReactiveHost") -> "OutputData | None":
-        """Get output data for this constraint (shadow prices if output=True).
+        """Get output data for this constraint (its shadow prices when it declares an output type).
 
         Args:
             obj: The reactive host instance (Element or Segment)
 
         Returns:
-            OutputData with shadow prices, or None if output=False or constraint not yet applied
+            OutputData with shadow prices, or None without an output type or before the constraint is applied
 
         """
-        if not self.output:
+        if self.output is None:
             return None
 
         cons = applied_constraint(obj, self._name)
@@ -140,7 +140,7 @@ class ReactiveConstraint[R](ReactiveMethod[R]):
         values = tuple(duals[cons].tolist())
 
         return OutputData(
-            type=OutputType.SHADOW_PRICE,
+            type=self.output,
             unit=self.unit,
             values=values,
             diagnostic=True,
@@ -272,21 +272,23 @@ def constraint[R](fn: Callable[..., R], /) -> ReactiveConstraint[R]: ...
 
 
 @overload
-def constraint(*, output: bool = False, unit: str = "$/kW") -> Callable[[Callable[..., R]], ReactiveConstraint[R]]: ...
+def constraint(
+    *, output: OutputType | None = None, unit: str = "$/kW"
+) -> Callable[[Callable[..., R]], ReactiveConstraint[R]]: ...
 
 
 def constraint[R](
-    fn: Callable[..., R] | None = None, /, *, output: bool = False, unit: str = "$/kW"
+    fn: Callable[..., R] | None = None, /, *, output: OutputType | None = None, unit: str = "$/kW"
 ) -> ReactiveConstraint[R] | Callable[[Callable[..., R]], ReactiveConstraint[R]]:
     """Decorate constraint methods with automatic caching and dependency tracking.
 
     Can be used with or without arguments:
     - @constraint - basic constraint
-    - @constraint(output=True, unit="$/kWh") - constraint that generates shadow price output
+    - @constraint(output=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh") - constraint that generates shadow price output
 
     Args:
         fn: The function to decorate (when used without arguments)
-        output: If True, expose as shadow price output (default False)
+        output: The shadow price type to expose the constraint's duals as, or None for no output
         unit: Unit for shadow price output (default "$/kW")
 
     Returns:
@@ -296,7 +298,7 @@ def constraint[R](
     if fn is not None:
         # Called without arguments: @constraint
         return ReactiveConstraint(fn, output=output, unit=unit)
-    # Called with arguments: @constraint(output=True, unit="$/kWh")
+    # Called with arguments: @constraint(output=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh")
     return lambda f: ReactiveConstraint(f, output=output, unit=unit)
 
 

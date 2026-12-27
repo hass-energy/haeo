@@ -33,7 +33,7 @@ class ModelComponent:
     def declared_outputs(self) -> Iterator[tuple[str, OutputMethod[object] | ReactiveConstraint[object]]]:
         """Yield each ``@output`` method and constraint by the output name it reports under.
 
-        A constraint reports its shadow prices under its own name when declared with ``output=True``.
+        A constraint reports its shadow prices under its own name when declared with an ``output`` type.
         """
         for name in dir(type(self)):
             attr = getattr(type(self), name, None)

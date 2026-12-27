@@ -54,7 +54,8 @@ sequenceDiagram
         C->>N: update_periods() and updaters of changed elements
         C->>LP: network.optimize()
         LP-->>C: Cost, or InfeasibleError or SolverError
-        C->>C: Build outputs
+        C->>C: Build outputs and update the sensors
+        C-)LP: Explain the plan in the background
     end
 ```
 
@@ -66,6 +67,15 @@ When the horizon has a different number of periods from the network, as an entit
 An updater calls the adapter's `model_elements()` with the new values and writes them to the `TrackedParam` descriptors on the live model elements, so only the constraints that read them are rebuilt.
 
 All network changes happen on the event loop before the solve is handed to the executor, so the network is never mutated while it is being solved.
+
+### Plan explanation
+
+The plan reaches its sensors first, and is explained afterward in a background task, so explaining never delays a plan.
+The task starts while the optimization lock is still held, and takes everything it needs from the network before it first waits.
+The extra solves that find the buffers and the policy rule behind a decision then run in the executor on their own copies of the model, while the next optimization can already change the network.
+They run only for a plan that is reported or logged.
+A newer plan drops the explanation of the one before it when that is not finished.
+The status sensor reports a finished one through `async_add_plan_listener()`.
 
 ### Outputs
 

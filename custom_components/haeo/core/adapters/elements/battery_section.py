@@ -122,9 +122,13 @@ class BatterySectionAdapter:
         if model_battery.BATTERY_ENERGY_OUT_FLOW in battery_data:
             section_outputs[BATTERY_SECTION_ENERGY_OUT_FLOW] = battery_data[model_battery.BATTERY_ENERGY_OUT_FLOW]
         if model_battery.BATTERY_SOC_MAX in battery_data:
-            section_outputs[BATTERY_SECTION_SOC_MAX] = battery_data[model_battery.BATTERY_SOC_MAX]
+            section_outputs[BATTERY_SECTION_SOC_MAX] = replace(
+                battery_data[model_battery.BATTERY_SOC_MAX], limits=BATTERY_SECTION_ENERGY_STORED
+            )
         if model_battery.BATTERY_SOC_MIN in battery_data:
-            section_outputs[BATTERY_SECTION_SOC_MIN] = battery_data[model_battery.BATTERY_SOC_MIN]
+            section_outputs[BATTERY_SECTION_SOC_MIN] = replace(
+                battery_data[model_battery.BATTERY_SOC_MIN], limits=BATTERY_SECTION_ENERGY_STORED
+            )
 
         return {BATTERY_SECTION_DEVICE: section_outputs}
 

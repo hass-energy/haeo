@@ -14,7 +14,7 @@ from . import CreateCase, OutputsCase
 
 SWITCHBOARD = JunctionConfigData(element_type=ElementType.JUNCTION, name="Switchboard")
 
-BALANCE = OutputData(type=OutputType.SHADOW_PRICE, unit="$/kW", values=(0.1, 0.2))
+BALANCE = OutputData(type=OutputType.ENERGY_SHADOW_PRICE, unit="$/kW", values=(0.1, 0.2))
 
 CREATE_CASES: list[CreateCase] = [
     {

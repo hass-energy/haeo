@@ -1,6 +1,7 @@
 """Adapter mapping cases for the EV element."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 
 import numpy as np
 
@@ -112,8 +113,8 @@ CREATE_CASES: list[CreateCase] = [
 
 ENERGY_STORED = OutputData(type=OutputType.ENERGY, unit="kWh", values=(5.0, 15.0, 11.0))
 TRIP_DELIVERED = OutputData(type=OutputType.ENERGY, unit="kWh", values=(0.0, 0.0, 4.0))
-TRIP_SHORTFALL = OutputData(type=OutputType.ENERGY, unit="kWh", values=(0.0, 0.0, 0.0))
-CHARGE_LIMIT_PRICE = OutputData(type=OutputType.SHADOW_PRICE, unit="$/kWh", values=(0.05, 0.0))
+TRIP_SHORTFALL = OutputData(type=OutputType.SHORTFALL, unit="kWh", values=(0.0, 0.0, 0.0))
+CHARGE_LIMIT_PRICE = OutputData(type=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh", values=(0.05, 0.0))
 
 PACK_AND_TRIP: dict[str, Mapping[ModelOutputName, ModelOutputValue]] = {
     "ev": {
@@ -158,7 +159,7 @@ OUTPUTS_CASES: list[OutputsCase] = [
                 ),
                 EV_TRIP_ENERGY_DELIVERED: TRIP_DELIVERED,
                 EV_TRIP_ENERGY_SHORTFALL: TRIP_SHORTFALL,
-                EV_POWER_MAX_CHARGE_PRICE: CHARGE_LIMIT_PRICE,
+                EV_POWER_MAX_CHARGE_PRICE: replace(CHARGE_LIMIT_PRICE, limits=EV_POWER_CHARGE),
             }
         },
     },

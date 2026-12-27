@@ -48,6 +48,7 @@ class PolicyPricingElementConfig(TypedDict):
     element_type: PolicyPricingElementTypeName
     name: str
     label: NotRequired[str]
+    rule: NotRequired[int]
     price: float | NDArray[np.float64]
     terms: list[PolicyPricingTerm]
 
@@ -74,6 +75,7 @@ def policy_pricing_arguments(
         "priced_flows": priced_flows,
         "terms": config["terms"],
         "label": config.get("label", ""),
+        "rule": config.get("rule", 0),
     }
 
 
@@ -98,8 +100,9 @@ class PolicyPricing(Element[str]):
         priced_flows: list[tuple[MeasuredFlows, int]],
         terms: list[PolicyPricingTerm] | None = None,
         label: str = "",
+        rule: int = 0,
     ) -> None:
-        """Initialize with a price and the connection tags it applies to.
+        """Initialize with a price, the connection tags it applies to, and the place of its rule in the policy.
 
         Each tag's power is read at the connection's measured point when the cost
         is built, so a flow shaped by the connection's efficiency follows changes to it.
@@ -114,6 +117,7 @@ class PolicyPricing(Element[str]):
         self._priced_flows = priced_flows
         self.terms = terms or []
         self.label = label
+        self.rule = rule
 
     @cost
     def pricing_cost(self) -> LinearArray | None:

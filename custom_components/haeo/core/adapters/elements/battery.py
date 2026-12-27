@@ -7,7 +7,11 @@ from typing import Final, Literal
 import numpy as np
 
 from custom_components.haeo.core.adapters import BusKind
-from custom_components.haeo.core.adapters.output_utils import connection_power, expect_output_data
+from custom_components.haeo.core.adapters.output_utils import (
+    connection_power,
+    expect_output_data,
+    power_limit_shadow_price,
+)
 from custom_components.haeo.core.const import ConnectivityLevel
 from custom_components.haeo.core.model import ModelElementConfig, ModelOutputName, ModelOutputValue
 from custom_components.haeo.core.model.const import OutputType
@@ -53,6 +57,8 @@ type BatteryOutputName = Literal[
     "battery_energy_out_flow",
     "battery_soc_max",
     "battery_soc_min",
+    "battery_power_max_charge_price",
+    "battery_power_max_discharge_price",
 ]
 
 BATTERY_OUTPUT_NAMES: Final[frozenset[BatteryOutputName]] = frozenset(
@@ -67,6 +73,8 @@ BATTERY_OUTPUT_NAMES: Final[frozenset[BatteryOutputName]] = frozenset(
         BATTERY_ENERGY_OUT_FLOW := "battery_energy_out_flow",
         BATTERY_SOC_MAX := "battery_soc_max",
         BATTERY_SOC_MIN := "battery_soc_min",
+        BATTERY_POWER_MAX_CHARGE_PRICE := "battery_power_max_charge_price",
+        BATTERY_POWER_MAX_DISCHARGE_PRICE := "battery_power_max_discharge_price",
     )
 )
 
@@ -203,8 +211,23 @@ class BatteryAdapter:
         aggregate_outputs[BATTERY_ENERGY_OUT_FLOW] = replace(
             battery_outputs[model_battery.BATTERY_ENERGY_OUT_FLOW], advanced=True
         )
-        aggregate_outputs[BATTERY_SOC_MAX] = replace(battery_outputs[model_battery.BATTERY_SOC_MAX], advanced=True)
-        aggregate_outputs[BATTERY_SOC_MIN] = replace(battery_outputs[model_battery.BATTERY_SOC_MIN], advanced=True)
+        aggregate_outputs[BATTERY_SOC_MAX] = replace(
+            battery_outputs[model_battery.BATTERY_SOC_MAX], advanced=True, limits=BATTERY_STATE_OF_CHARGE
+        )
+        aggregate_outputs[BATTERY_SOC_MIN] = replace(
+            battery_outputs[model_battery.BATTERY_SOC_MIN], advanced=True, limits=BATTERY_STATE_OF_CHARGE
+        )
+
+        # Shadow prices of the charge and discharge power limits
+        shadow_mappings: tuple[
+            tuple[BatteryOutputName, Mapping[ModelOutputName, ModelOutputValue] | None, BatteryOutputName], ...
+        ] = (
+            (BATTERY_POWER_MAX_CHARGE_PRICE, charge_conn, BATTERY_POWER_CHARGE),
+            (BATTERY_POWER_MAX_DISCHARGE_PRICE, discharge_conn, BATTERY_POWER_DISCHARGE),
+        )
+        for output_name, conn, limited in shadow_mappings:
+            if (shadow := power_limit_shadow_price(conn, limits=limited)) is not None:
+                aggregate_outputs[output_name] = replace(shadow, advanced=True)
 
         return {BATTERY_DEVICE_BATTERY: aggregate_outputs}
 

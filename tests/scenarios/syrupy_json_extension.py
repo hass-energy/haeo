@@ -11,7 +11,7 @@ from syrupy.extensions.json import JSONSnapshotExtension
 from syrupy.location import PyTestLocation
 from syrupy.types import PropertyFilter, PropertyMatcher, SerializableData, SerializedData, SnapshotIndex
 
-from custom_components.haeo.core.model.const import OutputType
+from custom_components.haeo.core.model.const import SHADOW_PRICE_TYPES
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -244,7 +244,7 @@ class ScenarioJSONExtension(JSONSnapshotExtension):
         Shadow prices (LP dual values) depend on the solver basis and can
         differ between platforms even when primal variables are identical.
         """
-        unstable_types = frozenset({OutputType.SHADOW_PRICE})
+        unstable_types = SHADOW_PRICE_TYPES
         keys: set[str] = set()
         for data in datasets:
             if isinstance(data, Mapping):

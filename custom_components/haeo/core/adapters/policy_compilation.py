@@ -303,6 +303,7 @@ def compile_policies(
                     element_type=MODEL_ELEMENT_TYPE_POLICY_PRICING,
                     name=element_name,
                     label=rule_label,
+                    rule=rule_idx,
                     price=price,
                     terms=terms,
                 )

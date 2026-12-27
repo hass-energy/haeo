@@ -135,6 +135,11 @@ class Battery(NetworkElement[BatteryOutputName]):
         self._above_max = solver.add_variables(n_periods, name=f"{name}.above_max")
 
     @property
+    def energy_columns(self) -> NDArray[np.int32]:
+        """Return the solver columns of the energy in and the energy out, a row of each boundary's for both."""
+        return np.stack([self.energy_in.cols[:, 0], self.energy_out.cols[:, 0]]).astype(np.int32)
+
+    @property
     def charge_floor(self) -> NDArray[np.float64]:
         """Stored energy the battery is held above at each boundary: its min charge, or empty when unset."""
         return np.zeros(self.n_periods + 1) if self.min_charge is None else self.min_charge
@@ -172,7 +177,7 @@ class Battery(NetworkElement[BatteryOutputName]):
         """Constraint: energy_out[0] == 0."""
         return self.energy_out[0] == 0.0
 
-    @constraint(output=True, unit="$/kWh")
+    @constraint(output=OutputType.FLOW_SHADOW_PRICE, unit="$/kWh")
     def battery_energy_in_flow(self) -> Rows:
         """Constraint: cumulative energy in can only increase.
 
@@ -180,7 +185,7 @@ class Battery(NetworkElement[BatteryOutputName]):
         """
         return self.energy_in[:-1] <= self.energy_in[1:]
 
-    @constraint(output=True, unit="$/kWh")
+    @constraint(output=OutputType.FLOW_SHADOW_PRICE, unit="$/kWh")
     def battery_energy_out_flow(self) -> Rows:
         """Constraint: cumulative energy out can only increase.
 
@@ -204,7 +209,7 @@ class Battery(NetworkElement[BatteryOutputName]):
         """
         return self._below_min - self.charge_floor[1:] <= 0.0
 
-    @constraint(output=True, unit="$/kWh")
+    @constraint(output=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh")
     def battery_soc_max(self) -> Rows:
         """Constraint: stored energy stays at or below the max charge, or pays for the excess.
 
@@ -212,7 +217,7 @@ class Battery(NetworkElement[BatteryOutputName]):
         """
         return self.stored_energy[1:] - self._above_max <= self.charge_ceiling[1:]
 
-    @constraint(output=True, unit="$/kWh")
+    @constraint(output=OutputType.LIMIT_SHADOW_PRICE, unit="$/kWh")
     def battery_soc_min(self) -> Rows:
         """Constraint: stored energy stays at or above the min charge, or pays for the shortfall.
 

@@ -280,6 +280,8 @@ def test_disabled_and_enabled_rules_coexist() -> None:
     prices = sorted(float(p["price"]) for p in pricing)
     assert prices[0] == 0.0
     assert prices[1] == 0.05
+    # Each price keeps the place of its rule in the policy
+    assert {p.get("rule"): float(p["price"]) for p in pricing} == {0: 0.0, 1: 0.05}
 
 
 def test_no_policies_assigns_single_vlan() -> None:

@@ -1,6 +1,6 @@
 """Network class for electrical system modeling and optimization."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 import logging
@@ -77,6 +77,8 @@ _MIN_BLEND_WEIGHT: Final = 10.0**_CAL_LOG_LO
 _MAX_BLEND_WEIGHT: Final = 10.0**_CAL_LOG_HI
 # HiGHS's default simplex iteration limit, restored after the optimality check
 _UNLIMITED_ITERATIONS: Final = 2**31 - 1
+# How far, in kWh, a battery's energy may be from the plan's when the model is solved again with it kept
+_KEPT_TOLERANCE: Final = 1e-6
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -153,6 +155,19 @@ class Objectives:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class PlanWithout:
+    """What the plan would do otherwise without a part of the model.
+
+    ``saving`` is what that saves over doing the same as the plan. ``planned`` is
+    the energy in the plan, and ``otherwise`` the energy without the part, in kWh.
+    """
+
+    saving: float
+    planned: float
+    otherwise: float
+
+
 class Network:
     """Network class for electrical system modeling.
 
@@ -188,6 +203,8 @@ class Network:
         self.conflicts: tuple[RowLabel, ...] = ()
         # Rows the last plan moved past their bounds, empty unless it was relaxed
         self.relaxations: tuple[Relaxation, ...] = ()
+        # Cost per unit of each column in the last solve's primary objective, without the secondary
+        self.cost_coefficients: NDArray[np.float64] = np.zeros(0)
         self._solver = Solver()
         # Weight the last blended solve settled on, where the next one starts
         self._blend_weight: float | None = None
@@ -333,6 +350,7 @@ class Network:
         n_vars = h.numVariables
         all_col_indices = np.arange(n_vars, dtype=np.int32)
         objectives = Objectives.of(primary, secondary, n_vars)
+        self.cost_coefficients = objectives.cost.costs
 
         self.conflicts = ()
         self.relaxations = ()
@@ -483,6 +501,131 @@ class Network:
         weight = 10.0 ** max(lo, upper - _CAL_MARGIN)
         _LOGGER.debug("Calibrated blend weight: %.2e", weight)
         return weight
+
+    def plan_without(self, buffer: Buffer, start: int, end: int) -> Callable[[], PlanWithout | None]:
+        """Compare what the buffer's batteries gain until ``end`` in the plan, and in one without it from ``start`` on.
+
+        The saving counts what the buffer's batteries charge and discharge as the
+        plan. The function returned solves the plan without the buffer, as
+        ``_plan_with_costs`` does, and gives None where there is no other plan.
+        """
+        without = np.array(self._solver.getLp().col_cost_, dtype=float)
+        without[buffer.shortfall_columns[start + 1 :]] = 0.0
+        kept = np.concatenate([battery.energy_columns[:, start + 1 : end + 1].ravel() for battery in buffer.storage])
+        solve = self._plan_with_costs(without, kept, start)
+        planned = self._solver.column_values()
+        energy_in, energy_out = np.stack([battery.energy_columns for battery in buffer.storage], axis=1)
+
+        def gained(values: NDArray[np.float64]) -> float:
+            stored = (values[energy_in] - values[energy_out]).sum(axis=0)
+            return float(stored[end] - stored[start])
+
+        def compare() -> PlanWithout | None:
+            if (other := solve()) is None:
+                return None
+            saving, plan = other
+            return PlanWithout(saving, gained(planned), gained(plan))
+
+        return compare
+
+    def plan_without_prices(
+        self,
+        pricing: Sequence[PolicyPricing],
+        measured: Sequence[str],
+        start: int,
+        end: int,
+        *,
+        side: Literal["source", "target"],
+    ) -> Callable[[], PlanWithout | None]:
+        """Compare the energy elements give or take until ``end`` in the plan, and in one without policy prices.
+
+        ``side`` is the one the ``measured`` elements are on: a source gives and a
+        target takes. Energy that goes into a battery and out again in the same
+        period is neither, as a plan can pass energy through one to avoid a price.
+        The saving counts what every battery, source, and sink does as the plan. The
+        function returned solves the plan without the prices, as
+        ``_plan_with_costs`` does, and gives None where there is no other plan.
+        """
+        costs = np.array(self._solver.getLp().col_cost_, dtype=float)
+        for element in pricing:
+            if (price := element.cost()) is not None:
+                costs -= price.column_coefficients(len(costs))
+        kept: list[NDArray[np.int32]] = []
+        for element in self.elements.values():
+            if isinstance(element, Battery):
+                kept.append(element.energy_columns[:, start + 1 : end + 1].ravel())
+            elif isinstance(element, NetworkElement):
+                for power in (element.element_power_produced(), element.element_power_consumed()):
+                    if power is not None:
+                        used = power.cols[start:end][power.coefs[start:end] != 0.0]
+                        kept.append(np.unique(used).astype(np.int32))
+        solve = self._plan_with_costs(costs, np.concatenate(kept), start)
+        planned = self._solver.column_values()
+        periods = self.periods
+        powers = [
+            (element.element_power_produced(), element.element_power_consumed())
+            for name in measured
+            if isinstance(element := self.elements.get(name), NetworkElement)
+        ]
+
+        def moved(values: NDArray[np.float64]) -> float:
+            energy = 0.0
+            for element_powers in powers:
+                produced, consumed = (0.0 if power is None else power.value(values) for power in element_powers)
+                net = produced - consumed if side == "source" else consumed - produced
+                energy += float((np.maximum(net, 0.0) * periods)[start:end].sum())
+            return energy
+
+        def compare() -> PlanWithout | None:
+            if (other := solve()) is None:
+                return None
+            saving, plan = other
+            return PlanWithout(saving, moved(planned), moved(plan))
+
+        return compare
+
+    def _plan_with_costs(
+        self, costs: NDArray[np.float64], kept: NDArray[np.int32], start: int
+    ) -> Callable[[], tuple[float, NDArray[np.float64]] | None]:
+        """Solve the plan from ``start`` on with other costs, and what it saves over one that keeps columns as planned.
+
+        Nothing is saved where the plan would do the same, or another one costs the
+        same. The function returned solves a copy of the model from the plan's
+        basis, both taken now, so it can run in another thread while the network
+        changes and is solved again. The plan and its shadow prices stay as they
+        are. A plan that needed relaxed constraints cannot be solved again as it
+        is, and gives None.
+        """
+        planned = self._solver.column_values()
+        model, basis = self._solver.getModel(), self._solver.getBasis()
+        stored = [
+            element.energy_columns[:, : start + 1].ravel()
+            for element in self.elements.values()
+            if isinstance(element, Battery)
+        ]
+
+        def solve() -> tuple[float, NDArray[np.float64]] | None:
+            copy = Highs()
+            copy.setOptionValue("output_flag", False)  # noqa: FBT003  # HiGHS takes the value by position
+            copy.passModel(model)
+            copy.setBasis(basis)
+            copy.changeColsCost(len(costs), np.arange(len(costs), dtype=np.int32), costs)
+
+            def solve_keeping(columns: NDArray[np.int32]) -> bool:
+                """Solve with columns kept as planned, and return whether there is such a plan."""
+                values = planned[columns]
+                copy.changeColsBounds(
+                    len(columns), columns, np.maximum(values - _KEPT_TOLERANCE, 0.0), values + _KEPT_TOLERANCE
+                )
+                copy.run()
+                return copy.getModelStatus() == HighsModelStatus.kOptimal
+
+            if not solve_keeping(np.concatenate([np.empty(0, dtype=np.int32), *stored])):
+                return None
+            cost, plan = copy.getObjectiveValue(), np.asarray(copy.getSolution().col_value)
+            return (copy.getObjectiveValue() - cost, plan) if solve_keeping(kept) else None
+
+        return solve
 
     def constraints(self) -> dict[str, dict[str, RowIndices]]:
         """Return all constraints from all elements in the network.
