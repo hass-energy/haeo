@@ -14,6 +14,7 @@ from datetime import datetime, tzinfo
 from functools import partial
 
 from .types import (
+    BufferLimit,
     Difference,
     EnergyFlow,
     Limit,
@@ -78,10 +79,20 @@ def render_reasons(explanation: PlanExplanation, names: ExplanationNames, text_f
     return text.line("explain_reason", parts.items())
 
 
-def _position(elements: Sequence[str], reason: Reason) -> int:
-    """Return the place of the first element a reason is about, or the one after all elements for one the plan omits."""
-    about = (*reason.sources, *reason.destinations) if isinstance(reason, EnergyFlow) else (reason.element,)
-    return min((elements.index(element) for element in about if element in elements), default=len(elements))
+def _position(elements: Sequence[str], reason: Reason) -> tuple[int, bool]:
+    """Return where a reason comes: at the first element it is about, or after all for one the plan omits.
+
+    A buffer comes before the other reasons about its storage, as it shows only where it decides.
+    """
+    match reason:
+        case EnergyFlow(sources=sources, destinations=destinations):
+            about = (*sources, *destinations)
+        case BufferLimit(storage=storage):
+            about = storage
+        case _:
+            about = (reason.element,)
+    place = min((elements.index(element) for element in about if element in elements), default=len(elements))
+    return place, not isinstance(reason, BufferLimit)
 
 
 class _Text:
@@ -212,6 +223,8 @@ class _Text:
                 return [now] if later is None else [now, f"{self._span(later.span)} {self._price(later.value)}"]
             case Limit(value=value, unit=unit):
                 return [f"{self._common['explain_limit']} {self._amount(value, unit)}"]
+            case BufferLimit():
+                return self._buffer_limit(reason)
             case Unused(energy=energy):
                 return [f"{self._common['explain_unused']} {self._amount(energy, 'kWh')}"]
             case Shortfall(energy=energy):
@@ -237,6 +250,17 @@ class _Text:
                 charged = self._amount(flow.expected.charged, "kWh")
                 details.extend((f"{span} {self._common['explain_charging']} {charged}", forecast))
         return details
+
+    def _buffer_limit(self, buffer: BufferLimit) -> list[str]:
+        """Return how much more or less the buffer has its storage charge and discharge, and its limit."""
+        details = [
+            f"{self._common[word]} {self._amount(abs(energy), 'kWh')} {self._common[more]}"
+            for word, energy in (("explain_charging", buffer.charged), ("explain_discharging", buffer.discharged))
+            if energy
+            for more in ("explain_more" if energy > 0 else "explain_less",)
+        ]
+        limit = f"{self._common['explain_limit']} {self._amount(buffer.level, '%')}"
+        return [*details, limit if buffer.span is None else f"{self._span(buffer.span)} {limit}"]
 
     def _price(self, value: float) -> str:
         return f"{self._number(value, 3)} {self._explanation.unit}/kWh"

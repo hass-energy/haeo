@@ -17,7 +17,16 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.haeo.const import DOMAIN, EVENT_PLAN_CHANGED, EVENT_PLAN_REASONS
 from custom_components.haeo.coordinator import HaeoDataUpdateCoordinator
 from custom_components.haeo.coordinator.tests.helpers import network_double
-from custom_components.haeo.core.explain import Difference, Flow, Limit, PlanExplanation, PlanInputs, PlanItem, Reason
+from custom_components.haeo.core.explain import (
+    BufferLimit,
+    Difference,
+    Flow,
+    Limit,
+    PlanExplanation,
+    PlanInputs,
+    PlanItem,
+    Reason,
+)
 from custom_components.haeo.entities.device import get_or_create_network_device
 from custom_components.haeo.logbook import async_describe_events
 from custom_components.haeo.util import network_subentry
@@ -77,6 +86,27 @@ async def test_plan_report_is_kept_when_the_decision_changes(
             "next_away": None,
         },
     )
+
+
+@pytest.mark.usefixtures("mock_runtime_data")
+async def test_buffers_are_looked_for_only_in_a_plan_that_is_shown(
+    hass: HomeAssistant, mock_hub_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """A reported plan names the buffer that decides it, and one that is not shown costs no extra solves."""
+    freezer.move_to(_START)
+    await hass.config.async_set_time_zone("UTC")
+    coordinator = HaeoDataUpdateCoordinator(hass, mock_hub_entry)
+    reserve = BufferLimit("Backup", ("Battery",), 41.0, 3.6, 0.0)
+
+    with patch("custom_components.haeo.coordinator.coordinator.buffer_limits", return_value=(reserve,)) as limits:
+        await _report(coordinator, _plan(Flow("grid_power_import", 1.0)))
+        await _report(coordinator, _plan(Flow("grid_power_import", 2.0)))
+    report = coordinator.take_plan_report()
+
+    assert limits.call_count == 1
+    assert report is not None
+    assert report.reasons is not None
+    assert report.reasons["message"] == "Reason [12:00 PM-12:30 PM] Backup: charging 3.6 kWh more, limit 41%"
 
 
 @pytest.mark.usefixtures("mock_runtime_data")

@@ -77,6 +77,8 @@ _MIN_BLEND_WEIGHT: Final = 10.0**_CAL_LOG_LO
 _MAX_BLEND_WEIGHT: Final = 10.0**_CAL_LOG_HI
 # HiGHS's default simplex iteration limit, restored after the optimality check
 _UNLIMITED_ITERATIONS: Final = 2**31 - 1
+# How far, in kWh, a battery's energy may be from the plan's when the model is solved again with it kept
+_KEPT_TOLERANCE: Final = 1e-6
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -151,6 +153,20 @@ class Objectives:
         return Objective(
             self.cost.costs + weight * self.secondary.costs, self.cost.offset + weight * self.secondary.offset
         )
+
+
+@dataclass(frozen=True, slots=True)
+class PlanWithout:
+    """What a plan without a buffer would do otherwise.
+
+    ``saving`` is the cost of having the buffer's batteries do what they do now.
+    ``stored`` is the energy they gain in the plan, and ``stored_without`` what
+    they would gain without the buffer, in kWh.
+    """
+
+    saving: float
+    stored: float
+    stored_without: float
 
 
 class Network:
@@ -486,6 +502,51 @@ class Network:
         weight = 10.0 ** max(lo, upper - _CAL_MARGIN)
         _LOGGER.debug("Calibrated blend weight: %.2e", weight)
         return weight
+
+    def plan_without(self, buffer: Buffer, start: int, end: int) -> PlanWithout | None:
+        """Return the plan from ``start`` on without a buffer, and what it would save by other charging until ``end``.
+
+        It compares the cheapest plan without the buffer with the cheapest one that
+        still charges and discharges the buffer's batteries as planned until
+        ``end``. Nothing is saved where they would do the same, or another plan
+        costs the same. It solves a copy of the model from the plan's basis, so the
+        plan and its shadow prices stay as they are. A plan that needed relaxed
+        constraints cannot be solved again as it is, and gives None.
+        """
+        planned = self._solver.column_values()
+        batteries = [element for element in self.elements.values() if isinstance(element, Battery)]
+        copy = Highs()
+        copy.setOptionValue("output_flag", False)  # noqa: FBT003  # HiGHS takes the value by position
+        copy.passModel(self._solver.getModel())
+        copy.setBasis(self._solver.getBasis())
+        columns = buffer.shortfall_columns[start + 1 :]
+        copy.changeColsCost(len(columns), columns, np.zeros(len(columns)))
+
+        def solve_keeping(columns: NDArray[np.int32]) -> tuple[float, NDArray[np.float64]] | None:
+            """Return the lowest cost with columns kept as planned, and its plan, or None when there is none."""
+            values = planned[columns]
+            copy.changeColsBounds(
+                len(columns), columns, np.maximum(values - _KEPT_TOLERANCE, 0.0), values + _KEPT_TOLERANCE
+            )
+            copy.run()
+            if copy.getModelStatus() != HighsModelStatus.kOptimal:
+                return None
+            return copy.getObjectiveValue(), np.asarray(copy.getSolution().col_value)
+
+        cheapest = solve_keeping(
+            np.concatenate([battery.energy_columns[:, : start + 1].ravel() for battery in batteries])
+        )
+        kept = solve_keeping(
+            np.concatenate([battery.energy_columns[:, start + 1 : end + 1].ravel() for battery in buffer.storage])
+        )
+        if cheapest is None or kept is None:
+            return None
+        cost, plan = cheapest
+        energy_in, energy_out = np.stack([battery.energy_columns for battery in buffer.storage], axis=1)
+        stored, stored_without = (
+            (values[energy_in] - values[energy_out]).sum(axis=0)[[start, end]] for values in (planned, plan)
+        )
+        return PlanWithout(kept[0] - cost, float(np.diff(stored)[0]), float(np.diff(stored_without)[0]))
 
     def constraints(self) -> dict[str, dict[str, RowIndices]]:
         """Return all constraints from all elements in the network.

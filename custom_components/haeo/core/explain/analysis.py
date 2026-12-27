@@ -101,8 +101,8 @@ def explain[DeviceName: str, OutputName: str](
     flows = _EnergyFlows(network, participants, named, forecasts, times)
     away = flows.away()
     return PlanExplanation(
-        start=_time(times[period]),
-        end=_time(times[end]),
+        start=moment(times[period]),
+        end=moment(times[end]),
         unit=unit,
         items=_plan(shown, times, period, end, previous, away),
         reasons=(
@@ -202,13 +202,14 @@ def _flowing(device_outputs: Iterable[tuple[str, OutputData]], period: int) -> I
             yield name, float(data.values[period])
 
 
-def _time(timestamp: float) -> datetime:
+def moment(timestamp: float) -> datetime:
+    """Return the time of a period boundary."""
     return datetime.fromtimestamp(timestamp, tz=UTC)
 
 
 def _span(times: Sequence[float], start: int, end: int) -> TimeSpan:
     """Return the time between two boundaries, without an end where the plan ends."""
-    return TimeSpan(_time(times[start]), _time(times[end]) if end < len(times) - 1 else None)
+    return TimeSpan(moment(times[start]), moment(times[end]) if end < len(times) - 1 else None)
 
 
 def _next_stretch(holds: NDArray[np.bool_], start: int) -> tuple[int, int] | None:
@@ -633,7 +634,7 @@ class _EnergyFlows:
             stop = following[0] if following is not None else n_periods
             later = LaterValue(float(values[start]), _span(self._times, start, stop))
         elif abs(self._salvage[name] - value) > PRICE_TOLERANCE:
-            later = LaterValue(self._salvage[name], TimeSpan(_time(self._times[-1]), None))
+            later = LaterValue(self._salvage[name], TimeSpan(moment(self._times[-1]), None))
         return StoredEnergy(self._name(name), value, later)
 
 

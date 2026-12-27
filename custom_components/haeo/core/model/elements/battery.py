@@ -135,6 +135,11 @@ class Battery(NetworkElement[BatteryOutputName]):
         self._above_max = solver.add_variables(n_periods, name=f"{name}.above_max")
 
     @property
+    def energy_columns(self) -> NDArray[np.int32]:
+        """Return the solver columns of the energy in and the energy out, a row of each boundary's for both."""
+        return np.stack([self.energy_in.cols[:, 0], self.energy_out.cols[:, 0]]).astype(np.int32)
+
+    @property
     def charge_floor(self) -> NDArray[np.float64]:
         """Stored energy the battery is held above at each boundary: its min charge, or empty when unset."""
         return np.zeros(self.n_periods + 1) if self.min_charge is None else self.min_charge

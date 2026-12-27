@@ -42,7 +42,7 @@ from custom_components.haeo.core.model.const import OutputType
 from custom_components.haeo.core.model.element import Element, NetworkElement
 from custom_components.haeo.core.model.linear import INF, LinearArray, Rows
 from custom_components.haeo.core.model.output_data import OutputData
-from custom_components.haeo.core.model.reactive import TrackedParam, constraint, cost, output
+from custom_components.haeo.core.model.reactive import TrackedParam, applied_constraint, constraint, cost, output
 from custom_components.haeo.core.model.solver import Solver
 from custom_components.haeo.core.model.util import broadcast_to_sequence
 
@@ -236,6 +236,27 @@ class Buffer(Element[BufferOutputName]):
     def storage_names(self) -> list[str]:
         """Return the names of the batteries that hold the buffer."""
         return [battery.name for battery in self._storage]
+
+    @property
+    def storage(self) -> tuple[Battery, ...]:
+        """Return the batteries that hold the buffer."""
+        return tuple(self._storage)
+
+    @property
+    def shortfall_columns(self) -> NDArray[np.int32]:
+        """Return the solver column of the shortfall at each boundary."""
+        return self._shortfall.cols[:, 0].astype(np.int32)
+
+    def requirement_prices(self) -> NDArray[np.float64]:
+        """Return what one more kWh of the requirement would cost at each boundary, from the last solve.
+
+        It is not zero only where the buffer holds the batteries back.
+        """
+        rows = applied_constraint(self, "buffer_requirement")
+        if rows is None:
+            return np.zeros(self.n_periods + 1)
+        prices: NDArray[np.float64] = self._solver.row_duals()[rows].reshape(-1, self.n_periods + 1).sum(axis=0)
+        return prices
 
     def _layout(self) -> WindowLayout:
         return window_layout(self.periods, self.window)

@@ -16,6 +16,7 @@ class ReasonType(StrEnum):
     ENERGY_FLOW = "energy_flow"
     STORED_ENERGY = "stored_energy"
     LIMIT = "limit"
+    BUFFER_LIMIT = "buffer_limit"
     UNUSED = "unused"
     SHORTFALL = "shortfall"
 
@@ -112,6 +113,25 @@ class Limit:
     value: float
     unit: str | None
     type: Literal[ReasonType.LIMIT] = field(default=ReasonType.LIMIT, init=False)
+
+
+@dataclass(frozen=True, slots=True)
+class BufferLimit:
+    """A buffer that decides what the elements holding it do, and the state of charge it limits them to, in percent.
+
+    ``charged`` and ``discharged`` are how many kWh more the ``storage`` elements
+    charge and discharge until the end of the range than they would without the
+    buffer, less where negative. ``span`` is when they reach the limit, or None
+    when that is in the period.
+    """
+
+    element: str
+    storage: tuple[str, ...]
+    level: float
+    charged: float
+    discharged: float
+    span: TimeSpan | None = None
+    type: Literal[ReasonType.BUFFER_LIMIT] = field(default=ReasonType.BUFFER_LIMIT, init=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -237,4 +257,4 @@ def decimals(unit: str | None) -> int:
     return 1
 
 
-type Reason = EnergyFlow | StoredEnergy | Limit | Unused | Shortfall
+type Reason = EnergyFlow | StoredEnergy | Limit | BufferLimit | Unused | Shortfall

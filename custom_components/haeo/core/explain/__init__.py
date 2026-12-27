@@ -4,9 +4,11 @@ The explanation is typed data, rendered as text from translations.
 """
 
 from .analysis import Decision, Outputs, decision, explain, participant_name
+from .buffers import buffer_limits
 from .render import ExplanationNames, TextFormat, render_plan, render_reasons
 from .revision import PlanInputs, plan_inputs, revision
 from .types import (
+    BufferLimit,
     Difference,
     ElementGroup,
     EnergyFlow,
@@ -28,6 +30,7 @@ from .types import (
 )
 
 __all__ = [
+    "BufferLimit",
     "Decision",
     "Difference",
     "ElementGroup",
@@ -51,6 +54,7 @@ __all__ = [
     "TextFormat",
     "TimeSpan",
     "Unused",
+    "buffer_limits",
     "decision",
     "explain",
     "participant_name",
