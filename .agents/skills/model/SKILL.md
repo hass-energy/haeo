@@ -144,7 +144,7 @@ Degenerate LPs have many optimal solutions; the secondary objective is what stop
     A plan that asks for what the system physically cannot do, such as more power than every source can supply, is impossible; it goes through the failure path rather than slack variables that every feasible solve would pay for.
 
 - An infeasible solve raises `InfeasibleError` at once, since no blend weight can make it feasible.
-    `core/model/infeasibility.py` names the conflicting rows from HiGHS's irreducible infeasible subsystem, and relaxes the model when the network is built with `relax_infeasible`.
+    `core/model/infeasibility.py` names the conflicting rows by solving copies of the model, because highspy holds the GIL during `getIis`, and relaxes the model when the network is built with `relax_infeasible`.
     The relaxed amounts it reports are read from the plan the relaxed solve delivers, not from the relaxation's own values, since the plan can stay inside a widened bound.
 
 - Log solver diagnostics at debug level.

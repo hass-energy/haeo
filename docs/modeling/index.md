@@ -107,7 +107,7 @@ At the default, tie-breaking differences can fall below the tolerance and leave 
 - **Infeasible**: No solution exists that satisfies all constraints simultaneously
 
 Infeasibility does not depend on the objective, so the first infeasible solve ends the search for a blend weight.
-HiGHS then finds an irreducible infeasible subsystem: a smallest set of constraint rows that cannot all hold, which the error names by element, constraint, and period.
+HAEO then finds an irreducible infeasible subsystem: a smallest set of constraint rows that cannot all hold, which the error names by element, constraint, and period.
 
 When the hub relaxes impossible plans, HiGHS instead finds the smallest weighted violation of the constraint rows that makes the model feasible.
 Variable bounds never give way.

@@ -4,7 +4,7 @@ import itertools
 import logging
 from unittest.mock import Mock, patch
 
-from highspy import HighsBasisStatus, HighsIis, HighsModelStatus, HighsStatus
+from highspy import HighsBasisStatus, HighsModelStatus, HighsStatus
 import numpy as np
 import pytest
 
@@ -525,7 +525,7 @@ def test_relaxed_plan_the_solver_still_finds_infeasible_raises_with_the_conflict
 def test_infeasible_network_reports_no_conflicts_when_the_solver_finds_none(monkeypatch: pytest.MonkeyPatch) -> None:
     """When HiGHS cannot name a conflicting subsystem the error still reports the infeasibility."""
     network = _over_demanded_network()
-    monkeypatch.setattr(network._solver, "getIis", lambda: (HighsStatus.kError, HighsIis()))
+    monkeypatch.setattr("custom_components.haeo.core.model.network.conflicting_rows", lambda *_: ())
 
     with pytest.raises(InfeasibleError) as error:
         network.optimize()

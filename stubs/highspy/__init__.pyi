@@ -75,22 +75,12 @@ class HighsLp:
     row_lower_: list[float]
     row_upper_: list[float]
 
-class IisStrategy(IntEnum):
-    kIisStrategyLight = 0
-    kIisStrategyFromRay = 1
-    kIisStrategyFromLp = 2
-    kIisStrategyIrreducible = 4
-    kIisStrategyColPriority = 8
-    kIisStrategyRelaxation = 16
-
-class HighsIis:
-    valid_: bool
-    row_index_: list[int]
-    col_index_: list[int]
-
 class HighsInfo:
     max_dual_infeasibility: float
     simplex_iteration_count: int
+
+class HighsModel: ...
+class HighsOptions: ...
 
 class Highs:
     cbLogging: HighsCallback
@@ -178,7 +168,11 @@ class Highs:
     def getInfo(self) -> HighsInfo: ...
     def getBasis(self) -> HighsBasis: ...
     def getLp(self) -> HighsLp: ...
-    def getIis(self) -> tuple[HighsStatus, HighsIis]: ...
+    def getDualRay(self) -> tuple[HighsStatus, bool, NDArray[np.float64]]: ...
+    def getModel(self) -> HighsModel: ...
+    def passModel(self, model: HighsModel) -> HighsStatus: ...
+    def getOptions(self) -> HighsOptions: ...
+    def passOptions(self, options: HighsOptions) -> HighsStatus: ...
     def feasibilityRelaxation(
         self,
         global_lower_penalty: float,
