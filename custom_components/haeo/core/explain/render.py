@@ -20,6 +20,7 @@ from .types import (
     Limit,
     PlanExplanation,
     PlanItem,
+    PolicyLimit,
     PriceRange,
     Reason,
     Shortfall,
@@ -82,17 +83,17 @@ def render_reasons(explanation: PlanExplanation, names: ExplanationNames, text_f
 def _position(elements: Sequence[str], reason: Reason) -> tuple[int, bool]:
     """Return where a reason comes: at the first element it is about, or after all for one the plan omits.
 
-    A buffer comes before the other reasons about its storage, as it shows only where it decides.
+    A buffer and a policy rule come before the other reasons there, as they show only where they decide.
     """
     match reason:
         case EnergyFlow(sources=sources, destinations=destinations):
             about = (*sources, *destinations)
-        case BufferLimit(storage=storage):
-            about = storage
+        case BufferLimit(storage=named) | PolicyLimit(elements=named):
+            about = named
         case _:
             about = (reason.element,)
     place = min((elements.index(element) for element in about if element in elements), default=len(elements))
-    return place, not isinstance(reason, BufferLimit)
+    return place, not isinstance(reason, BufferLimit | PolicyLimit)
 
 
 class _Text:
@@ -225,6 +226,8 @@ class _Text:
                 return [f"{self._common['explain_limit']} {self._amount(value, unit)}"]
             case BufferLimit():
                 return self._buffer_limit(reason)
+            case PolicyLimit():
+                return self._policy_limit(reason)
             case Unused(energy=energy):
                 return [f"{self._common['explain_unused']} {self._amount(energy, 'kWh')}"]
             case Shortfall(energy=energy):
@@ -254,13 +257,28 @@ class _Text:
     def _buffer_limit(self, buffer: BufferLimit) -> list[str]:
         """Return how much more or less the buffer has its storage charge and discharge, and its limit."""
         details = [
-            f"{self._common[word]} {self._amount(abs(energy), 'kWh')} {self._common[more]}"
+            f"{self._common[word]} {self._more(energy)}"
             for word, energy in (("explain_charging", buffer.charged), ("explain_discharging", buffer.discharged))
             if energy
-            for more in ("explain_more" if energy > 0 else "explain_less",)
         ]
         limit = f"{self._common['explain_limit']} {self._amount(buffer.level, '%')}"
         return [*details, limit if buffer.span is None else f"{self._span(buffer.span)} {limit}"]
+
+    def _policy_limit(self, rule: PolicyLimit) -> list[str]:
+        """Return how much more or less energy flows because of a rule, and the rule's price."""
+        price = f"{self._common['explain_price']} {self._prices(rule.price)}"
+        if rule.span is not None:
+            price = f"{self._span(rule.span)} {price}"
+        if not rule.energy:
+            return [price]
+        # Outputs of different kinds, such as a load's and a battery's, have no word in common
+        words = {self._common.get(f"plan_{output}", "") for output in rule.outputs}
+        word = words.pop() if len(words) == 1 else ""
+        return [f"{word} {self._more(rule.energy)}".lstrip(), price]
+
+    def _more(self, energy: float) -> str:
+        """Return how much more energy, or less where negative."""
+        return f"{self._amount(abs(energy), 'kWh')} {self._common['explain_more' if energy > 0 else 'explain_less']}"
 
     def _price(self, value: float) -> str:
         return f"{self._number(value, 3)} {self._explanation.unit}/kWh"

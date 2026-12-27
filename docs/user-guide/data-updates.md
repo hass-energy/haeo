@@ -127,7 +127,7 @@ The entry covers the time from now until an element starts or stops a flow.
 
 The reasons follow the order of the plan: first all about its first element, then all about the next.
 A flow between two elements shows at the one the plan names first, and reasons about an element the plan does not show come last.
-A buffer comes before the other reasons about its batteries.
+A buffer or a policy rule comes before the other reasons about that element.
 
 - **price**: what a kWh costs where the arrow points, with all losses and [policy prices](../walkthroughs/power-policies.md) on the way.
     Energy from a battery starts at what it is worth there.
@@ -145,6 +145,9 @@ A buffer comes before the other reasons about its batteries.
     It is how much more or less its batteries charge or discharge in the entry's time than without the buffer.
     The limit is the state of charge they should stay above for a reserve, or below for headroom, and the time is when they reach it, if that is later.
     A buffer shows only when its batteries would do something else without it, and with only its limit when they charge the same amount at other times.
+    For a [policy rule](../walkthroughs/power-policies.md), it is how much more or less the rule's **To** elements take, or its **From** elements give when **To** is any element, such as `Battery discharge cost: discharging 2.4 kWh less, price 0.020 €/kWh`.
+    Only the rule that changes the plan's cost most shows, and with only its price when it changes something else, such as what another element does.
+    A rule that has no price in the entry's time shows when it next has one.
 - **charging** and **forecast**: when solar next charges the battery, how much it charges, and all the solar expected in that time.
     Without policies, only the forecast shows when other energy charges the battery too.
     A wrong solar forecast is a common cause of a plan that looks odd, so compare it with what you expect.

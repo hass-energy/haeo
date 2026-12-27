@@ -25,6 +25,8 @@ from custom_components.haeo.core.explain import (
     PlanExplanation,
     PlanInputs,
     PlanItem,
+    PolicyLimit,
+    PriceRange,
     Reason,
 )
 from custom_components.haeo.entities.device import get_or_create_network_device
@@ -89,24 +91,33 @@ async def test_plan_report_is_kept_when_the_decision_changes(
 
 
 @pytest.mark.usefixtures("mock_runtime_data")
-async def test_buffers_are_looked_for_only_in_a_plan_that_is_shown(
+async def test_buffers_and_rules_are_looked_for_only_in_a_plan_that_is_shown(
     hass: HomeAssistant, mock_hub_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
 ) -> None:
-    """A reported plan names the buffer that decides it, and one that is not shown costs no extra solves."""
+    """A reported plan names the buffer and the rule that decide it, and one that is not shown costs no extra solves."""
     freezer.move_to(_START)
     await hass.config.async_set_time_zone("UTC")
     coordinator = HaeoDataUpdateCoordinator(hass, mock_hub_entry)
     reserve = BufferLimit("Backup", ("Battery",), 41.0, 3.6, 0.0)
+    rule = PolicyLimit("Wear", ("Battery",), ("battery_power_discharge",), -2.4, PriceRange(0.02, 0.02))
+    coordinator_module = "custom_components.haeo.coordinator.coordinator"
 
-    with patch("custom_components.haeo.coordinator.coordinator.buffer_limits", return_value=(reserve,)) as limits:
+    with (
+        patch(f"{coordinator_module}.buffer_limits", return_value=(reserve,)) as limits,
+        patch(f"{coordinator_module}.policy_limit", return_value=rule) as rules,
+    ):
         await _report(coordinator, _plan(Flow("grid_power_import", 1.0)))
         await _report(coordinator, _plan(Flow("grid_power_import", 2.0)))
     report = coordinator.take_plan_report()
 
     assert limits.call_count == 1
+    assert rules.call_count == 1
     assert report is not None
     assert report.reasons is not None
-    assert report.reasons["message"] == "Reason [12:00 PM-12:30 PM] Backup: charging 3.6 kWh more, limit 41%"
+    assert report.reasons["message"] == (
+        "Reason [12:00 PM-12:30 PM] Backup: charging 3.6 kWh more, limit 41%"
+        " | Wear: discharging 2.4 kWh less, price 0.020 $/kWh"
+    )
 
 
 @pytest.mark.usefixtures("mock_runtime_data")

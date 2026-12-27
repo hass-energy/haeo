@@ -46,8 +46,8 @@ def buffer_limits(
             name,
             tuple(dict.fromkeys(participant_name(battery, elements) for battery in element.storage_names)),
             float(element.buffer_state_of_charge().values[at]) * 100.0,
-            charged=_more(without.stored, without.stored_without),
-            discharged=_more(-without.stored, -without.stored_without),
+            charged=_more(without.planned, without.otherwise),
+            discharged=_more(-without.planned, -without.otherwise),
             span=None if at == period + 1 else TimeSpan(reached, reached),
         )
 

@@ -182,8 +182,8 @@ def test_plan_stays_as_it_is() -> None:
         without = network.plan_without(buffer, 0, hours)
         assert without is not None
         assert without.saving == pytest.approx(0.3 * hours, abs=1e-4)
-        assert without.stored == pytest.approx(0.0, abs=1e-4)
-        assert without.stored_without == pytest.approx(-1.0 * hours, abs=1e-4)
+        assert without.planned == pytest.approx(0.0, abs=1e-4)
+        assert without.otherwise == pytest.approx(-1.0 * hours, abs=1e-4)
     assert buffer.requirement_prices().tolist() == prices.tolist()
     assert buffer.buffer_energy_available() == stored
 

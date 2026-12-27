@@ -70,6 +70,7 @@ class HighsBasis:
     def valid(self) -> bool: ...
 
 class HighsLp:
+    col_cost_: list[float]
     col_lower_: list[float]
     col_upper_: list[float]
     row_lower_: list[float]

@@ -58,6 +58,7 @@ from custom_components.haeo.core.explain import (
     explain,
     participant_name,
     plan_inputs,
+    policy_limit,
     render_plan,
     render_reasons,
     revision,
@@ -1162,11 +1163,16 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         ) and explanation.end > dt_util.utcnow()
         logged = _PLAN_LOGGER.isEnabledFor(logging.DEBUG)
         if changed or logged:
-            # Solves the model again for each buffer, so only for a plan that is shown
-            buffers = await self.hass.async_add_executor_job(
-                lambda: tuple(buffer_limits(network, forecast_timestamps, explanation))
+            # Solves the model again for each buffer and policy rule, so only for a plan that is shown
+            limits = await self.hass.async_add_executor_job(
+                lambda: (
+                    *buffer_limits(network, forecast_timestamps, explanation),
+                    policy_limit(network, element_outputs, loaded_configs, forecast_timestamps, explanation),
+                )
             )
-            explanation = replace(explanation, reasons=(*explanation.reasons, *buffers))
+            explanation = replace(
+                explanation, reasons=(*explanation.reasons, *(limit for limit in limits if limit is not None))
+            )
         inputs = self._plan_inputs
         if changed:
             inputs = plan_inputs(explanation, element_outputs, loaded_configs, forecast_timestamps)

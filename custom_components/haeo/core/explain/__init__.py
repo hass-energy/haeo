@@ -5,6 +5,7 @@ The explanation is typed data, rendered as text from translations.
 
 from .analysis import Decision, Outputs, decision, explain, participant_name
 from .buffers import buffer_limits
+from .policies import policy_limit
 from .render import ExplanationNames, TextFormat, render_plan, render_reasons
 from .revision import PlanInputs, plan_inputs, revision
 from .types import (
@@ -20,6 +21,7 @@ from .types import (
     Limit,
     PlanExplanation,
     PlanItem,
+    PolicyLimit,
     PriceRange,
     Reason,
     ReasonType,
@@ -46,6 +48,7 @@ __all__ = [
     "PlanExplanation",
     "PlanInputs",
     "PlanItem",
+    "PolicyLimit",
     "PriceRange",
     "Reason",
     "ReasonType",
@@ -59,6 +62,7 @@ __all__ = [
     "explain",
     "participant_name",
     "plan_inputs",
+    "policy_limit",
     "render_plan",
     "render_reasons",
     "revision",

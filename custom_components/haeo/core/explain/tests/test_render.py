@@ -22,6 +22,7 @@ from custom_components.haeo.core.explain import (
     Limit,
     PlanExplanation,
     PlanItem,
+    PolicyLimit,
     PriceRange,
     Reason,
     Shortfall,
@@ -226,6 +227,25 @@ _SOLAR_TO_LOAD = EnergyFlow(("Solar",), ("Battery", "Load"), energy=31.9)
             " | Outage: charging 1.0 kWh more, discharging 2.0 kWh less, limit 39% | Room: limit 90%",
             id="buffers_with_what_they_change",
         ),
+        pytest.param(
+            (
+                PolicyLimit("Wear", ("Battery",), ("battery_power_discharge",), -2.44, PriceRange(0.02, 0.02)),
+                PolicyLimit(
+                    "Storage",
+                    ("Battery", "Car"),
+                    ("battery_power_charge", "ev_power_charge"),
+                    1.0,
+                    PriceRange(-0.01, 0.0),
+                ),
+                PolicyLimit("Mixed", ("Load",), ("load_power", "battery_power_charge"), 1.0, PriceRange(0.1, 0.1)),
+                PolicyLimit("Peak", ("Grid",), ("grid_power_export",), 0.0, PriceRange(0.3, 0.3), _span(10.5, 11.5)),
+            ),
+            "Wear: discharging 2.4 kWh less, price 0.020 €/kWh"
+            " | Storage: charging 1.0 kWh more, price -0.010~0.000 €/kWh"
+            " | Mixed: 1.0 kWh more, price 0.100 €/kWh"
+            " | Peak: [Fri 06:00-07:00] price 0.300 €/kWh",
+            id="rules_with_what_they_change",
+        ),
     ],
 )
 def test_render_reasons(reasons: tuple[Reason, ...], expected: str) -> None:
@@ -236,7 +256,7 @@ def test_render_reasons(reasons: tuple[Reason, ...], expected: str) -> None:
 def test_reasons_follow_the_order_of_the_plan() -> None:
     """All reasons about an element come together where the plan has it, and those about none it has come last.
 
-    A buffer comes before the other reasons about its storage.
+    A buffer and a policy rule come before the other reasons there.
     """
     explanation = _explanation(
         (_DISCHARGING, PlanItem("Grid", (Flow("grid_power_import", 1.0),)), _LOAD),
@@ -248,13 +268,15 @@ def test_reasons_follow_the_order_of_the_plan() -> None:
             EnergyFlow(("Grid",), ("Battery",), extra=PriceRange(0.1, 0.1)),
             StoredEnergy("Battery", 0.2, None),
             BufferLimit("Backup", ("Battery",), 50.0, 0.0, -1.0),
+            PolicyLimit("Import", ("Grid",), ("grid_power_import",), 0.0, PriceRange(0.1, 0.1)),
         ),
     )
 
     assert render_reasons(explanation, _NAMES, _FORMAT) == (
         "Reason [19:30-20:00] Backup: discharging 1.0 kWh less, limit 50% | Battery → Load: price 0.200 €/kWh"
         " | Grid → Battery: +0.100 €/kWh"
-        " | Battery: value 0.200 €/kWh | Grid → Load: price 0.210~0.300 €/kWh | Load: shortfall 1.0 kWh"
+        " | Battery: value 0.200 €/kWh | Import: price 0.100 €/kWh"
+        " | Grid → Load: price 0.210~0.300 €/kWh | Load: shortfall 1.0 kWh"
         " | Inverter: limit 5.0 kW"
     )
 

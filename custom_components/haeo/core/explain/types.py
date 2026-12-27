@@ -17,6 +17,7 @@ class ReasonType(StrEnum):
     STORED_ENERGY = "stored_energy"
     LIMIT = "limit"
     BUFFER_LIMIT = "buffer_limit"
+    POLICY_LIMIT = "policy_limit"
     UNUSED = "unused"
     SHORTFALL = "shortfall"
 
@@ -132,6 +133,26 @@ class BufferLimit:
     discharged: float
     span: TimeSpan | None = None
     type: Literal[ReasonType.BUFFER_LIMIT] = field(default=ReasonType.BUFFER_LIMIT, init=False)
+
+
+@dataclass(frozen=True, slots=True)
+class PolicyLimit:
+    """The policy rule that decides most of what the plan does, and its price per kWh.
+
+    ``elements`` are the ones the rule names. ``energy`` is how many kWh more its
+    targets take until the end of the range than without the rule, or its sources
+    give where it has no targets, and less where negative. ``outputs`` are the
+    power outputs the energy is part of. ``span`` is
+    None for a price in the range, and else when the price holds.
+    """
+
+    element: str
+    elements: tuple[str, ...]
+    outputs: tuple[str, ...]
+    energy: float
+    price: PriceRange
+    span: TimeSpan | None = None
+    type: Literal[ReasonType.POLICY_LIMIT] = field(default=ReasonType.POLICY_LIMIT, init=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -257,4 +278,4 @@ def decimals(unit: str | None) -> int:
     return 1
 
 
-type Reason = EnergyFlow | StoredEnergy | Limit | BufferLimit | Unused | Shortfall
+type Reason = EnergyFlow | StoredEnergy | Limit | BufferLimit | PolicyLimit | Unused | Shortfall
