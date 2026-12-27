@@ -1,9 +1,9 @@
 """Explain and relax a model whose constraints cannot all hold.
 
-When no plan satisfies every constraint, HiGHS can name an irreducible
-infeasible subsystem: a smallest set of rows that conflict on their own.
-It can also find the smallest weighted violation of the rows that makes the
-model feasible, which is how a relaxed plan is found.
+When no plan satisfies every constraint, solving copies of the model finds an
+irreducible infeasible subsystem: a smallest set of rows that conflict on their
+own. HiGHS can also find the smallest weighted violation of the rows that makes
+the model feasible, which is how a relaxed plan is found.
 
 Rows are named here by the element and constraint that own them, and the
 period they cover, so a conflict reads in terms of the network.
@@ -14,10 +14,11 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Final, NamedTuple
 
-from highspy import Highs, HighsStatus, IisStrategy
+from highspy import Highs, HighsModelStatus, HighsStatus
 import numpy as np
 from numpy.typing import NDArray
 
+from .linear import INF
 from .solver import Solver
 from .util.solver_rows import RowIndices
 
@@ -34,8 +35,11 @@ RELAXATION_TOLERANCE: Final = 1e-6
 # Rows named in a message before the rest are counted instead
 MAX_LISTED_ROWS: Final = 10
 
-# Search the whole LP for a subsystem and reduce it until no row can be dropped
-_IIS_STRATEGY: Final = int(IisStrategy.kIisStrategyFromLp) | int(IisStrategy.kIisStrategyIrreducible)
+# Rows with a smaller part than this in the proof that a model is infeasible are not part of the conflict
+_PROOF_TOLERANCE: Final = 1e-9
+
+# The HiGHS simplex strategy that proves a model infeasible
+_DUAL_SIMPLEX: Final = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,17 +117,49 @@ def row_labels(
     return labels
 
 
-def conflicting_rows(solver: Highs, labels: Mapping[int, RowLabel]) -> tuple[RowLabel, ...]:
-    """Return a smallest set of rows that cannot all hold, from a solve that found the model infeasible."""
-    _, previous = solver.getOptionValue("iis_strategy")
-    solver.setOptionValue("iis_strategy", _IIS_STRATEGY)
-    try:
-        status, iis = solver.getIis()
-    finally:
-        solver.setOptionValue("iis_strategy", previous)
-    if status != HighsStatus.kOk or not iis.valid_:
+def conflicting_rows(solver: Solver, labels: Mapping[int, RowLabel]) -> tuple[RowLabel, ...]:
+    """Return a smallest set of rows that cannot all hold, from a solve that found the model infeasible.
+
+    The solver proves a model infeasible with a combination of rows, which is a set
+    that conflicts. Each of them that the rest conflict without is left out, by
+    solving a copy of the model without it. highspy releases the GIL while it
+    solves, unlike in ``getIis``, so the event loop keeps running.
+
+    All solves together take at most the solver's ``time_limit``. The rows found by
+    then still conflict, but some of them may not be needed for it.
+    """
+    copy = Highs()
+    copy.passOptions(solver.getOptions())
+    # HiGHS measures the limit against the copy's total run time, so it covers every solve below
+    copy.setOptionValue("time_limit", solver.time_limit)
+    # Presolve and the primal simplex method find a model infeasible without a proof
+    copy.setOptionValue("presolve", "off")
+    copy.setOptionValue("simplex_strategy", _DUAL_SIMPLEX)
+    copy.passModel(solver.getModel())
+    lp = copy.getLp()
+    n_columns, n_rows = copy.getNumCol(), copy.getNumRow()
+    lower, upper = np.asarray(lp.row_lower_, dtype=np.float64), np.asarray(lp.row_upper_, dtype=np.float64)
+    copy.changeColsCost(n_columns, np.arange(n_columns, dtype=np.int32), np.zeros(n_columns))
+    every_row = np.arange(n_rows, dtype=np.int32)
+
+    def conflict_among(rows: NDArray[np.int32]) -> NDArray[np.int32] | None:
+        """Return rows that conflict on their own, or None when no conflict is found among ``rows``."""
+        low, high = np.full(n_rows, -INF), np.full(n_rows, INF)
+        low[rows], high[rows] = lower[rows], upper[rows]
+        copy.changeRowsBounds(n_rows, every_row, low, high)
+        copy.run()
+        if copy.getModelStatus() != HighsModelStatus.kInfeasible:
+            return None
+        _, proven, ray = copy.getDualRay()
+        return rows[np.abs(np.asarray(ray)[rows]) > _PROOF_TOLERANCE] if proven else rows
+
+    conflict = conflict_among(every_row)
+    if conflict is None:
         return ()
-    return tuple(labels[row] for row in iis.row_index_)
+    for row in conflict.tolist():
+        if row in conflict and (smaller := conflict_among(conflict[conflict != row])) is not None:
+            conflict = smaller
+    return tuple(labels[row] for row in conflict.tolist())
 
 
 class RelaxedRows(NamedTuple):
