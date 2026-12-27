@@ -251,6 +251,11 @@ The template is made from what the user marks in the form's timeline, whose sect
 A template that fails, or gives something that is not a time or a number, is an error that names the box and the item.
 [`core/data/loader/sources_report.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/data/loader/sources_report.py) describes the errors and warnings of a set of sources for the config flow, from the same readings and the same combining step, so the form shows what the loader will do.
 
+When a sensor is chosen in the form, [`core/data/loader/source_settings.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/data/loader/source_settings.py) finds how to read it from what its lists hold.
+It knows no integration: the times are the names whose values are times, and the value is the one that agrees with the sensor's own state.
+What does not follow from the data is left out for the user to fill in, never guessed.
+The formats of real integrations are only in its tests.
+
 ### Parser design
 
 Each parser module has a `Parser` class with two static methods:

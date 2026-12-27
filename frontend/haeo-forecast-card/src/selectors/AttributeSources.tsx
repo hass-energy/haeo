@@ -65,7 +65,7 @@ export function AttributeSources(props: AttributeSourcesProps): JSX.Element {
       }}
     >
       <Icon path={mdiPlus} />
-      {t(entries.length === 0 ? "input.options.build_from_sensors" : "input.options.add_source")}
+      {t(entries.length === 0 ? "input.options.configure_data" : "input.options.add_source")}
     </button>
   );
   return (

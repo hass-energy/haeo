@@ -5,10 +5,12 @@ import {
   firstItemTemplate,
   itemNames,
   itemText,
-  nameExpression,
+  nameTemplate,
   pickedName,
   publishedKinds,
   publishedTemplate,
+  renamed,
+  usedName,
 } from "./item-template";
 
 describe("firstItem", () => {
@@ -45,7 +47,7 @@ describe("itemNames", () => {
   });
 });
 
-describe("nameExpression", () => {
+describe("nameTemplate", () => {
   it.each([
     ["price", "value.price"],
     ["price-low", 'value["price-low"]'],
@@ -54,7 +56,7 @@ describe("nameExpression", () => {
     ["values", 'value["values"]'],
     ["items", 'value["items"]'],
   ])("reads %s", (name, expected) => {
-    expect(nameExpression(name)).toBe(expected);
+    expect(nameTemplate(name)).toBe(`{{ ${expected} }}`);
   });
 });
 
@@ -74,6 +76,45 @@ describe("pickedName", () => {
     ["{{ value.items }}"],
   ])("has none for %s", (template) => {
     expect(pickedName(template)).toBeNull();
+  });
+});
+
+describe("the name a calculation uses", () => {
+  it.each([
+    ["{{ value.price }}", "price", "{{ value.cost }}"],
+    ["{{ (value.price + 0.1) * 1.21 }}", "price", "{{ (value.cost + 0.1) * 1.21 }}"],
+    [
+      "{{ value.price|round(2) if value.price > 0 else 0 }}",
+      "price",
+      "{{ value.cost|round(2) if value.cost > 0 else 0 }}",
+    ],
+    ["{{ value.value * 2 }}", "value", "{{ value.cost * 2 }}"],
+    [
+      `{{ value["a price"] + my.value + states('sensor.value') | float }}`,
+      "a price",
+      `{{ value.cost + my.value + states('sensor.value') | float }}`,
+    ],
+    ["{{ value['price'] * 2 }}", "price", "{{ value.cost * 2 }}"],
+  ])("is found in %s and can be another", (template, name, expected) => {
+    expect(usedName(template)).toBe(name);
+    expect(renamed(template, "cost")).toBe(expected);
+  });
+
+  it("keeps a new name as it is", () => {
+    expect(renamed("{{ value.price * 2 }}", "a $& b")).toBe('{{ value["a $& b"] * 2 }}');
+  });
+
+  it.each([
+    [undefined],
+    ["{{ 1 }}"],
+    ["{{ value }}"],
+    ["{{ value.low + value.high }}"],
+    ["{{ value.price.amount * 2 }}"],
+    ["{{ value.price[0] }}"],
+    ["{{ value.get('price') }}"],
+    ["{{ value.price * (value | length) }}"],
+  ])("is not one for %s", (template) => {
+    expect(usedName(template)).toBeNull();
   });
 });
 

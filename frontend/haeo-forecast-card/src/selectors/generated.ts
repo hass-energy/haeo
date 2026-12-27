@@ -266,8 +266,14 @@ export interface SelectorStrings {
   "input.options.sensor_or_value": never;
   "input.options.current_value": "value";
   "input.options.edit": "name";
-  "input.options.empty_list": never;
   "input.options.empty_now": never;
+  "input.options.filled_all": never;
+  "input.options.filled_no_data": never;
+  "input.options.filled_no_value": never;
+  "input.options.filled_nothing": never;
+  "input.options.filled_unclear": never;
+  "input.options.more_lists": never;
+  "input.options.result": never;
   "input.options.enter_value": "label";
   "input.options.fixed": never;
   "input.options.fixed_value": "value";
@@ -278,7 +284,6 @@ export interface SelectorStrings {
   "input.options.interpolation_previous": never;
   "input.options.horizon_changes": never;
   "input.options.horizon_stops": never;
-  "input.options.item": "item";
   "input.options.error_source_empty": "attribute";
   "input.options.error_source_end_before_time": "item";
   "input.options.error_source_not_a_list": "attribute";
@@ -293,7 +298,7 @@ export interface SelectorStrings {
   "input.options.error_negative_input_value": "value";
   "input.options.error_no_base": never;
   "input.options.error_preview": "error";
-  "input.options.build_from_sensors": never;
+  "input.options.configure_data": never;
   "input.options.off": never;
   "input.options.on": never;
   "input.options.preview": "hours" | "max" | "min" | "now";
@@ -335,8 +340,8 @@ export interface SelectorStrings {
   "input.options.steps_then": "step" | "steps";
   "input.options.steps_varied": never;
   "input.options.template": never;
+  "input.options.template_hint": "button";
   "input.options.template_fails": "error";
-  "input.options.template_gives": "result";
   "input.options.use_append": never;
   "input.options.use_average": never;
   "input.options.use_base": never;
@@ -355,6 +360,7 @@ export interface SelectorStrings {
   "input.options.warning_hole": "spans";
   "input.options.warning_never_meets": "base";
   "input.options.warning_no_end": "time";
+  "input.options.warning_no_tomorrow": "attribute";
   "input.options.warning_overlap": "base" | "spans";
   "input.options.warning_past": "time";
   "policy_rules.options.add_endpoint": "end";

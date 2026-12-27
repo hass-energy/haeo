@@ -170,7 +170,7 @@ The element reports each value in the form HAEO stores, so the flow saves what i
 | A fixed value | `{"type": "constant", "value": ...}` |
 | Nothing       | `{"type": "none"}`                   |
 
-Entities built from sensors' attributes have an `attributes` key beside `value`, which holds how each sensor is read; `EntityValue` in [`core/schema/entity_value.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/schema/entity_value.py) defines it.
+Entities whose data is configured have an `attributes` key beside `value`, which holds how each sensor is read; `EntityValue` in [`core/schema/entity_value.py`](https://github.com/hass-energy/haeo/blob/main/custom_components/haeo/core/schema/entity_value.py) defines it.
 
 The selector config lists the kinds a field accepts, whether its fixed value is a number or on/off, the number's limits and unit (taken from the field's number entity), and the entities it offers.
 A field offers the entities in its domains, or only the compatible ones that `build_inclusion_map()` lists for a field with a unit, a calendar, or a meter.
@@ -202,13 +202,16 @@ An existing element's field opens with what it stores, and `{"type": "none"}` wh
 The element's labels live in `en.json` under `selector.input.options`.
 It reads them with `hass.localize` and fills their placeholders itself, and `InputSelector.translation_strings()` lists each label with those placeholders so the translation tests check them.
 
-### Building from sensors
+### Configure data
 
-A field whose hint sets `builds_from_sensors` shows a **Build from sensors** button beside its search while it is empty.
+A field whose hint sets `configures_data` shows a **Configure data** button beside its search while it is empty.
 `AttributeSources` replaces the field's chips with one line per source, and `SourceDialog` holds one source's settings, using Home Assistant's own selectors for the sensor, templates, and choices.
 `ItemBox` offers the names of the first item for the time, end, and value, and stores the picked name as a template, so the integration only knows templates.
 For a template of the user's own, it shows what Home Assistant's `render_template` command gives for the first item.
 Both ask the `haeo/sources_preview` websocket command for a report on the sources, which gives the values read, the errors, and the warnings.
+The dialog offers the sensors that the `haeo/source_sensors` command says an input may read.
+When a sensor is chosen, it asks the `haeo/source_settings` command how to read it, and fills in what it finds.
+A list for tomorrow is empty until its data arrives, so `missingTomorrow()` in [`source-settings.ts`](https://github.com/hass-energy/haeo/blob/main/frontend/haeo-forecast-card/src/selectors/source-settings.ts) tells it by its name, both to choose it with the one for today and to warn when it is not chosen.
 An error disables the dialog's save button, and `ElementSubentryFlow` refuses one on submit too, except a sensor that only has no reading now.
 [Attribute sources](data-loading.md#attribute-sources) describes how the values are read.
 

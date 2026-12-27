@@ -1,5 +1,5 @@
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 import { useSourcesReport } from "./sources-report";
 import type { SourceReport, Sources, SourcesConfig, Span } from "./sources-report";
@@ -9,14 +9,29 @@ import { SeriesGraph } from "./SeriesGraph";
 import { HaDialog, HaExpansionPanel, HaSelector } from "./ha-elements";
 import { ItemBox } from "./ItemBox";
 import { SourceType } from "./SourceType";
-import { firstItem, firstItemTemplate, itemNames, itemText, pickedName } from "./item-template";
+import { firstItem, firstItemTemplate, itemNames, itemText, pickedName, renamed } from "./item-template";
+import { calculation, fetchSensors, fetchSettings, filledIn, missingTomorrow, readableLists } from "./source-settings";
+import type { Draft, SourceSettings } from "./source-settings";
 import { SourceMessages } from "./SourceMessages";
 import type { SelectorHass, SourceAttributes, Translate } from "./types";
 
 const MODES = ["linear", "previous", "next", "nearest"] as const;
 
-/** What is filled in so far. */
-type Draft = Partial<SourceAttributes>;
+/** How the message about what was filled in for a sensor looks. */
+const FILLED = {
+  all: "success",
+  no_value: "warning",
+  unclear: "warning",
+  no_data: "warning",
+  nothing: "error",
+} as const;
+
+/** What was filled in for a sensor that was chosen. */
+interface Filled {
+  kind: keyof typeof FILLED;
+  /** The attributes that can be added to the one that was chosen. */
+  more: readonly string[];
+}
 
 /** Whether every box that says how to read the values is filled in, besides the end, which can be left empty. */
 function hasValues({ attribute = [], time = "", value = "", unit = "", interpolation = "" }: Draft): boolean {
@@ -43,17 +58,19 @@ function withChosen(options: string[], chosen: readonly string[] = []): string[]
   return [...new Set([...options, ...chosen])];
 }
 
-/** The attributes to read, next to each other, which Home Assistant's own list of checkboxes cannot do. */
+/** The attributes to read, each with whether it is empty now. */
 function AttributeChoice(props: {
   label: string;
   names: string[];
   /** The ones without an item now, which may get them later. */
   empty: readonly string[];
+  /** The ones to point at, which can be added to the one that was filled in. */
+  more: readonly string[];
   t: Translate;
   chosen: readonly string[];
   onChange: (chosen: string[]) => void;
 }): JSX.Element {
-  const { label, names, empty, t, chosen, onChange } = props;
+  const { label, names, empty, more, t, chosen, onChange } = props;
   return (
     <fieldset class="attributes">
       <legend>{label}</legend>
@@ -70,7 +87,7 @@ function AttributeChoice(props: {
           {empty.includes(name) && <span class="attribute-empty">{t("input.options.empty_now")}</span>}
         </label>
       ))}
-      {empty.length > 0 && <div class="source-item">{t("input.options.empty_list")}</div>}
+      {more.some((name) => !chosen.includes(name)) && <div class="source-item">{t("input.options.more_lists")}</div>}
     </fieldset>
   );
 }
@@ -114,6 +131,22 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
     ...(alone ? { use_as: "base" } : {}),
   });
 
+  // The sensors that can be read, or every one until they are known
+  const [readable, setReadable] = useState<string[] | null>(null);
+  const callWS = hass?.callWS;
+  useEffect(() => {
+    if (callWS !== undefined) {
+      fetchSensors(callWS, config).then(setReadable, () => undefined);
+    }
+  }, [callWS, config.preview.output_type]);
+
+  // The sensor that is looked at, while the dialog still shows the one before it
+  const [choosing, setChoosing] = useState<string | null>(null);
+  const latest = useRef<string>();
+  const [filled, setFilled] = useState<Filled | null>(null);
+  // The user's calculation, until the name of the value it needs is known
+  const [waiting, setWaiting] = useState<string>();
+
   const source = entityId === "" ? null : completeSource(draft);
   // The source in its place among the others, as saving would leave them
   // or by itself while its role among them is not chosen
@@ -122,16 +155,21 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
     read === null ? {} : source === null ? { [entityId]: read } : replaceSource(sources, editing, entityId, source);
   const { report, error, current } = useSourcesReport(hass, config, drafted);
   const described = read === null ? undefined : report?.sources[entityId];
+  const calculates = calculation(draft.value);
   const before = read === null ? others : appliedBefore(drafted, entityId);
   const kinds = report?.kinds[entityId];
   const isPrice = config.preview.output_type === "price";
   const marked = !isPrice || draft.published !== "";
-  const ready = marked && source !== null && current && described !== undefined && described.error === undefined;
+  const ready =
+    choosing === null &&
+    marked &&
+    source !== null &&
+    current &&
+    described !== undefined &&
+    described.error === undefined;
 
   const attributes = hass?.states[entityId]?.attributes ?? {};
-  const lists = Object.keys(attributes).filter(
-    (name) => typeof attributes[name] === "object" && attributes[name] !== null
-  );
+  const lists = readableLists(attributes);
   // While the chosen lists are empty, another of the sensor's lists shows what their items will have
   const chosen = draft.attribute ?? [];
   const listed =
@@ -139,6 +177,48 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
     (chosen.length === 0 ? undefined : lists.find((name) => itemNames(firstItem(attributes[name])).length > 0));
   const item = listed === undefined ? undefined : firstItem(attributes[listed]);
   const names = itemNames(item);
+
+  const choose = async (chosenId: string): Promise<void> => {
+    latest.current = chosenId;
+    // Without an answer, the settings stay as they are
+    let settings: SourceSettings = { keeps: true, found: null };
+    if (chosenId !== "" && callWS !== undefined) {
+      setChoosing(chosenId);
+      const now = completeSource({ ...draft, use_as: draft.use_as ?? "base", published: "" });
+      settings = await fetchSettings(callWS, config, chosenId, now).catch(() => settings);
+    }
+    if (latest.current === chosenId) {
+      const { keeps, found } = settings;
+      const kept = calculates ?? waiting;
+      const itsAttributes = hass?.states[chosenId]?.attributes ?? {};
+      const itsLists = readableLists(itsAttributes);
+      const hasItems = itsLists.some((name) => firstItem(itsAttributes[name]) !== undefined);
+      const hasNoData = itsLists.length > 0 || ["unavailable", "unknown"].includes(hass?.states[chosenId]?.state ?? "");
+      setChoosing(null);
+      setEntityId(chosenId);
+      // Another sensor has other kinds of prices
+      setDraft((old) => (keeps ? { ...old, published: "" } : filledIn(old, found, kept, itsAttributes)));
+      if (!keeps) {
+        setWaiting(found?.value === undefined ? kept : undefined);
+      }
+      setFilled(
+        keeps
+          ? null
+          : found === null
+            ? { kind: hasItems ? "unclear" : hasNoData ? "no_data" : "nothing", more: [] }
+            : { kind: found.value === undefined ? "no_value" : "all", more: found.more }
+      );
+    }
+  };
+  /** Fill in a template. A name that is picked for the value goes in the calculation that waits for it. */
+  const change = (key: "time" | "end" | "value", template: string | undefined): void => {
+    const name = pickedName(template);
+    const calculated = key === "value" && waiting !== undefined && name !== null ? renamed(waiting, name) : template;
+    if (key === "value") {
+      setWaiting(undefined);
+    }
+    setDraft((old) => ({ ...old, [key]: calculated }) as Draft);
+  };
 
   const box = <Key extends keyof SourceAttributes>(
     key: Key,
@@ -157,7 +237,7 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
       }
     />
   );
-  const itemBox = (key: "time" | "end" | "value", label: string, unit = ""): JSX.Element => (
+  const itemBox = (key: "time" | "end" | "value", label: string, unit = "", hint = ""): JSX.Element => (
     <ItemBox
       // Another sensor's items have other names
       key={`${key} ${entityId}`}
@@ -173,8 +253,9 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
           : (template) => firstItemTemplate(entityId, listed, !Array.isArray(attributes[listed]), template)
       }
       unit={unit}
+      hint={hint}
       showError={read === null}
-      onChange={(template) => setDraft((old) => ({ ...old, [key]: template }) as Draft)}
+      onChange={(template) => change(key, template)}
     />
   );
   const dropdown = (options: unknown[]): Record<string, unknown> => ({ select: { options, mode: "dropdown" } });
@@ -189,6 +270,16 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
       setOpen(true);
     }
   }, [needsValues]);
+  const noTomorrow = missingTomorrow(attributes, chosen);
+  const offered = withChosen(
+    Object.keys(attributes).filter((name) => [...lists, ...chosen, ...noTomorrow].includes(name)),
+    chosen
+  );
+  const tomorrowWarning = noTomorrow.length > 0 && (
+    <div class="message warning" role="status">
+      {t("input.options.warning_no_tomorrow", { attribute: noTomorrow.join(", ") })}
+    </div>
+  );
   const nameOf = (template = ""): string =>
     names.find((name) => name.template === template)?.name ??
     pickedName(template) ??
@@ -202,7 +293,7 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
 
   return (
     <HaDialog
-      title={editing === null ? t("input.options.add_source") : text.name(editing)}
+      title={editing === null ? t("input.options.add_source") : text.name(entityId === "" ? editing : entityId)}
       onClose={onClose}
       actions={
         <>
@@ -230,15 +321,17 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
             <HaSelector
               hass={hass}
               selector={{
-                entity: { filter: [{ domain: "sensor" }], exclude_entities: [...others, ...ownEntities(hass)] },
+                entity: {
+                  filter: [{ domain: "sensor" }],
+                  exclude_entities: [...others, ...ownEntities(hass)],
+                  ...(readable === null
+                    ? {}
+                    : { include_entities: withChosen(readable, entityId === "" ? [] : [entityId]) }),
+                },
               }}
               label={t("input.options.source_sensor")}
-              value={entityId}
-              onChange={(value) => {
-                setEntityId(typeof value === "string" ? value : "");
-                // Another sensor has other kinds of prices
-                setDraft((old) => ({ ...old, published: "" }));
-              }}
+              value={choosing ?? entityId}
+              onChange={(value) => void choose(typeof value === "string" ? value : "")}
             />
             {asksUse &&
               box(
@@ -251,6 +344,11 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
             <div class="helper source-about">{text.use(draft.use_as, described, before)}</div>
           )}
         </div>
+        {entityId !== "" && filled !== null && (filled.kind === "all" || draft.value === undefined) && (
+          <div class={`message ${FILLED[filled.kind]}`} role="status">
+            {t(`input.options.filled_${filled.kind}`)}
+          </div>
+        )}
         {entityId !== "" && (
           <>
             <HaExpansionPanel
@@ -263,17 +361,24 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
               <div class="source-values">
                 <AttributeChoice
                   label={t("input.options.source_attribute")}
-                  names={withChosen(lists, draft.attribute)}
-                  empty={lists.filter((name) => firstItem(attributes[name]) === undefined)}
+                  names={offered}
+                  empty={offered.filter((name) => name in attributes && firstItem(attributes[name]) === undefined)}
+                  more={(filled?.more ?? []).filter((name) => !noTomorrow.includes(name))}
                   t={t}
                   chosen={chosen}
                   onChange={(attribute) => setDraft((old) => ({ ...old, attribute }))}
                 />
+                {open && tomorrowWarning}
                 <div class="source-row">
                   {itemBox("time", t("input.options.source_time"))}
                   {itemBox("end", t("input.options.source_end"))}
                 </div>
-                {itemBox("value", t("input.options.source_value"), draft.unit)}
+                {itemBox(
+                  "value",
+                  t("input.options.source_value"),
+                  draft.unit,
+                  t("input.options.template_hint", { button: "{}" })
+                )}
                 <div class="source-row">
                   {box(
                     "unit",
@@ -289,6 +394,8 @@ export function SourceDialog(props: SourceDialogProps): JSX.Element {
                 </div>
               </div>
             </HaExpansionPanel>
+            {/* A warning is never folded away */}
+            {!open && tomorrowWarning}
             {isPrice && (kinds !== undefined || draft.published !== "") && (
               <SourceType
                 // Other kinds are marked anew, as far as they were not

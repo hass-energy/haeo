@@ -37,7 +37,7 @@ class SolarConfigSchema(ConnectedCommonConfig):
                     direction="+",
                     time_series=True,
                     sets_horizon=True,
-                    builds_from_sensors=True,
+                    configures_data=True,
                 ),
             }
         ),

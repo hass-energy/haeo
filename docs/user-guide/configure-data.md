@@ -1,4 +1,4 @@
-# Build from sensors
+# Configure data
 
 A price or solar forecast field can take its values from any sensor that lists them in an attribute, also when HAEO does not recognize the sensor's format.
 You say which attribute holds the list and how to read the time and the value of one item, right in the field.
@@ -9,7 +9,7 @@ It works in the fields for the grid's import and export price and the solar fore
 ## When to use it
 
 If HAEO [already reads your sensor](forecasts-and-sensors.md#supported-forecast-formats) and you want its values as they are, choose the sensor in the field.
-Choose **Build from sensors** when you want to:
+Choose **Configure data** when you want to:
 
 - read a sensor in a format HAEO does not recognize
 - calculate with the values, such as adding a fee and VAT to a market price
@@ -18,12 +18,13 @@ Choose **Build from sensors** when you want to:
 
 ## Add a source
 
-1. Click **Build from sensors** at the right end of an empty price or solar forecast field.
+1. Click **Configure data** at the right end of an empty price or solar forecast field.
     A field that already has values does not show the button; remove them first.
 2. Choose the **Sensor**.
     Any sensor will do, whatever its unit.
     HAEO's own sensors are left out, because they are calculated from your fields.
-3. Fill in the other boxes, described below.
+3. Check the other boxes, described below.
+    HAEO [fills in what it finds](#what-haeo-fills-in), and you choose the rest.
     Most sensors need no template: you pick the names of the time and the value from a list.
     The boxes that say how to read the values are under **Values**, which you can close once they are filled in.
     When you open a source again they are closed, with a line that says what you chose.
@@ -34,6 +35,7 @@ Choose **Build from sensors** when you want to:
 The boxes are:
 
 - **Attribute**: The attribute that holds the list.
+    Attributes with only numbers are left out, because they do not say when each number counts.
     Choose more than one to join lists, such as one for today and one for tomorrow.
     A list can be empty now, such as tomorrow's prices before they are published.
     Choose it anyway: its values join as soon as the sensor has them.
@@ -54,16 +56,45 @@ Next to each name is what the first item has there, such as `start (2026-12-23T0
 While the lists you chose are empty, the names come from another list of the sensor.
 When the attribute is a table of values by time instead of a list, the names are `time` and `value`.
 
+### What HAEO fills in
+
+HAEO knows no sensor by name.
+It offers the sensors whose unit fits and that have a list with times.
+A sensor without a unit is offered for its list alone, and one that has no data now for its unit alone.
+
+When you choose a sensor, it looks for a list whose items have a time, and for the value that matches the sensor's own state.
+For a price that is the price now, or the first price when the list starts later.
+For solar it is the energy of the whole list.
+
+A message under the sensor says how that went:
+
+- **Green**: Everything is prefilled.
+    Check the values and the graph before you save.
+- **Orange**: The value is left to you, because none matches the state or more than one does.
+    When HAEO cannot find the times either, every box is left to you.
+    When the sensor has no data now, try again when it does.
+- **Red**: The sensor has no list, so it cannot be used here.
+
+HAEO chooses one list.
+When that list has "today" in its name, the one with the same name for "tomorrow" is chosen too, also while it is still empty.
+A warning says so when it is not chosen, because tomorrow's values would then be missing.
+When the sensor has other lists with the same names at other times, a line under **Attribute** says so, and you choose whether to add them.
+
+The same happens when you choose another sensor for a source you already have.
+When your settings also read the new sensor, they stay as they are.
+Otherwise the boxes are filled in again, and a calculation with one value is kept, with the new sensor's name in it.
+For a price you mark the **Source type** again.
+
 ## Calculate with a template
 
 To calculate with a value, such as adding a fee, click the `{ }` button next to the box.
-The template starts as the name you had picked, and below it you see what it gives for the first item, or why it fails.
+The template starts as the name you had picked.
+Below it you see the first item as `value`, and under **Result** what the sensor has and what your template makes of it, or why it fails.
 The same button, now with a list icon, goes back to picking a value.
 While the dialog is open it remembers your template, so you can switch back and forth.
 Only the one you see is saved.
 
 It is a [Home Assistant template](https://www.home-assistant.io/docs/configuration/templating/), in which `value` is one item of the list.
-Click one of the names below the editor to put it where the cursor is.
 Entity names are completed while you type them.
 
 Your own helpers and template sensors work in two ways:

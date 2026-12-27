@@ -70,7 +70,7 @@ class InputFieldInfo[T: (NumberEntityDescription, SwitchEntityDescription)]:
         source_field: For an input fed by another config field, that field's name
         meter: When set, the field reads meters, so it only offers sensors whose
             recorded statistics keep a running total
-        builds_from_sensors: Whether the field's time series can be built from the
+        configures_data: Whether the field's time series can be built from the
             attributes of any sensors
 
     Note:
@@ -93,7 +93,7 @@ class InputFieldInfo[T: (NumberEntityDescription, SwitchEntityDescription)]:
     outputs: "Mapping[str, AnyInputFieldInfo] | None" = None
     source_field: str | None = None
     meter: MeterFieldHint | None = None
-    builds_from_sensors: bool = False
+    configures_data: bool = False
 
 
 # Union of the two concrete field-info instantiations; use when handling

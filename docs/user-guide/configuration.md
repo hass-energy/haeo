@@ -162,7 +162,7 @@ Most elements are configured in a single step where you enter:
 
 #### Input fields
 
-Each input field takes a fixed value, one or more entities, values built from sensors, or nothing.
+Each input field takes a fixed value, one or more entities, data you configure, or nothing.
 Type into the field and pick from the list below it:
 
 - **Fixed value**: Type a number, and the list's first row offers it with the field's unit.
@@ -177,9 +177,9 @@ Type into the field and pick from the list below it:
     A forecast field takes both kinds, such as a consumption forecast and the live consumption sensor.
     Each entity becomes a chip with the same readout, and HAEO [combines them](forecasts-and-sensors.md#multiple-sensors).
     Below the chips of a forecast field, a small plot shows what they combine to over the planning horizon, as HAEO will read them: the value for now on the left, then the combined forecast, with a line at each midnight.
-- **Build from sensors**: The button at the right end of an empty import price, export price, or solar forecast.
+- **Configure data**: The button at the right end of an empty import price, export price, or solar forecast.
     It takes the values from any sensor's attribute, calculated and combined as you say.
-    See [build from sensors](build-from-sensors.md).
+    See [configure data](configure-data.md).
 - **Nothing**: Remove a field's chips with **×**, or Backspace in the empty field, for an optional field you don't need, such as an export limit.
     HAEO leaves that field out of the optimization.
 

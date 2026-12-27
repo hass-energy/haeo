@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import { HaSelector } from "./ha-elements";
 import { Icon } from "./icons";
-import { nameExpression, pickedName } from "./item-template";
+import { pickedName, usedName } from "./item-template";
 import type { ItemName } from "./item-template";
 import type { SelectorHass, Translate } from "./types";
 
@@ -63,26 +63,6 @@ function useRendered(hass: SelectorHass | null, template: string | null): Render
   return template !== null && rendered?.template === template ? rendered.answer : null;
 }
 
-/** The part of Home Assistant's template editor that puts text where the cursor is. */
-interface CodeEditor extends Element {
-  codemirror?: {
-    state: { replaceSelection: (text: string) => unknown };
-    dispatch: (change: unknown) => void;
-    focus: () => void;
-  };
-}
-
-/** Find the editor inside Home Assistant's selector, however deep the selector nests it. */
-function editorIn(root: ParentNode | null | undefined): CodeEditor["codemirror"] {
-  for (const element of Array.from(root?.querySelectorAll<CodeEditor>("*") ?? [])) {
-    const editor = element.codemirror ?? editorIn(element.shadowRoot);
-    if (editor !== undefined) {
-      return editor;
-    }
-  }
-  return undefined;
-}
-
 export interface ItemBoxProps {
   hass: SelectorHass | null;
   t: Translate;
@@ -96,6 +76,8 @@ export interface ItemBoxProps {
   forFirstItem: ((template: string) => string) | null;
   /** The unit of what it gives. */
   unit?: string;
+  /** What to say while a name is picked. */
+  hint?: string;
   /** Whether to say why the template fails, which the dialog does itself once every box is filled in. */
   showError: boolean;
   onChange: (template: string | undefined) => void;
@@ -107,8 +89,7 @@ export interface ItemBoxProps {
  * Either is kept as a template, so picking a name is only a shorter way to write one.
  */
 export function ItemBox(props: ItemBoxProps): JSX.Element {
-  const { hass, t, label, names, item, template, forFirstItem, unit = "", showError, onChange } = props;
-  const box = useRef<HTMLDivElement>(null);
+  const { hass, t, label, names, item, template, forFirstItem, unit = "", hint = "", showError, onChange } = props;
   const [writing, setWriting] = useState(false);
   // The template and the name to come back to after switching between the two
   const lastWritten = useRef<string>();
@@ -143,22 +124,11 @@ export function ItemBox(props: ItemBoxProps): JSX.Element {
       onChange(lastWritten.current);
     }
   };
-  const insert = (name: string): void => {
-    const expression = nameExpression(name);
-    const editor = editorIn(box.current);
-    if (template === undefined || template.trim() === "") {
-      onChange(`{{ ${expression} }}`);
-    } else if (editor === undefined) {
-      onChange(`${template}{{ ${expression} }}`);
-    } else {
-      editor.dispatch(editor.state.replaceSelection(expression));
-      editor.focus();
-    }
-  };
-
+  // What the sensor has itself, when the template calculates with one of its values
+  const before = names.find(({ name }) => name === usedName(template))?.example;
   const switchLabel = t(usesTemplate ? "input.options.pick_value" : "input.options.template");
   return (
-    <div class="item-box" ref={box}>
+    <div class="item-box">
       {usesTemplate && <div class="item-label">{label}</div>}
       <div class="item-field">
         {usesTemplate ? (
@@ -194,28 +164,22 @@ export function ItemBox(props: ItemBoxProps): JSX.Element {
           <Icon path={usesTemplate ? mdiFormatListBulleted : mdiCodeBraces} />
         </button>
       </div>
+      {!usesTemplate && hint !== "" && <div class="helper item-hint">{hint}</div>}
       {usesTemplate && (
         <>
-          {names.length > 0 && (
-            <div class="item-names">
-              {names.map(({ name }) => (
-                <button
-                  key={name}
-                  type="button"
-                  class="item-name"
-                  // Keeps the cursor in the editor
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => insert(name)}
-                >
-                  {nameExpression(name)}
-                </button>
-              ))}
-            </div>
-          )}
-          {item !== "" && <div class="source-item">{t("input.options.item", { item })}</div>}
-          {rendered !== null && "result" in rendered && (
-            <div class="item-result" role="status">
-              {t("input.options.template_gives", { result: `${rendered.result} ${unit}`.trim() })}
+          {item !== "" && (
+            <div class="item-lines">
+              <code>value</code>
+              <code>{item}</code>
+              {/* A template that is only a name gives what the item above has */}
+              {pickedName(template) === null && rendered !== null && "result" in rendered && (
+                <>
+                  <span>{t("input.options.result")}</span>
+                  <span role="status">
+                    {[...(before === undefined ? [] : [before, "→"]), rendered.result, unit].join(" ").trim()}
+                  </span>
+                </>
+              )}
             </div>
           )}
           {showError && rendered !== null && "error" in rendered && (

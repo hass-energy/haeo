@@ -72,7 +72,7 @@ POWER = InputFieldInfo(
     output_type=OutputType.POWER,
     defaults=InputFieldDefaults(mode="value", value=50.0),
 )
-BUILT_POWER = replace(POWER, time_series=True, builds_from_sensors=True)
+CONFIGURED_POWER = replace(POWER, time_series=True, configures_data=True)
 PRICE = InputFieldInfo(
     field_name="price",
     entity_description=NumberEntityDescription(key="price"),
@@ -240,13 +240,13 @@ def test_build_input_selector_previews_a_field_feeding_one_time_series(
     ("field", "expected"),
     [
         pytest.param(
-            BUILT_POWER,
+            CONFIGURED_POWER,
             ["W", "kW", "MW", "GW", "kWh per period"],
             id="power",
         ),
         pytest.param(
             replace(
-                BUILT_POWER,
+                CONFIGURED_POWER,
                 output_type=OutputType.PRICE,
                 entity_description=replace(POWER.entity_description, native_unit_of_measurement="€/kWh"),
             ),
@@ -254,24 +254,24 @@ def test_build_input_selector_previews_a_field_feeding_one_time_series(
             id="price",
         ),
         pytest.param(
-            replace(BUILT_POWER, output_type=OutputType.ENERGY),
+            replace(CONFIGURED_POWER, output_type=OutputType.ENERGY),
             ENERGY_UNITS,
             id="energy",
         ),
         pytest.param(replace(POWER, time_series=True), None, id="not_built_from_sensors"),
     ],
 )
-def test_build_input_selector_offers_the_units_mapped_sensors_can_state(
+def test_build_input_selector_offers_the_units_configured_data_can_state(
     field: AnyInputFieldInfo, expected: list[str] | None
 ) -> None:
-    """A field that can be built from sensors takes a new series in any unit that converts to its own."""
+    """A field whose data can be configured reads it in any unit that converts to its own."""
     selector = build_input_selector(field, kinds=["entity"], entities=None, context=NO_FORECASTS)
 
     assert selector.config.get("attribute_units") == expected
 
 
-def test_grid_prices_and_solar_forecast_are_built_from_sensors() -> None:
-    """Only the grid's prices and the solar forecast can be built from sensors."""
+def test_grid_prices_and_solar_forecast_configure_data() -> None:
+    """Only the grid's prices and the solar forecast can have their data configured."""
     offered = {
         (element_type, field_name)
         for element_type in ELEMENT_TYPES

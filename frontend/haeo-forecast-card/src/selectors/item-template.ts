@@ -54,7 +54,7 @@ export function nameExpression(name: string): string {
 }
 
 /** The template that gives what an item has for a name. */
-function nameTemplate(name: string): string {
+export function nameTemplate(name: string): string {
   return `{{ ${nameExpression(name)} }}`;
 }
 
@@ -63,6 +63,27 @@ export function pickedName(template = ""): string | null {
   const [, plain, quoted] = /^\{\{ value(?:\.(\w+)|\["([^"\\]*)"\]) \}\}$/.exec(template) ?? [];
   const name = plain ?? quoted;
   return name !== undefined && nameTemplate(name) === template ? name : null;
+}
+
+/**
+ * Every place a template reads the item, with the name it reads there.
+ *
+ * A place that does more than reading a name, such as `value.price.amount` or `value | tojson`, has none.
+ */
+const ITEM_USE = /(?<![\w.])value\b(?:(?:\.([A-Za-z_]\w*)|\["([^"\\]*)"\]|\['([^'\\]*)'\])(?![\w.[(]))?/g;
+
+/** The one name of the item a template uses, or null when it uses none, several, or more than a name. */
+export function usedName(template = ""): string | null {
+  const names = new Set(
+    Array.from(template.matchAll(ITEM_USE), ([, plain, double, single]) => plain ?? double ?? single)
+  );
+  const [name] = names;
+  return names.size === 1 && name !== undefined ? name : null;
+}
+
+/** A template that uses one name of the item, made to use another. */
+export function renamed(template: string, name: string): string {
+  return template.replace(ITEM_USE, () => nameExpression(name));
 }
 
 /** The names an item has a single value for, which can be picked without writing a template. */

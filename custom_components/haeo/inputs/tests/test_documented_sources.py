@@ -18,7 +18,7 @@ from custom_components.haeo.flows.input_selector import ATTRIBUTE_SOURCES_SCHEMA
 from custom_components.haeo.inputs.attribute_reader import AttributeReader
 from custom_components.haeo.inputs.ha_state_machine import RecordedStateMachine
 
-GUIDE: Final = Path(__file__).parents[4] / "docs" / "user-guide" / "build-from-sensors.md"
+GUIDE: Final = Path(__file__).parents[4] / "docs" / "user-guide" / "configure-data.md"
 BOXES: Final = {
     "Attribute": "attribute",
     "Time": "time",

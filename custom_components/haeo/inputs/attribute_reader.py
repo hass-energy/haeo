@@ -5,8 +5,9 @@ the sensors' states, as it does a calendar's events.
 """
 
 from collections.abc import Mapping
-from typing import NamedTuple
+from typing import NamedTuple, TypedDict
 
+from homeassistant.components.sensor.const import DOMAIN as SENSOR_DOMAIN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import TemplateError
 from homeassistant.helpers import entity_registry as er
@@ -24,10 +25,17 @@ from custom_components.haeo.core.data.loader.attribute_sources import (
     source_attributes,
 )
 from custom_components.haeo.core.data.loader.item_kinds import ItemKinds, item_kinds
+from custom_components.haeo.core.data.loader.source_settings import (
+    SourceSettings,
+    can_be_source,
+    find_source_settings,
+    sensor_unit,
+)
 from custom_components.haeo.core.data.loader.sources_report import SourcesReport, describe_sources
 from custom_components.haeo.core.model.const import OutputType
-from custom_components.haeo.core.schema.entity_value import EntityValue, SourceAttributes
+from custom_components.haeo.core.schema.entity_value import EntityValue, SourceAttributes, as_entity_value
 from custom_components.haeo.core.state import NO_READING_STATES, EntityState, StateMachine
+from custom_components.haeo.core.units import base_unit_conversion
 from custom_components.haeo.inputs.ha_state_machine import HomeAssistantStateMachine
 
 
@@ -129,9 +137,56 @@ def preview_sources(
     )
 
 
+class SensorSettings(TypedDict):
+    """How an input can read a sensor that was chosen in its form."""
+
+    keeps: bool
+    """Whether the settings the form has already read the sensor."""
+    found: SourceSettings | None
+    """How to read the sensor from what its lists hold, or None when it has no list with times."""
+
+
+def suggest_settings(
+    hass: HomeAssistant, entry_id: str, entity_id: str, source: SourceAttributes | None, *, output_type: OutputType
+) -> SensorSettings:
+    """Return how an input of the hub can read a sensor, and whether the settings of the sensor before it do."""
+    states = HomeAssistantStateMachine(hass)
+    state = states.get(entity_id)
+    if state is None:
+        return {"keeps": False, "found": None}
+    keeps = False
+    if source is not None:
+        value = as_entity_value([entity_id], attributes={entity_id: source})
+        report = preview_sources(hass, entry_id, value, output_type=output_type, non_negative=False)
+        unit = sensor_unit(state, output_type)
+        keeps = "error" not in report["sources"][entity_id] and (
+            unit is None or base_unit_conversion(unit, None)[0] == base_unit_conversion(source["unit"], None)[0]
+        )
+    found = find_source_settings(state, output_type, states.time_zone, dt_util.utcnow().timestamp())
+    return {"keeps": keeps, "found": found}
+
+
+def source_sensors(hass: HomeAssistant, output_type: OutputType) -> list[str]:
+    """Return the sensors whose lists an input may read."""
+    states = HomeAssistantStateMachine(hass)
+    return [
+        entity_id
+        for entity_id in hass.states.async_entity_ids(SENSOR_DOMAIN)
+        if (state := states.get(entity_id)) is not None and can_be_source(state, output_type, states.time_zone)
+    ]
+
+
 def preview_kinds(hass: HomeAssistant, entry_id: str, value: EntityValue) -> dict[str, list[ItemKinds]]:
     """Return what tells kinds of items apart for each sensor an input of the hub reads, as they are now."""
     return AttributeReader(hass, entry_id).kinds(HomeAssistantStateMachine(hass), value)
 
 
-__all__ = ["AttributeReader", "ReadInput", "preview_kinds", "preview_sources"]
+__all__ = [
+    "AttributeReader",
+    "ReadInput",
+    "SensorSettings",
+    "preview_kinds",
+    "preview_sources",
+    "source_sensors",
+    "suggest_settings",
+]

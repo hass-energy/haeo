@@ -2,6 +2,7 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { FoundSettings, SourceSettings } from "./source-settings";
 import type { ItemKinds, SourcesReport, SourceReport } from "./sources-report";
 import { graphGeometry } from "./SeriesGraph";
 import { removeSource } from "./AttributeSources";
@@ -53,11 +54,15 @@ const described = (more: Partial<SourceReport> = {}): SourceReport => ({
 
 let container: HTMLElement;
 let onChange: ReturnType<typeof vi.fn<(value: SchemaValue) => void>>;
+/** The sensors that can be read, or null when Home Assistant does not say. */
+let sensors: string[] | null;
 let callWS: ReturnType<typeof vi.fn<(message: Record<string, unknown>) => Promise<unknown>>>;
 /** What each sensor of the next preview is described as. */
 let reports: Record<string, SourceReport>;
 /** What the next preview says about the one series they make. */
 let series: Partial<SourcesReport>;
+/** How the next sensor that is chosen can be read, or null when Home Assistant fails to say. */
+let settings: SourceSettings | null;
 let formEvents: string[];
 /** The templates Home Assistant renders, what it answers, and those it stopped rendering. */
 let rendered: { template: string; answer: (event: Record<string, unknown>) => void }[];
@@ -70,10 +75,12 @@ beforeEach(() => {
   vi.useFakeTimers();
   reports = {};
   series = {};
+  settings = { keeps: false, found: null };
   formEvents = [];
   rendered = [];
   stopped = 0;
   refuse = null;
+  sensors = null;
   container = document.createElement("div");
   // Stands in for the form around the field, which must hear nothing from the dialog
   for (const name of FORM_EVENTS) {
@@ -82,6 +89,12 @@ beforeEach(() => {
   document.body.append(container);
   onChange = vi.fn<(value: SchemaValue) => void>();
   callWS = vi.fn<(message: Record<string, unknown>) => Promise<unknown>>((message) => {
+    if (message["type"] === "haeo/source_sensors") {
+      return sensors === null ? Promise.reject(new Error("No connection")) : Promise.resolve(sensors);
+    }
+    if (message["type"] === "haeo/source_settings") {
+      return settings === null ? Promise.reject(new Error("No connection")) : Promise.resolve(settings);
+    }
     const ids = Object.keys(message["attributes"] as object);
     const report: SourcesReport = {
       sources: Object.fromEntries(ids.map((id) => [id, reports[id] ?? described()])),
@@ -104,10 +117,11 @@ afterEach(() => {
 const state = (
   entityId: string,
   name: string,
-  more: Record<string, unknown> = {}
+  more: Record<string, unknown> = {},
+  value = "0"
 ): NonNullable<SelectorHass["states"][string]> => ({
   entity_id: entityId,
-  state: "0",
+  state: value,
   attributes: { friendly_name: name, items: [{ from: "2026-12-23", amount: 1 }], text: "x", nothing: null, ...more },
 });
 
@@ -130,7 +144,8 @@ async function settle(): Promise<void> {
 async function show(
   sources: Record<string, SourceAttributes>,
   more: Partial<InputSelectorConfig> = {},
-  attributes: Record<string, unknown> = {}
+  attributes: Record<string, unknown> = {},
+  sensorState?: string
 ): Promise<void> {
   const ids = Object.keys(sources);
   const value: SchemaValue = ids.length === 0 ? { type: "none" } : { type: "entity", value: ids, attributes: sources };
@@ -140,7 +155,7 @@ async function show(
     locale: { language: "en", time_zone: "server" },
     config: { time_zone: "UTC" },
     states: {
-      "sensor.a": state("sensor.a", "Source A", attributes),
+      "sensor.a": state("sensor.a", "Source A", attributes, sensorState),
       "sensor.b": state("sensor.b", "Source B"),
     },
     entities: { "sensor.own": { entity_id: "sensor.own", platform: "haeo" } },
@@ -240,12 +255,12 @@ describe("an empty field", () => {
   it("offers to choose a sensor or to make a new series", async () => {
     await show({});
     expect(container.querySelector<HTMLInputElement>("input[role=combobox]")?.placeholder).toBe("sensor_or_value");
-    expect(container.querySelector(".tokens .pill")?.textContent).toBe("build_from_sensors");
+    expect(container.querySelector(".tokens .pill")?.textContent).toBe("configure_data");
   });
 
   it("opens the dialog from the button without opening the list of sensors", async () => {
     await show({});
-    await press("build_from_sensors");
+    await press("configure_data");
     expect(container.querySelector("ha-dialog")).not.toBeNull();
     expect(container.querySelector("[role=listbox]")).toBeNull();
   });
@@ -257,17 +272,17 @@ describe("an empty field", () => {
     expect(input.getAttribute("aria-expanded")).toBe("true");
     const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
     await act(() => {
-      button("build_from_sensors").dispatchEvent(down);
+      button("configure_data").dispatchEvent(down);
     });
     // The list closes only with the click, so the button is still under the pointer then
     expect(down.defaultPrevented).toBe(true);
     expect(input.getAttribute("aria-expanded")).toBe("true");
 
-    await press("build_from_sensors");
+    await press("configure_data");
     expect(container.querySelector("ha-dialog")).not.toBeNull();
     expect(input.getAttribute("aria-expanded")).toBe("false");
     await press("cancel");
-    expect(document.activeElement).toBe(button("build_from_sensors"));
+    expect(document.activeElement).toBe(button("configure_data"));
     expect(input.getAttribute("aria-expanded")).toBe("false");
   });
 
@@ -288,7 +303,7 @@ describe("an empty field", () => {
 
   it("makes a series from the one source, which is the base without asking", async () => {
     await show({});
-    await press("build_from_sensors");
+    await press("configure_data");
     expect(selectors().map((selector) => selector.label)).toEqual(["source_sensor"]);
 
     await fill("source_sensor", "sensor.a");
@@ -334,11 +349,10 @@ describe("the dialog of a source", () => {
     expect(box("source_unit").selector).toMatchObject({ select: { options: ["€/kWh", "€/MWh", "kr/kWh"] } });
   });
 
-  it("says which lists are empty now, and that they can be chosen", async () => {
+  it("says which lists are empty now, which can be chosen", async () => {
     await show({ "sensor.a": SOURCE }, {}, { tomorrow: [], table: {} });
     await press("edit Source A");
     expect(attributeNames()).toEqual(["items", "tomorrowempty_now", "tableempty_now"]);
-    expect(container.querySelector(".attributes .source-item")?.textContent).toBe("empty_list");
     await tick("tomorrowempty_now");
     await press("save");
     expect(onChange.mock.lastCall?.[0]).toMatchObject({
@@ -346,10 +360,13 @@ describe("the dialog of a source", () => {
     });
   });
 
-  it("does not speak of empty lists when there are none", async () => {
+  it("offers only the sensors that can be read, and the one it has", async () => {
+    sensors = ["sensor.b"];
+    const offered = (): unknown => (box("source_sensor").selector as { entity: object }).entity;
     await show({ "sensor.a": SOURCE });
     await press("edit Source A");
-    expect(container.querySelector(".attribute-empty, .attributes .source-item")).toBeNull();
+    expect(offered()).toMatchObject({ include_entities: ["sensor.b", "sensor.a"] });
+    expect(callWS).toHaveBeenCalledWith({ type: "haeo/source_sensors", output_type: "price" });
   });
 
   it("leaves out the field's other sensors and HAEO's own", async () => {
@@ -479,7 +496,7 @@ describe("the dialog of a source", () => {
 describe("the values of a source", () => {
   it("are open for a new source, and can be closed once they are filled in", async () => {
     await show({});
-    await press("build_from_sensors");
+    await press("configure_data");
     await fill("source_sensor", "sensor.a");
     expect(panel()).toMatchObject({ header: "source_values", secondary: "", expanded: true, noCollapse: true });
     await fillSource();
@@ -528,9 +545,8 @@ describe("the values of a source", () => {
 });
 
 describe("the time, end, and value of a source", () => {
-  const result = (): string | undefined => container.querySelector(".item-result")?.textContent ?? undefined;
-  const names = (): (string | null)[] =>
-    Array.from(container.querySelectorAll(".item-name")).map((name) => name.textContent);
+  const result = (): string | undefined =>
+    container.querySelector(".item-lines [role=status]")?.textContent ?? undefined;
   const editor = (): Selector => box("");
   const today = [{ from: "2026-12-23", amount: 1 }];
 
@@ -560,7 +576,13 @@ describe("the time, end, and value of a source", () => {
     await press("template: source_value");
     expect(button("pick_value: source_value").title).toBe("pick_value");
     expect(editor().value).toBe("{{ value.amount }}");
-    expect(container.querySelector(".source-item")?.textContent).toBe('item {"from":"2026-12-23","amount":1}');
+    expect(Array.from(container.querySelectorAll(".item-lines > *")).map((part) => part.textContent)).toEqual([
+      "value",
+      '{"from":"2026-12-23","amount":1}',
+    ]);
+    // What the name gives is in the item already
+    await act(() => rendered[0]?.answer({ result: 1 }));
+    expect(result()).toBeUndefined();
 
     await fill("", "{{ value.amount * 2 }}");
     await press("save");
@@ -599,12 +621,12 @@ describe("the time, end, and value of a source", () => {
     ]);
     expect(result()).toBeUndefined();
     await act(() => rendered[0]?.answer({ result: 2 }));
-    expect(result()).toBe("template_gives 2 €/kWh");
+    expect(result()).toBe("1 → 2 €/kWh");
     // Calculating with fractions leaves a remainder that says nothing
     await act(() => rendered[0]?.answer({ result: 0.5977399999999999 }));
-    expect(result()).toBe("template_gives 0.59774 €/kWh");
+    expect(result()).toBe("1 → 0.59774 €/kWh");
     await act(() => rendered[0]?.answer({ result: "2026-12-23T00:00:00+01:00" }));
-    expect(result()).toBe("template_gives 2026-12-23T00:00:00+01:00 €/kWh");
+    expect(result()).toBe("1 → 2026-12-23T00:00:00+01:00 €/kWh");
 
     await act(() => {
       editor().dispatchEvent(new CustomEvent("value-changed", { detail: { value: "{{ value.amount * 3 }}" } }));
@@ -614,14 +636,24 @@ describe("the time, end, and value of a source", () => {
     await settle();
     expect(stopped).toBe(1);
     await act(() => rendered[1]?.answer({ result: 3 }));
-    expect(result()).toBe("template_gives 3 €/kWh");
+    expect(result()).toBe("1 → 3 €/kWh");
     await press("cancel");
     expect(stopped).toBe(2);
   });
 
+  it.each([
+    [{ value: "{{ value.amount + value.from | int }}" }, 5, "5 €/kWh"],
+    [{ end: "{{ value.from }}T01:00" }, "2026-12-23T01:00", "2026-12-23 → 2026-12-23T01:00"],
+  ])("show what the sensor has beside it when that is one value", async (changes, answer, expected) => {
+    await show({ "sensor.a": { ...SOURCE, ...changes } });
+    await press("edit Source A");
+    await act(() => rendered[0]?.answer({ result: answer }));
+    expect(result()).toBe(expected);
+  });
+
   it("say why a template fails while the source is not filled in, and leave it to HAEO after", async () => {
     await show({});
-    await press("build_from_sensors");
+    await press("configure_data");
     await fill("source_sensor", "sensor.a");
     await tick("items");
     await press("template: source_time");
@@ -638,7 +670,7 @@ describe("the time, end, and value of a source", () => {
   it("say why Home Assistant does not render a template", async () => {
     refuse = "Unexpected end";
     await show({});
-    await press("build_from_sensors");
+    await press("configure_data");
     await fill("source_sensor", "sensor.a");
     await tick("items");
     await press("template: source_time");
@@ -672,40 +704,6 @@ describe("the time, end, and value of a source", () => {
     await fill("source_value", "{{ value.from }}");
     await press("template: source_value");
     expect(editor().value).toBe("{{ value.from }}");
-  });
-
-  it("have a button for each name, which puts it in the template", async () => {
-    await show({ "sensor.a": SOURCE });
-    await press("edit Source A");
-    await press("template: source_end");
-    expect(names()).toEqual(["value.from", "value.amount"]);
-    await press("value.from");
-    expect(editor().value).toBe("{{ value.from }}");
-    await press("value.amount");
-    expect(editor().value).toBe("{{ value.from }}{{ value.amount }}");
-  });
-
-  it("put a name where the cursor is in Home Assistant's editor", async () => {
-    await show({ "sensor.a": SOURCE });
-    await press("edit Source A");
-    await press("template: source_value");
-    const codemirror = {
-      state: { replaceSelection: (text: string) => `with ${text}` },
-      dispatch: vi.fn(),
-      focus: vi.fn(),
-    };
-    const template = document.createElement("ha-selector-template");
-    template
-      .attachShadow({ mode: "open" })
-      .append(Object.assign(document.createElement("ha-code-editor"), { codemirror }));
-    editor().attachShadow({ mode: "open" }).append(template);
-    // The button must not take the focus from the editor
-    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
-    button("value.from").dispatchEvent(down);
-    expect(down.defaultPrevented).toBe(true);
-    await press("value.from");
-    expect(codemirror.dispatch).toHaveBeenCalledWith("with value.from");
-    expect(codemirror.focus).toHaveBeenCalled();
   });
 
   it("stay picked when only a list that is empty now is left, with the names of the sensor's other lists", async () => {
@@ -744,13 +742,217 @@ describe("the time, end, and value of a source", () => {
     await show({ "sensor.a": { ...SOURCE, value: "{{ value.amount * 2 }}" } }, {}, { items: [] });
     await press("edit Source A");
     expect(editor().value).toBe("{{ value.amount * 2 }}");
-    expect(names()).toEqual([]);
-    expect(container.querySelector("ha-expansion-panel .source-item:not(.attributes *)")).toBeNull();
+    expect(container.querySelector(".item-lines")).toBeNull();
     expect(rendered).toEqual([]);
     await press("pick_value: source_value");
     expect(box("source_value").value).toBeUndefined();
     await press("template: source_value");
     expect(editor().value).toBe("{{ value.amount * 2 }}");
+  });
+});
+
+describe("a sensor that is chosen", () => {
+  const FOUND: FoundSettings = {
+    attribute: "items",
+    time: "start",
+    end: "end",
+    value: "price",
+    unit: "€/MWh",
+    interpolation: "linear",
+    more: [],
+  };
+  const NO_VALUE: FoundSettings = { attribute: "items", time: "start", end: "end", more: [] };
+  const CALCULATED: SourceAttributes = { ...SOURCE, value: "{{ (value.amount + 0.1) * 1.21 }}", end: "{{ value.to }}" };
+  const boxes = (): unknown[] =>
+    ["source_time", "source_end", "source_value", "source_unit", "source_interpolation"].map(
+      (label) => selectors().find((selector) => selector.label === label)?.value
+    );
+  const editor = (): Selector => box("");
+  /** Choose a sensor. What it gives is described only once it is known how to read it. */
+  const choose = async (entityId: string): Promise<void> => {
+    await fill("source_sensor", entityId);
+    await settle();
+  };
+  const title = (): unknown => container.querySelector<HTMLElement & { heading?: string }>("ha-dialog")?.heading;
+
+  it("fills in the dialog, for the user to check", async () => {
+    settings = { keeps: false, found: FOUND };
+    await show({});
+    await press("configure_data");
+    await choose("sensor.a");
+    expect(callWS).toHaveBeenCalledWith({
+      type: "haeo/source_settings",
+      entry_id: "hub",
+      entity_id: "sensor.a",
+      output_type: "price",
+    });
+    expect(attributeNames(true)).toEqual(["items"]);
+    expect(boxes()).toEqual(["{{ value.start }}", "{{ value.end }}", "{{ value.price }}", "€/MWh", "linear"]);
+    expect(messages("success")).toEqual(["filled_all"]);
+    await fill("mark_as", "published");
+    expect(button("add").disabled).toBe(false);
+  });
+
+  it("changes nothing when the settings from before read it", async () => {
+    settings = { keeps: true, found: FOUND };
+    await show({ "sensor.a": { ...CALCULATED, published: "{{ false }}" } });
+    await press("edit Source A");
+    await choose("sensor.b");
+    expect(callWS).toHaveBeenCalledWith(
+      expect.objectContaining({ entity_id: "sensor.b", before: { "sensor.b": CALCULATED } })
+    );
+    expect(editor().value).toBe(CALCULATED.value);
+    expect(messages("success")).toEqual([]);
+    await fill("mark_as", "published");
+    await press("save");
+    expect(onChange).toHaveBeenCalledWith({
+      type: "entity",
+      value: ["sensor.b"],
+      attributes: { "sensor.b": CALCULATED },
+    });
+  });
+
+  it("gets the user's calculation, and its own name as the title", async () => {
+    settings = { keeps: false, found: FOUND };
+    await show({ "sensor.a": CALCULATED });
+    await press("edit Source A");
+    expect(title()).toBe("Source A");
+    await choose("sensor.b");
+    expect(title()).toBe("Source B");
+    expect(editor().value).toBe("{{ (value.price + 0.1) * 1.21 }}");
+    expect(boxes()).toEqual(["{{ value.start }}", "{{ value.end }}", undefined, "€/MWh", "linear"]);
+    expect(panel().expanded).toBe(false);
+  });
+
+  it("leaves a value that is not found to the user, and puts it in the calculation", async () => {
+    settings = { keeps: false, found: NO_VALUE };
+    await show({ "sensor.a": CALCULATED });
+    await press("edit Source A");
+    await choose("sensor.b");
+    expect(messages("warning")).toEqual(["filled_no_value"]);
+    expect(messages("error")).toEqual([]);
+    expect(panel().expanded).toBe(true);
+    expect(box("source_value").value).toBeUndefined();
+
+    // Also after looking at nothing in between
+    settings = null;
+    await choose("");
+    settings = { keeps: false, found: NO_VALUE };
+    await choose("sensor.b");
+    await fill("source_time", SOURCE.time);
+    await fill("source_value", SOURCE.value);
+    expect(editor().value).toBe(CALCULATED.value);
+    expect(messages("warning")).toEqual([]);
+  });
+
+  it("forgets the calculation once another value is written", async () => {
+    settings = { keeps: false, found: NO_VALUE };
+    await show({ "sensor.a": CALCULATED });
+    await press("edit Source A");
+    await choose("sensor.b");
+    await press("template: source_value");
+    await fill("", "{{ 1 }}");
+    await press("pick_value: source_value");
+    await fill("source_value", SOURCE.value);
+    expect(box("source_value").value).toBe(SOURCE.value);
+  });
+
+  it.each([
+    [{}, "warning", "filled_unclear"],
+    [{ items: null }, "error", "filled_nothing"],
+    [{ items: [] }, "warning", "filled_no_data"],
+  ])("says when it cannot be filled in", async (attributes, kind, expected) => {
+    await show({}, {}, attributes);
+    await press("configure_data");
+    await choose("sensor.a");
+    expect(messages(kind)).toEqual([expected]);
+    expect(boxes()).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(button("add").disabled).toBe(true);
+  });
+
+  it.each(["unavailable", "unknown"])("says that it has no data while it is %s", async (value) => {
+    await show({}, {}, { items: null }, value);
+    await press("configure_data");
+    await choose("sensor.a");
+    expect(messages("warning")).toEqual(["filled_no_data"]);
+    expect(messages("error")).toEqual([]);
+  });
+
+  it.each([
+    ["is empty", []],
+    ["has nothing yet", null],
+  ])("ticks tomorrow's list with today's while it %s, and warns when it is not", async (_, tomorrow) => {
+    settings = { keeps: false, found: { ...FOUND, attribute: "items_today" } };
+    const labels = (): unknown[] =>
+      Array.from(container.querySelectorAll<HTMLLabelElement>(".attributes label")).map((label) => [
+        label.textContent,
+        label.querySelector("input")?.checked,
+      ]);
+    await show({}, {}, { items_tomorrow: tomorrow, items_today: [{ start: "2026-12-23", price: 1 }] });
+    await press("configure_data");
+    await choose("sensor.a");
+    expect(labels()).toEqual([
+      ["items", false],
+      ["items_tomorrowempty_now", true],
+      ["items_today", true],
+    ]);
+    expect(messages("warning")).toEqual([]);
+
+    await tick("items_tomorrowempty_now");
+    expect(labels()).toContainEqual(["items_tomorrowempty_now", false]);
+    expect(messages("warning")).toEqual(["warning_no_tomorrow items_tomorrow"]);
+  });
+
+  it("warns of tomorrow's list when a source without it is opened again", async () => {
+    const saved = { "sensor.a": { ...SOURCE, attribute: ["items_today"] } };
+    await show(saved, {}, { items_today: [{ from: "2026-12-23", amount: 1 }], items_tomorrow: [] });
+    await press("edit Source A");
+    expect(messages("warning")).toEqual(["warning_no_tomorrow items_tomorrow"]);
+    expect(container.querySelector(".message.warning")?.closest("ha-expansion-panel")).toBeNull();
+  });
+
+  it("says how to calculate with the value until a template does", async () => {
+    await show({ "sensor.a": SOURCE });
+    await press("edit Source A");
+    expect(container.querySelector(".item-hint")?.textContent).toBe("template_hint {}");
+    await press("template: source_value");
+    expect(container.querySelector(".item-hint")).toBeNull();
+  });
+
+  it("points at the lists that can be added, until they are", async () => {
+    settings = { keeps: false, found: { ...FOUND, more: ["tomorrow"] } };
+    const hint = (): string | undefined =>
+      container.querySelector(".attributes .source-item")?.textContent ?? undefined;
+    await show({}, {}, { tomorrow: [{ from: "2026-12-24", amount: 1 }] });
+    await press("configure_data");
+    await choose("sensor.a");
+    expect(hint()).toBe("more_lists");
+    await tick("tomorrow");
+    expect(hint()).toBeUndefined();
+  });
+
+  it("keeps the settings when Home Assistant does not answer", async () => {
+    settings = null;
+    await show({ "sensor.a": SOURCE });
+    await press("edit Source A");
+    await choose("sensor.b");
+    expect(boxes()).toEqual([SOURCE.time, undefined, SOURCE.value, SOURCE.unit, SOURCE.interpolation]);
+  });
+
+  it("is filled in only for the one chosen last, and cannot be saved before", async () => {
+    await show({ "sensor.a": SOURCE });
+    await press("edit Source A");
+    const answers: ((settings: SourceSettings) => void)[] = [];
+    callWS.mockImplementation(() => new Promise((resolve) => void answers.push(resolve)));
+    await choose("sensor.b");
+    expect([box("source_sensor").value, title(), button("save").disabled]).toEqual(["sensor.b", "Source A", true]);
+    await choose("sensor.a");
+    await act(async () => {
+      answers[1]!({ keeps: false, found: FOUND });
+      answers[0]!({ keeps: false, found: null });
+      await Promise.resolve();
+    });
+    expect([box("source_sensor").value, box("source_time").value]).toEqual(["sensor.a", "{{ value.start }}"]);
   });
 });
 
@@ -893,7 +1095,7 @@ describe("which prices are published", () => {
   it("are marked in a timeline of a new source once it can be read, each kind by the user", async () => {
     series = { kinds: { "sensor.a": [ONE, SOURCES] } };
     await show({});
-    await press("build_from_sensors");
+    await press("configure_data");
     await fill("source_sensor", "sensor.a");
     expect(timeline()).toEqual([]);
     await fillSource();
@@ -916,7 +1118,7 @@ describe("which prices are published", () => {
 
   it("are marked for a new source also when they are all of one kind", async () => {
     await show({});
-    await press("build_from_sensors");
+    await press("configure_data");
     await fill("source_sensor", "sensor.a");
     await fillSource();
     expect(timeline()).toEqual([`kinds_all|unmarked|${START}|${END}`]);

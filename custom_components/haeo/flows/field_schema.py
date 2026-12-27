@@ -138,9 +138,9 @@ def is_non_negative(field_info: AnyInputFieldInfo) -> bool:
 def attribute_units(field_info: AnyInputFieldInfo) -> list[str]:
     """Return the units a series made from sensors' attributes can state for a field.
 
-    Returns none for a field that is not built from sensors.
+    Returns none for a field whose data cannot be configured.
     """
-    if not field_info.builds_from_sensors or not is_number_field_info(field_info):
+    if not field_info.configures_data or not is_number_field_info(field_info):
         return []
     output_type = field_info.output_type
     if (currency := price_currency(field_info.entity_description.native_unit_of_measurement)) is not None:

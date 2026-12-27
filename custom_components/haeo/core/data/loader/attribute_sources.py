@@ -141,26 +141,33 @@ def source_attributes(source: SourceAttributes) -> SourceAttributes:
 
 
 def _items(state_attributes: Mapping[str, object], names: Sequence[str]) -> list[object]:
-    """Return the items of a sensor's attributes as one list.
+    """Return the items of a sensor's attributes as one list."""
+    items = [item for name in names for item in read_list(state_attributes, name)]
+    if not items:
+        raise SourceReadError(key="source_empty", attribute=", ".join(names))
+    return items
+
+
+def read_list(state_attributes: Mapping[str, object], name: str) -> list[object]:
+    """Return the items of one of a sensor's attributes.
 
     A table of values by time gives an item with a ``time`` and a ``value``
     for each. An attribute without a value has no items, as a list for
     tomorrow can be until its data arrives.
+
+    Raises:
+        SourceReadError: If the attribute is not a list or table.
+
     """
-    items: list[object] = []
-    for name in names:
-        match state_attributes.get(name):
-            case None:
-                pass
-            case Mapping() as table:
-                items.extend({"time": time, "value": value} for time, value in table.items())
-            case Sequence() as listed if not isinstance(listed, str):
-                items.extend(listed)
-            case _:
-                raise SourceReadError(key="source_not_a_list", attribute=name)
-    if not items:
-        raise SourceReadError(key="source_empty", attribute=", ".join(names))
-    return items
+    match state_attributes.get(name):
+        case None:
+            return []
+        case Mapping() as table:
+            return [{"time": time, "value": value} for time, value in table.items()]
+        case Sequence() as listed if not isinstance(listed, str):
+            return list(listed)
+        case _:
+            raise SourceReadError(key="source_not_a_list", attribute=name)
 
 
 def _read_item(item: object, number: int, source: SourceAttributes, render: Render, time_zone: tzinfo) -> ReadItem:
@@ -492,6 +499,7 @@ __all__ = [
     "merge_captured_states",
     "read_attributes",
     "read_items",
+    "read_list",
     "source_attributes",
     "source_segments",
     "tells_published",

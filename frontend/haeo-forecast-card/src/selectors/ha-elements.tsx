@@ -149,13 +149,14 @@ export function HaDialog({ title, onClose, actions, children }: HaDialogProps): 
     });
     Object.assign(
       dialog,
-      titled
-        ? { headerTitle: title, preventScrimClose: true, open: true }
-        : { heading: title, scrimClickAction: "", escapeKeyAction: "", open: true }
+      titled ? { preventScrimClose: true, open: true } : { scrimClickAction: "", escapeKeyAction: "", open: true }
     );
     // Once the dialog is gone, so that the form around the field can have the focus again
     return () => void setTimeout(() => opener?.focus());
   }, []);
+  useEffect(() => {
+    Object.assign(holder.current!.firstElementChild!, titled ? { headerTitle: title } : { heading: title });
+  }, [title, titled]);
 
   return (
     <div class="source-dialog" ref={holder}>
