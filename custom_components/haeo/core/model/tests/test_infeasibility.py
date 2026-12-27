@@ -90,6 +90,7 @@ def _solver(low: float, high: float) -> Solver:
     ("low", "high", "expected"),
     [
         pytest.param(3.0, 2.0, {"low", "high"}, id="only_the_rows_that_conflict"),
+        pytest.param(3.0, -1.0, {"high"}, id="a_row_that_conflicts_without_the_others"),
         pytest.param(1.0 + 1e-8, 1.0, {"low", "high"}, id="as_strict_as_the_plan"),
         pytest.param(1.0, 2.0, set(), id="no_conflict"),
     ],
